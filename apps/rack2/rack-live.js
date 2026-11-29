@@ -291,13 +291,14 @@ const overlapOf = (rid, t, b, ex) => { const r = byId[rid]; return r ? (r.dv.fin
 // ───────────── ฟอร์มนำเข้า / แก้ไข / ย้าย ─────────────
 function devForm(r, v, pre) {
   const E = !!v, ex = E ? v[7] : null;
-  const init = { name: E ? v[2] : '', top: E ? v[0] : (pre ? pre.top : ''), bot: E ? v[1] : (pre ? pre.bot : ''), pw: E ? v[3] : 'Dual', ups: E && v[4] ? v[4].split(',') : [], rpp: E ? v[5] : '', sn: E ? (v[12] || '') : '' };
+  const init = { name: E ? v[2] : '', top: E ? v[0] : (pre ? pre.top : ''), bot: E ? v[1] : (pre ? pre.bot : ''), pw: E ? v[3] : 'Dual', ups: E && v[4] ? v[4].split(',') : [], rpp: E ? v[5] : '', sn: E ? (v[12] || '') : '', wt: E && Number(v[6]) > 0 ? v[6] : '' };
   let pw = init.pw;
   const ups = new Set(init.ups);
   const s = sheetOpen('<h3>' + (E ? 'แก้ไข / ย้ายเครื่อง' : 'นำเครื่องเข้า Rack') + '</h3><p class="sub">' + esc(r.name) + ' / ' + esc(r.c) + '</p>' +
     (E ? '<div class="fl"><label for="f_rack">Rack (เปลี่ยนค่านี้เพื่อย้ายเครื่อง)</label><input id="f_rack" list="dl_racks" value="' + esc(r.id) + '" autocomplete="off"></div>' : '') +
     '<div class="fl"><label for="f_name">ชื่อ / รุ่นอุปกรณ์</label><input id="f_name" list="dl_names" value="' + esc(init.name) + '" maxlength="300" autocomplete="off" placeholder="เช่น Dell PowerEdge R650"></div>' +
     '<div class="fl"><label for="f_sn">S/N (Serial Number)</label><input id="f_sn" value="' + esc(init.sn) + '" maxlength="300" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="เช่น FCW2008C0QN (หลายตัวคั่นด้วย , )"></div>' +
+    '<div class="fl"><label for="f_wt">น้ำหนัก (kg) <span class="sub">(ไม่บังคับ · ต่อ 1 เครื่อง)</span></label><input id="f_wt" type="number" inputmode="decimal" min="0" max="2000" step="0.1" value="' + esc(init.wt) + '" autocomplete="off" placeholder="เช่น 18.5"></div>' +
     '<div class="fr"><div class="fl"><label for="f_top">U บน</label><input id="f_top" type="number" inputmode="numeric" min="1" max="42" value="' + esc(init.top) + '"></div>' +
     '<div class="fl"><label for="f_bot">U ล่าง</label><input id="f_bot" type="number" inputmode="numeric" min="1" max="42" value="' + esc(init.bot) + '"></div></div>' +
     '<div class="sub" id="f_free" style="margin-top:8px"></div><p class="wn" id="f_ov" hidden></p>' +
@@ -349,13 +350,15 @@ function devForm(r, v, pre) {
     if (t < 1 || t > 42 || b < 1 || b > 42) er('U ต้องอยู่ระหว่าง 1-42');
     if (b > t) er('U ล่างต้องไม่มากกว่า U บน');
     const isP = pw === 'Single' || pw === 'Dual';
-    const cur = { name, sn: g('f_sn').value.replace(/\s+/g, ' ').trim(), power: pw, ups: isP ? UL.filter(u => ups.has(u)).join(',') : '', rpp: isP ? g('f_rpp').value.trim() : '', u_top: t, u_bottom: b };
+    const wtRaw = g('f_wt').value.trim(), wtN = Number(wtRaw);
+    if (wtRaw !== '' && (!isFinite(wtN) || wtN < 0 || wtN > 2000)) er('น้ำหนักต้องเป็นตัวเลข 0-2000 kg (หรือเว้นว่าง)');
+    const cur = { name, sn: g('f_sn').value.replace(/\s+/g, ' ').trim(), val: wtRaw === '' ? 0 : Math.round(wtN * 100) / 100, power: pw, ups: isP ? UL.filter(u => ups.has(u)).join(',') : '', rpp: isP ? g('f_rpp').value.trim() : '', u_top: t, u_bottom: b };
     const note = g('f_note').value.trim();
     if (!E) {
       await write(Object.assign({ action: 'device_in', rack_id: id, note }, cur));
       sheetClose(true); toast('นำเครื่องเข้า ' + id + ' แล้ว'); await afterWrite(); await offerUse(id); return;
     }
-    const old = { name: v[2], sn: v[12] || '', power: v[3], ups: v[4], rpp: v[5], u_top: v[0], u_bottom: v[1] };
+    const old = { name: v[2], sn: v[12] || '', val: Math.round((Number(v[6]) || 0) * 100) / 100, power: v[3], ups: v[4], rpp: v[5], u_top: v[0], u_bottom: v[1] };
     const fields = {}; Object.keys(cur).forEach(k => { if (String(cur[k]) !== String(old[k])) fields[k] = cur[k]; });
     const moved = id !== r.id;
     if (!moved && !Object.keys(fields).length) { sheetClose(); toast('ไม่มีการเปลี่ยนแปลง'); return; }
@@ -371,7 +374,7 @@ function devForm(r, v, pre) {
 
 // ───────────── จัดการเครื่อง (เลือกแก้ไข/ย้าย/นำออก) ─────────────
 function manage(r, v) {
-  const s = sheetOpen('<h3>' + esc(v[2]) + '</h3>' + (v[12] ? '<p class="sub"><b>S/N:</b> ' + esc(v[12]) + '</p>' : '') + '<p class="sub">' + esc(r.name) + ' / ' + esc(devSub(v)) + (v[5] ? ' / RPP ' + esc(v[5]) : '') + '</p>' +
+  const s = sheetOpen('<h3>' + esc(v[2]) + '</h3>' + (v[12] ? '<p class="sub"><b>S/N:</b> ' + esc(v[12]) + '</p>' : '') + (Number(v[6]) > 0 ? '<p class="sub"><b>น้ำหนัก:</b> ' + esc(Number(v[6]).toLocaleString('th-TH', { maximumFractionDigits: 2 })) + ' kg</p>' : '') + '<p class="sub">' + esc(r.name) + ' / ' + esc(devSub(v)) + (v[5] ? ' / RPP ' + esc(v[5]) : '') + '</p>' +
     '<div class="mg">' + (CAN && isP(v[3]) ? '<button class="bt d" data-k="off">OFF เครื่องนี้ (เปลี่ยนเป็น วางเครื่องไม่ ON)</button>' : CAN && v[3] === 'วางเครื่องไม่ ON' ? '<button class="bt p" data-k="on">ON เครื่องนี้</button>' : '') + '<button class="bt p" data-k="edit">แก้ไข / ย้าย Rack</button><button class="bt d" data-k="out">นำออกจาก Rack</button><button class="bt" data-k="hist">ประวัติเครื่องนี้</button><button class="bt" data-k="x">ปิด</button></div>');
   s.onclick = e => {
     const k = e.target.closest('[data-k]'); if (!k) return;
@@ -798,6 +801,7 @@ function addForm(r, pre) {
     '<div class="ac">' +
     '<div class="fl"><label for="a_name">ชื่อ / รุ่นอุปกรณ์</label><input id="a_name" list="dl_names" maxlength="300" autocomplete="off" placeholder="เช่น Dell PowerEdge R650"></div>' +
     '<div class="fl"><label for="a_sn">S/N <span class="sub">(ใส่ได้เมื่อจำนวน = 1 · เครื่องหลายตัวให้กรอกทีหลังตอนแก้ไขแต่ละเครื่อง)</span></label><input id="a_sn" maxlength="300" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="เช่น FCW2008C0QN"></div>' +
+    '<div class="fl"><label for="a_wt">น้ำหนัก (kg) <span class="sub">(ไม่บังคับ · ต่อ 1 เครื่อง · จำนวนหลายเครื่องจะใช้ค่าเดียวกันทุกเครื่อง)</span></label><input id="a_wt" type="number" inputmode="decimal" min="0" max="2000" step="0.1" autocomplete="off" placeholder="เช่น 18.5"></div>' +
     '<div class="fr"><div class="fl"><label for="a_size">ขนาด (U)</label><input id="a_size" type="number" inputmode="numeric" min="1" max="42" value="' + dSize + '"></div>' +
     '<div class="fl"><label for="a_qty">จำนวน (เครื่อง)</label><input id="a_qty" type="number" inputmode="numeric" min="1" max="42" value="1"></div></div>' +
     '<div class="fl"><label for="a_top">ตำแหน่ง U <span class="sub">(เว้นว่าง = วางต่อให้อัตโนมัติ)</span></label><div class="sg sm" id="a_pos"><button type="button" data-pos="top" class="on">U ที่กรอก = บนสุดของเครื่อง</button><button type="button" data-pos="bot">U ที่กรอก = ล่างสุดของเครื่อง</button></div><div style="height:6px"></div><input id="a_top" type="number" inputmode="numeric" min="1" max="42" placeholder="อัตโนมัติ" value="' + esc(dTop) + '">' +
@@ -845,7 +849,7 @@ function addForm(r, pre) {
     g('b_sw').hidden = !items.some(x => x.top === '');
     g('b_list').innerHTML = items.length ? items.map((x, i) => {
       const us = un.filter(u => u.i === i), okc = us.filter(u => u.t != null), bd = us.filter(u => u.t == null);
-      const sp = x.size + ' U · ' + x.pw + (isP(x.pw) ? ' · ' + (x.ups.length ? 'UPS-' + x.ups.join(',') : NOSRC_T) + (x.rpp ? ' · ' + x.rpp : '') : '');
+      const sp = x.size + ' U' + (x.wt !== '' ? ' · ' + x.wt + ' kg' : '') + ' · ' + x.pw + (isP(x.pw) ? ' · ' + (x.ups.length ? 'UPS-' + x.ups.join(',') : NOSRC_T) + (x.rpp ? ' · ' + x.rpp : '') : '');
       return '<div class="bi"><b>' + esc(x.name) + (x.qty > 1 ? ' ×' + x.qty : '') + '</b><div class="sub">' + esc(sp) + '</div>' +
         '<div class="bp' + (bd.length ? ' bad' : '') + '">' + (okc.length ? okc.map(u => uTxt(u.t, u.b)).join(' · ') : '') + (bd.length ? (okc.length ? ' · ' : '') + esc(bd[0].why) + (bd.length > 1 ? ' (' + bd.length + ' เครื่อง)' : '') : '') + '</div>' +
         '<button type="button" class="mx" data-rm="' + i + '" aria-label="ลบรายการ">✕</button></div>';
@@ -867,12 +871,14 @@ function addForm(r, pre) {
     if (top !== '' && (top > 42 || top - size + 1 < 1)) { er.textContent = pos === 'bot' ? 'U ล่าง ' + (top - size + 1) + ' + ขนาด ' + size + ' U เกิน U42' : 'U บน ' + top + ' ไม่พอสำหรับขนาด ' + size + ' U (ต้องเหลือที่ลงมาให้ครบ)'; return false; }
     const sn = g('a_sn').value.replace(/\s+/g, ' ').trim();
     if (sn && qty > 1) { er.textContent = 'S/N ใส่ได้เฉพาะเมื่อจำนวน = 1 (แต่ละเครื่อง S/N ไม่ซ้ำกัน) — นำเข้าก่อนแล้วกดแก้ไขทีละเครื่อง'; return false; }
-    const it = { name, sn, size, qty, num: g('a_num').checked, top, dir, pw, ups: UL.filter(u => ups.has(u)), rpp: g('a_rpp').value.trim() };
+    const wtRaw = g('a_wt').value.trim(), wt = wtRaw === '' ? '' : Number(wtRaw);
+    if (wt !== '' && (!isFinite(wt) || wt < 0 || wt > 2000)) { er.textContent = 'น้ำหนักต้องเป็นตัวเลข 0-2000 kg (หรือเว้นว่าง)'; return false; }
+    const it = { name, sn, wt: wt === '' ? '' : Math.round(wt * 100) / 100, size, qty, num: g('a_num').checked, top, dir, pw, ups: UL.filter(u => ups.has(u)), rpp: g('a_rpp').value.trim() };
     items.push(it);
     const mine = plan().filter(u => u.i === items.length - 1), badU = mine.find(u => u.t == null);
     if (badU) { items.pop(); er.textContent = (top === '' ? '' : 'วางที่ ' + uTxt(top, top - size + 1) + ' ไม่ได้: ') + badU.why + ' — แก้ตำแหน่ง/ขนาดแล้วกดเพิ่มใหม่'; return false; }
     if (top === '' && qty === 1) { it.top = mine[0].t; it.dir = -1; }   // ล็อกตำแหน่งตอนเพิ่มเข้ารายการ — รายการเดิมจะไม่เลื่อนเมื่อเพิ่มเครื่องถัดไป
-    g('a_name').value = ''; g('a_sn').value = ''; g('a_top').value = ''; g('a_qty').value = '1'; g('a_num').checked = false;   // เก็บ ขนาด / ชนิดไฟ / UPS / RPP ไว้ ใช้ต่อกับเครื่องถัดไป
+    g('a_name').value = ''; g('a_sn').value = ''; g('a_wt').value = ''; g('a_top').value = ''; g('a_qty').value = '1'; g('a_num').checked = false;   // เก็บ ขนาด / ชนิดไฟ / UPS / RPP ไว้ ใช้ต่อกับเครื่องถัดไป
     paint(); g('a_name').focus();
     return true;
   }
@@ -909,7 +915,7 @@ function addForm(r, pre) {
       for (const x of units) {
         b.textContent = 'กำลังนำเข้า ' + (done + 1) + '/' + units.length;
         const p = x.x;
-        try { await callOne({ action: 'device_in', rack_id: r.id, name: x.name, sn: p.sn || '', power: p.pw, ups: isP(p.pw) ? p.ups.join(',') : '', rpp: isP(p.pw) ? p.rpp : '', u_top: x.t, u_bottom: x.b, note }); okL.push(x); }
+        try { await callOne({ action: 'device_in', rack_id: r.id, name: x.name, sn: p.sn || '', val: p.wt === '' ? 0 : p.wt, power: p.pw, ups: isP(p.pw) ? p.ups.join(',') : '', rpp: isP(p.pw) ? p.rpp : '', u_top: x.t, u_bottom: x.b, note }); okL.push(x); }
         catch (z) { if (z.fatal) { abort = z.message; break; } bad.push([x, z.message]); }
         done++;
       }
