@@ -367,7 +367,7 @@ function powerModel(ph, C) {
     const info = {};
     R.forEach(r => { const ids = new Set(), gh = new Set();
       (r.dv || []).forEach(v => { if (v[3] === 'ไม่ใช้ไฟ') return; const live = parseRpp(v[5]); if (live.length) live.forEach(i => ids.add(i)); else parseRpp(v[11]).forEach(i => gh.add(i)); });
-      const gl = [...gh].filter(i => !ids.has(i)).sort(), rl = parseRpp(r.rpp), cl0 = rl.length ? rl : ((cap.cb || {})[r.id] || []), ll = cl0.filter(i => !ids.has(i) && gl.indexOf(i) < 0);
+      const gl = [...gh].filter(i => !ids.has(i)).sort(), rl = parseRpp(r.rpp), cl0 = [...new Set(rl.concat((cap.cb || {})[r.id] || []))], ll = cl0.filter(i => !ids.has(i) && gl.indexOf(i) < 0);
       info[r.id] = { ids: [...ids].sort(), gl, ll }; info[r.id].ids.forEach(i => { (bySrc[i] = bySrc[i] || []).push(r.id); }); });
     R.forEach(r => { const f = info[r.id]; let src = f.ids.map(id => mk(id, bySrc[id].length))
         .concat(f.gl.map(id => mk(id, (bySrc[id] || []).length, { a: 0, kw: 0, k: 0, ghost: true })))
@@ -411,7 +411,7 @@ function sheetPowerBoard(wb, ph, C) {
   for (let b = 0; b < NB; b++) CW.forEach((w, i) => { ws.getColumn(b * BN + i + 1).width = w; });
   let nSrc = 0, nRack = 0; M.R.forEach(x => { const m = M.racks[x.id]; if (m) { const n = m.src.filter(s => !s.ghost).length; nSrc += n; nRack += n ? 1 : 0; } });
   const sk = num(M.site.kw);
-  title(ws, 'IDC3 Phase ' + ph + ' · ผังกระแส/กำลังไฟรายตู้ → รายแหล่ง (กระแส A + กำลังไฟ kW)', 'เรียง Row 1 → ' + (main.length || '') + ' แนวนอน · ในแต่ละ Row: Rack 01 → 19 บนลงล่าง · [A | kW | Source | Rack | Source | kW | A] · แถวล่าง = ผลรวมฝั่งซ้าย / รวม / ฝั่งขวา · สี Source: A แดง · B น้ำเงิน · C เหลือง · D เขียว · สีค่า: เขียว ปกติ · เหลือง ≥' + WARN + '% · แดง ≥' + CRIT + '% · ขาว 0 · Network-Telecom อยู่ล่างสุด' + (P.ts ? ' · ข้อมูล ณ ' + P.ts : ''), NC);
+  title(ws, 'IDC3 Phase ' + ph + ' · ผังกระแส/กำลังไฟรายตู้ → รายแหล่ง (กระแส A + กำลังไฟ kW)', 'Zone1 แถวบน · Zone2 แถวถัดมา · Network-Telecom ล่างสุด (แต่ละโซนเรียง Row แนวนอน) · ในแต่ละ Row: Rack 01 → 19 บนลงล่าง · [A | kW | Source | Rack | Source | kW | A] · แถวล่าง = ผลรวมฝั่งซ้าย / รวม / ฝั่งขวา · สี Source: A แดง · B น้ำเงิน · C เหลือง · D เขียว · สีค่า: เขียว ปกติ · เหลือง ≥' + WARN + '% · แดง ≥' + CRIT + '% · ขาว 0 · Network-Telecom อยู่ล่างสุด' + (P.ts ? ' · ข้อมูล ณ ' + P.ts : ''), NC);
   ws.mergeCells(4, 1, 4, NC); put(ws, 4, 1, 'Rack ที่มี Source ' + nRack + ' ตู้ · ' + nSrc + ' Source ที่ใช้งาน' + (sk != null ? ' · รวมทั้งไซต์ตามระบบ ' + f2(sk, 1) + ' kW' : ''), { b: 1, bg: GREY, bd: false, ind: 1 }); ws.getRow(4).height = 20;
   const rack19 = x => Number(x.n) === 19, hold = (rr, h) => { const row = ws.getRow(rr); row.height = Math.max(row.height || 0, h); };
   const lvBg = (v, x, m) => { if (v == null || v < 0.005 || x.st === 'off') return x.st === 'off' && v >= 0.005 ? 'BFBFBF' : 'FFFFFF';
@@ -458,7 +458,8 @@ function sheetPowerBoard(wb, ph, C) {
   }
   let r = 6;
   const strip = gs => { let end = r; gs.forEach((g, i) => { end = Math.max(end, block(i * BN + 1, r, g)); }); r = end + 1; };
-  strip(main);
+  const zs = []; main.forEach(g => { const z = g.list[0].zone; if (zs.indexOf(z) < 0) zs.push(z); });
+  zs.forEach(z => { sec(ws, r, z, NC, ph === 1 ? P1C : P2C); r++; strip(main.filter(g => g.list[0].zone === z)); });
   if (nt.length) { sec(ws, r, 'Network-Telecom', NC, ph === 1 ? P1C : P2C); r++; strip(nt); }
   ws.mergeCells(r, 1, r, NC); put(ws, r, 1, 'ช่องค่า = กระแส (A) และกำลังไฟ (kW) ของเบรกเกอร์ · ' + (ph === 1 ? 'แสดง Source ที่ผูกกับ Rack แม้เป็น 0 (Rack ว่าง/ไม่ ON ก็แสดง) · สีตาม Design ' + lim + ' A ต่อ Source' : 'สีตาม % ของ quota_kw ทั้ง Rack') + ' · Source ที่ใช้ร่วมหลาย Rack แสดงค่าเต็มของเบรกเกอร์ (ผลรวมแถวล่างจึงนับซ้ำได้) · ตัวเลข kW/A รายตู้ ดูชีต "ไฟฟ้า Phase ' + ph + ' (ตาราง)"', { sz: 9, fg: '5B6685', bd: false, wrap: 1 }); ws.getRow(r).height = 28;
   return ws;

@@ -161,7 +161,7 @@ td.ph::before,td.ph::after{display:none}
 <div id="wt" style="display:none;max-width:1040px;margin:-26px auto 0;padding:0 14px 34px"><iframe id="wf" title="น้ำหนัก Rack" style="width:100%;height:900px;border:0;display:block;background:transparent"></iframe></div>
 <script src="config.js"></script>
 <script src="weight-data.js"></script>
-<script src="summary-export.js?v=5"></script>
+<script src="summary-export.js?v=6"></script>
 <script>
 'use strict';
 //#PURE-START ───────────── ตรรกะล้วน (ไม่แตะ DOM) — ทดสอบด้วย node ได้ ─────────────
@@ -309,9 +309,10 @@ async function callUrl(url,body,timeout){
 }
 /* Rack → Source ตามชีต RackCB: ใช้ค่าสดจาก get_data (d.cb) ถ้าไม่มีใช้ไฟล์สำรอง ../rack/rack-cb.js (เฉพาะ Phase 1) */
 async function cbMap(n,cb){
-  const m={},ids=s=>{const o=[],re=/RPP[12]-[A-D]\d-\d{2}/gi;let x;while((x=re.exec(String(s||''))))o.push(x[0].toUpperCase());return o};
-  if(Array.isArray(cb)&&cb.length){cb.forEach(c=>{if(c&&c.rack_id)(m[c.rack_id]=m[c.rack_id]||[]).push(...ids(c.cb_layout))});if(Object.keys(m).length)return m}
-  if(n===1){try{const t=await(await fetch('../rack/rack-cb.js')).text(),j=/window\.RACK_CB\s*=\s*(\{[\s\S]*\})\s*;?/.exec(t);if(j)return JSON.parse(j[1])}catch(_){}}
+  const norm=s=>{const g=/RPP([12])-([A-D])(\d)-(\d+)/i.exec(String(s||''));return g?'RPP'+g[1]+'-'+g[2].toUpperCase()+g[3]+'-'+String(+g[4]).padStart(2,'0'):''};
+  let m={};
+  if(n===1){try{const t=await(await fetch('../rack/rack-cb.js')).text(),j=/window\.RACK_CB\s*=\s*(\{[\s\S]*\})\s*;?/.exec(t);if(j)m=JSON.parse(j[1])}catch(_){}}   // ไฟล์สำรองเป็นฐาน
+  if(Array.isArray(cb)&&cb.length){const L={};cb.forEach(c=>{const k=c&&c.rack_id,id=norm(c&&c.cb_layout);if(!k||!id)return;(L[k]=L[k]||[]);if(L[k].indexOf(id)<0)L[k].push(id)});Object.keys(L).forEach(k=>{m[k]=L[k]})}   // ค่าสดจาก RackCB ทับ
   return m;
 }
 async function loadCap(){
