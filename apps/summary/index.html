@@ -684,7 +684,7 @@ async function importSeed(file){
 // ───────────── วาดหน้า + events ─────────────
 function paint(){
   const app=document.getElementById('app'),D=S.data;let h=`<div class="top"><div><h2>Summary <span class="grad">IDC3</span></h2><div class="mut">PUE · Fac/IT Load · น้ำมัน Generator · Office${D?'<br><span class="live"></span>ข้อมูลจาก GAS '+esc(D.server_time||''):''}</div></div>
-    <div class="row"><button data-act="reload" ${S.busy?'disabled':''}>↻ รีเฟรช</button></div></div>`;
+    <div class="row"><a href="weight.html" style="font:inherit;color:inherit;text-decoration:none;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 13px">⚖ น้ำหนัก Rack</a><button data-act="reload" ${S.busy?'disabled':''}>↻ รีเฟรช</button></div></div>`;
   if(S.err)h+=`<div class="err">${esc(S.err)}</div>`;
   if(S.msg)h+=`<div class="${S.msg.ok?'okb':'err'}">${esc(S.msg.t)}</div>`;
   if(D){const tabs=[['sum','สรุป']].concat(canEdit()?[['up','อัปโหลด MDB'],['of','Office'],['fu','น้ำมัน Gen']]:[]);

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>น้ำหนัก Rack · IDC3</title>
+<style>
+:root{--bg:#060E1A;--card:rgba(255,255,255,.045);--card2:rgba(255,255,255,.09);--line:rgba(255,255,255,.11);--ink:#EAF5F7;--mut:rgba(234,245,247,.62);--p1:#09D1C7;--p2:#8FA8FF;--of:#FFC857;--rd:#FF6B6B}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'Noto Sans Thai','IBM Plex Sans Thai',system-ui,sans-serif}
+body{min-height:100vh;background:radial-gradient(60% 40% at 8% -5%,rgba(9,209,199,.14),transparent 70%),radial-gradient(55% 40% at 95% 0%,rgba(143,168,255,.14),transparent 70%),var(--bg);background-attachment:fixed}
+#app{max-width:1040px;margin:0 auto;padding:18px 14px calc(34px + env(safe-area-inset-bottom,0px))}
+h2{margin:0;font-size:22px}.grad{background:linear-gradient(90deg,var(--p1),var(--p2));-webkit-background-clip:text;background-clip:text;color:transparent}
+h3{margin:24px 0 10px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+h3::before{content:'';width:4px;height:15px;border-radius:3px;background:linear-gradient(180deg,var(--p1),var(--p2))}
+.mut{color:var(--mut);font-size:12.5px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.back,.seg button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 13px;cursor:pointer;text-decoration:none;display:inline-block}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.2);margin:14px 0 4px}
+.seg button{border-color:transparent;background:transparent;padding:5px 14px;font-size:13px}
+.seg button.on{background:var(--card2);border-color:var(--line)}.seg button:disabled{opacity:.4;cursor:default}
+.card{position:relative;overflow:hidden;border:1px solid var(--line);background:linear-gradient(165deg,rgba(255,255,255,.07),rgba(255,255,255,.025));border-radius:18px;padding:14px 16px;margin:10px 0;box-shadow:0 8px 28px rgba(0,0,0,.28)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.tile{background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.tile b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}.tile span{font-size:12px;color:var(--mut)}
+.tile.hero{background:linear-gradient(150deg,rgba(143,168,255,.22),rgba(9,209,199,.05));border-color:rgba(143,168,255,.5)}
+.tile.hero b{font-size:32px}.tile small{font-size:12px;font-weight:400;color:var(--mut)}
+.zh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.zh b{font-size:16px}.zh .kb{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}.kb small{font-size:12px;color:var(--mut);font-weight:400}
+.scroll{overflow-x:auto;margin-top:10px;padding-bottom:4px}
+table.hm{border-collapse:separate;border-spacing:3px;font-variant-numeric:tabular-nums;width:100%}
+.hm th{font-size:11.5px;font-weight:600;color:var(--mut);padding:2px 0;text-align:center;white-space:nowrap}
+.hm th.rk{position:sticky;left:0;background:#0b1626;z-index:1;text-align:center;min-width:44px;border-radius:6px;color:var(--ink)}
+.hm td{min-width:48px;height:32px;text-align:center;font-size:12px;border-radius:7px;cursor:pointer;transition:.12s;border:1px solid transparent;padding:0}
+.hm td.z{color:rgba(234,245,247,.25);background:rgba(255,255,255,.025);cursor:default}
+.hm td:not(.z):hover{transform:scale(1.07);border-color:rgba(255,255,255,.7);position:relative;z-index:2}
+.hm td.sel{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.hm td.hv{box-shadow:inset 0 0 0 1.5px var(--rd)}
+.hm tfoot td{cursor:default;background:rgba(255,255,255,.07);font-weight:700;height:30px}
+.hm tfoot th{background:#0b1626}
+.bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin:3px 3px 0}.bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--p1),var(--p2))}
+.info{margin-top:10px;padding:9px 12px;border-radius:12px;background:rgba(0,0,0,.22);border:1px dashed var(--line);font-size:13px;min-height:40px}
+.legend{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mut);margin-top:10px}
+.legend i{flex:0 0 140px;height:8px;border-radius:4px;background:linear-gradient(90deg,hsla(170,70%,50%,.2),hsla(45,90%,55%,.5),hsla(0,85%,60%,.8))}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px}.two .card{margin:0}
+.rb{display:grid;grid-template-columns:78px 1fr 64px;gap:8px;align-items:center;padding:4px 0;font-size:13px}
+.rb .bar{height:9px;margin:0}.rb em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.rb .n{white-space:nowrap}.rb .n small{color:var(--mut);display:block;font-size:11px;line-height:1.1}
+.tag{display:inline-block;border-radius:999px;padding:0 8px;font-size:11px;border:1px solid rgba(255,107,107,.6);color:var(--rd);background:rgba(255,107,107,.13);margin-left:4px}
+.ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:8px}
+.empty{text-align:center;padding:40px 10px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="weight-data.js"></script>
+<script>
+const D=window.WEIGHT_DATA,U=D.unit||'kg',S={ph:2,sel:null,m:'w',U:null,N:null,uErr:''};
+const f=(v,d)=>Number(v).toLocaleString('en-US',{minimumFractionDigits:d==null?1:d,maximumFractionDigits:d==null?1:d});
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const rn=r=>r==='Patch'?'Patch':'Rack '+r;
+function heat(v,max){const t=Math.min(1,v/max);return `background:hsla(${Math.round(170-170*t)},${70+15*t}%,${52+4*t}%,${.16+.62*t});color:${t>.55?'#fff':'var(--ink)'}`}
+
+function calc(P){
+  const zs=P.zones.map(z=>({name:z.name,rows:z.rows,racks:z.racks,
+    col:z.rows.map((_,i)=>sum(z.racks.map(r=>r[1][i]))),tot:sum(z.racks.map(r=>sum(r[1])))}));
+  const ex=P.extra.map(e=>({name:e.name,v:e.v,tot:sum(e.v)}));
+  const all=[];
+  zs.forEach(z=>z.racks.forEach(r=>r[1].forEach((v,i)=>v>0&&all.push({z:z.name,row:z.rows[i],rack:r[0],v}))));
+  ex.forEach(e=>e.v.forEach((v,i)=>v>0&&all.push({z:e.name,row:null,rack:i+1,v})));
+  const total=sum(zs.map(z=>z.tot))+sum(ex.map(e=>e.tot));
+  const real=all.filter(x=>x.rack!=='Patch');
+  return{zs,ex,all,total,real,maxWU:60,max:Math.max(...zs.flatMap(z=>z.racks.flatMap(r=>r[1])),...ex.flatMap(e=>e.v))}
+}
+const loc=x=>x.row?`${x.z} · Row${x.row} · ${rn(x.rack)}`:`${x.z} · ตู้ ${x.rack}`;
+
+const nU=(e,i)=>S.N?(S.N[e.name.replace(' ','')+'|'+(i+1)]||0):0;
+const MAXU=42,MODES=[['w','น้ำหนัก (kg)'],['u','U ที่ใช้'],['wu','kg ต่อ U']];
+const ukey=(z,row,r)=>z.name.replace(' ','')+'|'+row+'|'+(r==='Patch'?1:r);
+const uOf=(z,ri,i)=>S.U?(S.U[ukey(z,z.rows[i],z.racks[ri][0])]||0):0;
+function cell(z,ri,i){const w=z.racks[ri][1][i],u=uOf(z,ri,i);return S.m==='w'?w:S.m==='u'?u:(w>0&&u>0?w/u:0)}
+const fv=v=>S.m==='u'?String(v):f(v,v%1?1:0);
+function zoneCard(z,k,C){
+  const m=S.m,vals=z.racks.map((_,ri)=>z.rows.map((_,i)=>cell(z,ri,i)));
+  const cw=z.rows.map((_,i)=>sum(z.racks.map(r=>r[1][i]))),cu=z.rows.map((_,i)=>sum(z.racks.map((_,ri)=>uOf(z,ri,i))));
+  const col=m==='w'?cw:m==='u'?cu:cw.map((w,i)=>cu[i]?w/cu[i]:0),mx=Math.max(...col),sc=m==='w'?C.max:m==='u'?MAXU:C.maxWU;
+  const tw=sum(cw),tu=sum(cu),hv=D.heavy||Infinity;
+  const head=m==='w'?`${f(tw)} <small>${U}</small>`:m==='u'?`${tu} <small>U (${f(tu/(z.racks.length*MAXU)*100,0)}% ของ ${z.racks.length*MAXU} U)</small>`:`${tu?f(tw/tu):'–'} <small>${U}/U เฉลี่ย</small>`;
+  let h=`<div class="card"><div class="zh"><b>${z.name}</b><span class="kb">${head}</span></div><div class="scroll"><table class="hm"><thead><tr><th class="rk">Rack</th>${z.rows.map((r,i)=>`<th>Row${r}<div class="bar"><i style="width:${mx?col[i]/mx*100:0}%"></i></div></th>`).join('')}</tr></thead><tbody>`;
+  z.racks.forEach((r,ri)=>{h+=`<tr><th class="rk">${r[0]}</th>`+vals[ri].map((v,i)=>{
+    if(!v)return'<td class="z">–</td>';const id=`${k}:${ri}:${i}`;
+    return`<td data-id="${id}" class="${S.sel===id?'sel ':''}${r[1][i]>=hv?'hv':''}" style="${heat(v,sc)}">${fv(v)}</td>`}).join('')+'</tr>'});
+  h+=`</tbody><tfoot><tr><th class="rk">รวม</th>${col.map(v=>`<td>${m==='wu'?f(v,0):f(v,0)}</td>`).join('')}</tr></tfoot></table></div>`;
+  const s=S.sel&&S.sel.split(':');let info='แตะที่ช่องเพื่อดูรายละเอียด';
+  if(s&&+s[0]===k){const r=z.racks[s[1]],w=r[1][s[2]],u=uOf(z,+s[1],+s[2]);
+    info=`<b>${z.name} · Row${z.rows[s[2]]} · ${rn(r[0])}</b><br>น้ำหนัก <b>${f(w)} ${U}</b>${S.U?` · ใช้ <b>${u} U</b> จาก ${MAXU} (ว่าง ${MAXU-u} U)${w&&u?` · <b>${f(w/u)} ${U}/U</b>`:''}`:''}<br><span class="mut">${f(w/tw*100)}% ของ ${z.name}${w>=hv?' · เกินเกณฑ์ตู้หนัก':''}</span>`}
+  return h+`<div class="info">${info}</div></div>`
+}
+function paint(){
+  const P=D.phases[S.ph];let h=`<div class="top"><div><h2>น้ำหนัก <span class="grad">Rack</span></h2><div class="mut">สรุปน้ำหนักอุปกรณ์รายตู้ · หน่วย ${U}</div></div><a class="back" href="index.html">← กลับหน้า Summary</a></div>
+  <div class="seg"><button disabled title="ข้อมูลยังไม่เสร็จ">Phase 1 (เร็ว ๆ นี้)</button><button class="on">Phase 2</button></div> <div class="seg">${MODES.map(([k,l])=>`<button data-m="${k}" class="${S.m===k?'on':''}" ${k!=='w'&&!S.U?'disabled':''}>${l}</button>`).join('')}</div>${S.uErr?`<div class="mut" style="color:var(--rd)">โหลดข้อมูล U ไม่ได้: ${S.uErr}</div>`:!S.U?'<div class="mut">กำลังโหลดข้อมูล U จาก Rack Phase 2…</div>':''}`;
+  if(!P){document.getElementById('app').innerHTML=h+'<div class="card empty">ยังไม่มีข้อมูล</div>';return}
+  const C=calc(P),top=[...C.real].sort((a,b)=>b.v-a.v).slice(0,8),hv=D.heavy||Infinity;
+  const nHv=C.real.filter(x=>x.v>=hv).length,zT=C.zs.map(z=>z.tot),exT=sum(C.ex.map(e=>e.tot));
+  h+=`<div class="tiles"><div class="tile hero"><span>น้ำหนักรวมทั้งห้อง</span><b>${f(C.total)} <small>${U}</small></b><span>≈ ${f(C.total/1000,2)} ตัน</span></div>`
+   +C.zs.map((z,i)=>`<div class="tile"><span>${z.name}</span><b>${f(z.tot)}</b><span>${f(z.tot/C.total*100,0)}% ของทั้งหมด</span></div>`).join('')
+   +`<div class="tile"><span>Network / Telecom</span><b>${f(exT)}</b><span>${f(exT/C.total*100,0)}% ของทั้งหมด</span></div>`
+   +`<div class="tile"><span>เฉลี่ยต่อตู้ (ที่มีของ)</span><b>${f(sum(C.real.map(x=>x.v))/C.real.length)}</b><span>${C.real.length} ตู้</span></div>`
+   +`<div class="tile"><span>ตู้หนักสุด</span><b>${f(top[0].v)}</b><span>${loc(top[0])}</span></div>`
+   +(S.U?(()=>{let tu=0,n=0,miss=0;C.zs.forEach(z=>z.racks.forEach((r,ri)=>r[1].forEach((w,i)=>{const u=uOf(z,ri,i);tu+=u;n++;if(u>0&&!w)miss++})));return`<div class="tile"><span>U ที่ใช้ (2 Zone)</span><b>${tu} <small>/ ${n*0+C.zs.reduce((a,z)=>a+z.racks.length,0)*MAXU}</small></b><span>${f(C.total?C.zs.reduce((a,z)=>a+z.tot,0)/tu:0)} ${U}/U เฉลี่ย</span></div>`+(miss?`<div class="tile"><span>มี U แต่ไม่มีน้ำหนัก</span><b>${miss}</b><span>ตู้ที่ควรเติมน้ำหนัก</span></div>`:'')})():'')+(isFinite(hv)?`<div class="tile"><span>ตู้ ≥ ${f(hv,0)} ${U}</span><b>${nHv}</b><span>ตู้ที่ควรจับตา</span></div>`:'')+'</div>';
+  h+=`<h3>แผนผังน้ำหนักรายตู้</h3><div class="legend">เบา <i></i> หนัก <span style="margin-left:auto">กรอบแดง = ≥ ${f(hv,0)} ${U}</span></div>`;
+  h+=`<div class="two" style="grid-template-columns:1fr;margin-top:8px">${C.zs.map((z,k)=>zoneCard(z,k,C)).join('')}</div>`;
+  const rowMax=Math.max(...C.zs.flatMap(z=>z.col));
+  h+=`<h3>น้ำหนักรวมรายแถว</h3><div class="two">${C.zs.map(z=>`<div class="card"><b>${z.name}</b><div style="margin-top:6px">${z.rows.map((r,i)=>`<div class="rb"><span class="n">Row${r}</span><div class="bar"><i style="width:${z.col[i]/rowMax*100}%"></i></div><em>${f(z.col[i],0)}</em></div>`).join('')}</div></div>`).join('')}</div>`;
+  h+=`<h3>ตู้ที่หนักที่สุด 8 อันดับ</h3><div class="card">${top.map((x,i)=>`<div class="rb" style="grid-template-columns:130px 1fr 64px"><span class="n">${i+1}. ${rn(x.rack)}<small>${x.z}${x.row?' · Row'+x.row:''}</small></span><div class="bar"><i style="width:${x.v/top[0].v*100}%"></i></div><em>${f(x.v)}${x.v>=hv?'<span class="tag">หนัก</span>':''}</em></div>`).join('')}</div>`;
+  h+=`<h3>ตู้ Network / Telecom</h3>${S.N&&!Object.keys(S.N).length?'<div class="mut" style="color:var(--rd)">จับคู่ตู้ Network/Telecom กับระบบ Rack ไม่ได้ — ตรวจ id/ชื่อตู้ (ต้องมี NET-A / NET-B / TEL-A / TEL-B)</div>':''}<div class="ex">${C.ex.map(e=>{const m=Math.max(...e.v);return`<div class="card" style="margin:0"><div class="zh"><b>${e.name}</b><span class="kb">${f(e.tot)} <small>${U}${S.N?' · '+sum(e.v.map((_,i)=>nU(e,i)))+' U':''}</small></span></div><div style="margin-top:8px">${e.v.map((v,i)=>`<div class="rb" style="grid-template-columns:78px 1fr 52px;padding:2px 0"><span class="n">ตู้ ${i+1}${S.N&&nU(e,i)?`<small>${nU(e,i)} U</small>`:''}</span><div class="bar"><i style="width:${m?v/m*100:0}%"></i></div><em>${f(v)}</em></div>`).join('')}</div></div>`}).join('')}</div>`;
+  h+=`<div class="mut" style="margin-top:18px">* Row ที่ไม่มีอุปกรณ์ (น้ำหนัก 0 ทั้งแถว) ไม่แสดง · "Patch" = ตู้ Patch Panel · แก้ข้อมูลที่ weight-data.js</div>`;
+  const app=document.getElementById('app'),sc=[...app.querySelectorAll('.scroll')].map(x=>x.scrollLeft);
+  app.innerHTML=h;app.querySelectorAll('.scroll').forEach((x,i)=>x.scrollLeft=sc[i]||0);
+}
+document.addEventListener('click',e=>{const mb=e.target.closest('button[data-m]');if(mb&&!mb.disabled){S.m=mb.dataset.m;paint();return}const td=e.target.closest('td[data-id]');if(!td)return;S.sel=S.sel===td.dataset.id?null:td.dataset.id;paint()});
+function findToken(){for(const k of ['idc3_session_v4','idc3_rack2_session_v1','idc3_rack_session_v1']){try{const p=JSON.parse(sessionStorage.getItem(k)||'null');if(p&&p.token){const q=p.token.split('.'),j=JSON.parse(atob(q[1].replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-q[1].length%4)%4)));if(j.exp>Date.now()/1000+30)return p.token}}catch(_){}}return ''}
+async function loadU(){try{
+  const cfg=await(await fetch('../rack2/config.js')).text(),m=/RACK_GAS_URL:\s*'([^']+)'/.exec(cfg);
+  if(!m)throw new Error('ไม่พบ URL ของ Rack Phase 2');const token=findToken();if(!token)throw new Error('Session หมดอายุ — เปิดผ่าน Portal');
+  const j=JSON.parse(await(await fetch(m[1],{method:'POST',body:JSON.stringify({action:'get_data',token}),redirect:'follow'})).text());
+  if(!j.ok)throw new Error(j.reason||j.code);const M={};
+  const N={};
+  j.data.forEach(r=>{if(r.zone==='Network-Telecom'){const s=(r.id+' '+r.name).toUpperCase(),g=/TEL/.test(s)?'Telecom':'Network',q=/(?:NET|TEL)[A-Z]*[-_ ]?([AB12])(?![A-Z])/.exec(s);
+      if(!q)return;const n=r.n||+((/(\d+)\D*$/.exec(r.id)||[])[1]);N[g+((q[1]==='A'||q[1]==='1')?1:2)+'|'+n]=r.u||0;return}
+    const w=/(\d+)/.exec(r.row||'');if(w)M[r.zone+'|'+w[1]+'|'+r.n]=r.u||0});S.U=M;S.N=N}
+  catch(e){S.uErr=e.message||String(e)}paint()}
+paint();loadU();
+</script>
+</body>
+</html>

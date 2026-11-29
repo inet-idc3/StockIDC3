@@ -134,6 +134,14 @@ function parseCsv(text){
     else cell+=c}
   row.push(cell);if(row.some(x=>x!==''))rows.push(row);return rows;
 }
+// CT คล้องผิดฝั่ง → ค่าติดลบ: แปลงเซลล์ที่เป็นตัวเลขติดลบล้วน ๆ ให้เป็นบวก (ไม่แตะ Timestamp/ข้อความ)
+function fixNeg(text){
+  let n=0;const f=()=>{n++};
+  text=String(text)
+    .replace(/(^|,)-(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?=,|\r|\n|$)/gm,(m,a,b)=>{f();return a+b})
+    .replace(/(^|,)"-(\d[\d,]*(?:\.\d+)?)"(?=,|\r|\n|$)/gm,(m,a,b)=>{f();return a+'"'+b+'"'});
+  return{text,n};
+}
 function detectPhase(headers){for(const p of [1,2])if(headers.some(h=>MDB_RULES[p].sig.test(h)))return p;return 0}
 function parseTs(s){ // 'YYYY-MM-DD HH:mm[:ss]' หรือ 'DD/MM/YYYY HH:mm' → {date, min(นาทีของวัน, ปัดวินาที)}
   s=String(s||'').trim();let m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?/.exec(s),y,mo,d,h,mi,se;
@@ -156,7 +164,8 @@ function readMdbCsv(text){
   if(T.length!==R.nT)out.errors.push('คอลัมน์ kWh ของ MDB ต้องมี '+R.nT+' ตัว แต่พบ '+T.length);
   if(I.length!==R.nI)out.errors.push('คอลัมน์ kWh ของ IT ต้องมี '+R.nI+' ตัว แต่พบ '+I.length);
   if(out.errors.length)return out;
-  const sum=(r,ix)=>{let s=0;for(const i of ix){const v=parseFloat(String(r[i]).replace(/,/g,''));if(!isFinite(v))return null;s+=v}return s};
+  let flips=0;
+  const sum=(r,ix)=>{let s=0;for(const i of ix){let v=parseFloat(String(r[i]).replace(/,/g,''));if(!isFinite(v))return null;if(v<0){v=-v;flips++}s+=v}return s};
   t.slice(1).forEach((r,n)=>{
     const p=parseTs(r[ti]);if(!p){out.warnings.push('แถว '+(n+2)+': อ่าน Timestamp ไม่ได้ ('+r[ti]+') ข้ามแถวนี้');return}
     const tot=sum(r,T),it=sum(r,I);
@@ -166,6 +175,8 @@ function readMdbCsv(text){
     out.rows.push({date:p.date,phase:out.phase,total_kwh:tot,it_kwh:it,total_kw:tk==null?null:Math.round(tk*100)/100,it_kw:ik==null?null:Math.round(ik*100)/100,
       ts:p.date+' '+String(Math.floor(p.min/60)).padStart(2,'0')+':'+String(p.min%60).padStart(2,'0')+':00'});
   });
+  if(flips)out.warnings.unshift('แปลงค่าติดลบเป็นบวกแล้ว '+flips+' ค่า (CT คล้องกลับฝั่ง)');
+  out.flipped=flips;
   if(!out.rows.length)out.errors.push('ไม่มีแถวที่ใช้ได้');
   return out;
 }
@@ -374,7 +385,7 @@ function classify(f){
   }
   if(/PDU_[A-Z]\d+\.RPP\d-[A-Z]\d+(?:_1PH)?_Ch\d+#/.test(l1)){
     if(f.text.length>8e6)throw new Error('ไฟล์ "'+f.name+'" ใหญ่เกินไป ('+Math.round(f.text.length/1e6)+' MB)');
-    if(!U.p1||f.name>=U.p1.name)U.p1={name:f.name,text:f.text};   // หลายไฟล์ → ใช้ไฟล์ชื่อล่าสุด
+    if(!U.p1||f.name>=U.p1.name){const x=fixNeg(f.text);U.p1={name:f.name,text:x.text,flipped:x.n}}   // หลายไฟล์ → ใช้ไฟล์ชื่อล่าสุด
     return;
   }
   const sample=String((l1.split(',')[1])||'').replace(/"/g,'').trim();
@@ -384,7 +395,8 @@ function classify(f){
   else if(/#Real Energy Into the Load#kWh$/.test(sample))kind=/^PDU_Source-/.test(sample)?'kwh':'pue';
   if(!kind){if(!isMdb)U.unk.push(f.name);return}
   const sd=(/PDU_Source-([AB])_/.exec(l1)||[])[1]||'';
-  U.p2[kind+'|'+sd]={name:f.name,kind,side:sd,text:h.join('\n')};
+  const x2=fixNeg(h.join('\n'));
+  U.p2[kind+'|'+sd]={name:f.name,kind,side:sd,text:x2.text,flipped:x2.n};
 }
 async function addFiles(list){
   U.err='';U.dry={};U.res={};U.unk=[];U.mdb={};
@@ -491,10 +503,10 @@ function vUp(){
   const any=U.p1||Object.keys(U.p2).length||U.unk.length||Object.keys(U.mdb).length;
   if(any){
     h+='<div class="two" style="margin-top:6px"><div class="card"><span class="tag p1">PHASE 1</span> <span class="mut">ไฟล์ RPP_ALL (1 ไฟล์)</span><div style="margin-top:6px">'+
-      (U.p1?chk('ok','✓',esc(U.p1.name)):chk('no','✗','ยังไม่มีไฟล์ RPP_ALL_*.csv'))+
+      (U.p1?chk('ok','✓',esc(U.p1.name)+(U.p1.flipped?' <span class="mut">· แปลงค่าติดลบเป็นบวก '+U.p1.flipped+' ค่า</span>':'')):chk('no','✗','ยังไม่มีไฟล์ RPP_ALL_*.csv'))+
       (canEdit(1)?'':chk('no','!','บัญชีนี้ไม่มีสิทธิ์แก้ไขของ Phase 1 — จะไม่ส่ง Phase 1'))+'</div></div>'+
       '<div class="card"><span class="tag p2">PHASE 2</span> <span class="mut">ไฟล์กระแส / kW / kWh ฝั่ง A+B (+ PUE)</span><div style="margin-top:6px">'+
-      P2TAGS.map(t=>U.p2[t[0]]?chk('ok','✓',esc(t[1])+' <span class="mut">'+esc(U.p2[t[0]].name)+'</span>'):chk('no','✗',esc(t[1])+' <span class="mut">ยังไม่มี</span>')).join('')+
+      P2TAGS.map(t=>U.p2[t[0]]?chk('ok','✓',esc(t[1])+' <span class="mut">'+esc(U.p2[t[0]].name)+(U.p2[t[0]].flipped?' · แปลงค่าติดลบเป็นบวก '+U.p2[t[0]].flipped+' ค่า':'')+'</span>'):chk('no','✗',esc(t[1])+' <span class="mut">ยังไม่มี</span>')).join('')+
       (U.p2['pue|']?chk('ok','✓','PUE (KWH) <span class="mut">'+esc(U.p2['pue|'].name)+'</span>'):chk('opt','○','PUE (KWH) <span class="mut">ไม่บังคับ</span>'))+
       (canEdit(2)?'':chk('no','!','บัญชีนี้ไม่มีสิทธิ์แก้ไขของ Phase 2 — จะไม่ส่ง Phase 2'))+'</div></div></div>';
     h+='<div class="card" style="margin-top:8px"><span class="tag of">MDB</span> <span class="mut">ไฟล์ MDB รายวัน → ส่งเข้าหน้า Summary (PUE)</span><div style="margin-top:6px">'+
