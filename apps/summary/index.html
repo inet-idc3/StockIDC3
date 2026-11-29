@@ -160,6 +160,8 @@ td.ph::before,td.ph::after{display:none}
 <div id="app"><div class="card">กำลังโหลด…</div></div>
 <div id="wt" style="display:none;max-width:1040px;margin:-26px auto 0;padding:0 14px 34px"><iframe id="wf" title="น้ำหนัก Rack" style="width:100%;height:900px;border:0;display:block;background:transparent"></iframe></div>
 <script src="config.js"></script>
+<script src="weight-data.js"></script>
+<script src="summary-export.js"></script>
 <script>
 'use strict';
 //#PURE-START ───────────── ตรรกะล้วน (ไม่แตะ DOM) — ทดสอบด้วย node ได้ ─────────────
@@ -312,7 +314,7 @@ async function loadCap(){
     try{const u=await rackGas(n);if(!u)throw new Error('ไม่พบ URL ของ Phase '+n);
       const [d,p]=await Promise.all([callUrl(u,{action:'get_data'}),callUrl(u,{action:'get_power'})]);
       if(!d.ok||!Array.isArray(d.data))throw new Error(d.reason||d.code||'get_data ไม่สำเร็จ');
-      out[n]={R:d.data,kw:(p&&p.ok&&p.racks)?p.racks:{},pOk:!!(p&&p.ok&&!p.empty),site:(p&&p.ok&&p.site&&p.site.kw!=null)?Number(p.site.kw):null};
+      out[n]={R:d.data,kw:(p&&p.ok&&p.racks)?p.racks:{},pOk:!!(p&&p.ok&&!p.empty),site:(p&&p.ok&&p.site&&p.site.kw!=null)?Number(p.site.kw):null,P:(p&&p.ok&&!p.empty)?p:null};
     }catch(e){S.capErr+=(S.capErr?' · ':'')+'Phase '+n+': '+(e.message||e)}
   }));
   S.cap=out;paint();
@@ -700,10 +702,26 @@ async function importSeed(file){
   }catch(e){S.seed.msg='ผิดพลาด: '+e.message;S.seed.busy=false;paint()}
 }
 
+// ───────────── Export Excel (summary-export.js) ─────────────
+async function exportXlsx(){
+  if(S.xbusy)return;
+  if(!S.data){S.msg={ok:false,t:'ยังไม่มีข้อมูล Summary — กดรีเฟรชก่อน'};paint();return}
+  if(!S.cap){S.msg={ok:false,t:'กำลังโหลดข้อมูล Rack (Capacity / ไฟฟ้า / U) อยู่ รอสักครู่แล้วกด Export อีกครั้ง'};paint();return}
+  S.xbusy=true;S.msg=null;paint();
+  try{
+    const res=await SummaryExport.run({S,
+      F:{capData,pairsOf,latestPair,latestReading,monthlyPue,fuelGroup,pairLabel,itBrk,todayTH},
+      K:{CAPKW,SVC,DESIGN_FAC,DIT}});
+    const miss=[1,2].filter(n=>!(S.cap[n]&&S.cap[n].P)).map(n=>'ไฟฟ้า Phase '+n);
+    S.msg={ok:!res.warn.length,t:'สร้างไฟล์ '+res.name+' แล้ว'+(miss.length?' · ไม่มีข้อมูล: '+miss.join(', ')+' (ยังไม่ได้อัปโหลดไฟล์ไฟฟ้า/ไม่มีสิทธิ์)':'')+(res.warn.length?' · บางชีตผิดพลาด: '+res.warn.join(' | '):'')+(S.capErr?' · '+S.capErr:'')};
+  }catch(e){S.msg={ok:false,t:'Export ไม่สำเร็จ: '+(e.message||e)}}
+  S.xbusy=false;paint();
+}
+
 // ───────────── วาดหน้า + events ─────────────
 function paint(){
   const app=document.getElementById('app'),D=S.data;let h=`<div class="top"><div><h2>Summary <span class="grad">IDC3</span></h2><div class="mut">PUE · Fac/IT Load · น้ำมัน Generator · Office${D?'<br><span class="live"></span>ข้อมูลจาก GAS '+esc(D.server_time||''):''}</div></div>
-    <div class="row"><button data-act="reload" ${S.busy?'disabled':''}>↻ รีเฟรช</button></div></div>`;
+    <div class="row"><button data-act="xlsx" class="pri" ${(!D||S.xbusy)?'disabled':''} title="ส่งออก Capacity · PUE · น้ำมัน · น้ำหนัก+U · ไฟฟ้ารายตู้/รายแหล่ง เป็นไฟล์ Excel">${S.xbusy?'กำลังสร้างไฟล์…':'⬇ Export Excel'}</button><button data-act="reload" ${S.busy?'disabled':''}>↻ รีเฟรช</button></div></div>`;
   if(S.err)h+=`<div class="err">${esc(S.err)}</div>`;
   if(S.msg)h+=`<div class="${S.msg.ok?'okb':'err'}">${esc(S.msg.t)}</div>`;
   if(D){const INP=[['up','อัปโหลดไฟล์ MDB','ค่าอ่านรายวัน 07:00 (CSV)'],['of','กรอก Office kWh','มิเตอร์ MDB-UT'],['fu','กรอกน้ำมัน Generator','ระดับน้ำมัน Gen / ถัง']],inp=INP.find(x=>x[0]===S.tab);
@@ -779,6 +797,7 @@ document.addEventListener('click',e=>{
   if(S.menu&&!e.target.closest('.plus,.menu')){S.menu=false;paint()}
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;S.msg=a==='tab'?null:S.msg;
   if(a==='reload')load();
+  else if(a==='xlsx')exportXlsx();
   else if(a==='gf'){S.gf=b.dataset.v;paint()}
   else if(a==='menu'){S.menu=!S.menu;paint()}
   else if(a==='tab'){S.tab=b.dataset.v;S.menu=false;S.msg=null;S.fresh=true;paint();S.fresh=false}

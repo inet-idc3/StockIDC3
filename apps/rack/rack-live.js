@@ -281,7 +281,8 @@ function freeRanges(rid, ex) {
   if (s) out.push([s, 42]);
   return out.reverse();
 }
-const overlapOf = (rid, t, b, ex) => { const r = byId[rid]; return r ? (r.dv.find(v => v[7] !== ex && v[1] <= t && v[0] >= b) || null) : null; };
+/* nm = ชื่อเครื่องที่กำลังแก้/ย้าย — ถ้าเป็น (slotN) คนละ slot กับเครื่องที่ซ้อน (กล่องตั้งเรียงข้างกัน) ไม่ถือว่าซ้อนทับ */
+const overlapOf = (rid, t, b, ex, nm) => { const r = byId[rid]; return r ? (r.dv.find(v => v[7] !== ex && v[1] <= t && v[0] >= b && !(nm && window.RackSlots && RackSlots.sibling(nm, v[2]))) || null) : null; };
 
 // ───────────── ฟอร์มนำเข้า / แก้ไข / ย้าย ─────────────
 function devForm(r, v, pre) {
@@ -312,7 +313,7 @@ function devForm(r, v, pre) {
     g('f_free').innerHTML = !rk ? '<span class="sub">ไม่พบ Rack "' + esc(id) + '"</span>' :
       'U ว่างใน Rack นี้: ' + (free.length ? '<span class="fu">' + free.map(f => '<button type="button" data-lo="' + f[0] + '" data-hi="' + f[1] + '">' + (f[0] === f[1] ? 'U' + f[0] : 'U' + f[0] + '-' + f[1]) + '</button>').join('') + '</span>' : 'ไม่มี (เต็ม)');
     const t = num(g('f_top')), b = num(g('f_bot')), w = g('f_ov');
-    const ov = rk && Number.isInteger(t) && Number.isInteger(b) && t >= b ? overlapOf(id, t, b, ex) : null;
+    const ov = rk && Number.isInteger(t) && Number.isInteger(b) && t >= b ? overlapOf(id, t, b, ex, g('f_name').value.trim()) : null;
     w.hidden = !ov;
     if (ov) w.textContent = 'ตำแหน่งนี้ซ้อนกับ "' + ov[2] + '" (' + uTxt(ov[0], ov[1]) + ') ตอนบันทึกระบบจะขอให้ยืนยัน';
     const isP = pw === 'Single' || pw === 'Dual';
@@ -1011,7 +1012,7 @@ function mountFace(r) {
     if (G.mode === 'move') { const h = t - b; t = Math.max(h + 1, Math.min(42, t - du)); b = t - h; }
     else if (G.mode === 'top') t = Math.max(b, Math.min(42, t - du));
     else b = Math.min(t, Math.max(1, b - du));
-    G.nt = t; G.nb = b; G.ov = overlapOf(r.id, t, b, v[7]);
+    G.nt = t; G.nb = b; G.ov = overlapOf(r.id, t, b, v[7], v[2]);
     place(G.el, t, b); G.el.classList.add('mv'); G.el.classList.toggle('bad', !!G.ov);
   }
   ub.addEventListener('pointerdown', e => {
@@ -1025,6 +1026,7 @@ function mountFace(r) {
     }
     if (dvEl) {
       const v = r.dv[dvEl.dataset.i]; if (!v || !v[7]) { G = null; return; }
+      if (dvEl.classList.contains('vt')) { G = null; return; }   // กล่องตั้ง (slot) ไม่ลากย้าย/ปรับขนาดบน face — แก้ผ่านปุ่ม "จัดการเครื่องนี้"
       Object.assign(G, { mode: 'move', v, el: dvEl });
     } else {
       const occ = occMap(r), u = slot(y); if (occ[u]) { G = null; return; }
@@ -1067,7 +1069,7 @@ function mountFace(r) {
     if (e.target.closest('.gp')) return;
     ub.querySelectorAll('.gp').forEach(x => x.remove());
     const d = e.target.closest('.dv'); if (!d) return;
-    const v = r.dv[d.dataset.i]; if (!v || !v[7]) return;
+    const v = r.dv[d.dataset.i]; if (!v || !v[7] || d.classList.contains('vt')) return;
     const mk = (k, y) => '<div class="gp" data-k="' + k + '" data-i="' + d.dataset.i + '" style="top:' + (y - 11) + 'px" aria-label="ปรับขนาด"></div>';
     ub.insertAdjacentHTML('beforeend', mk('top', (42 - v[0]) * 20) + mk('bot', (43 - v[1]) * 20));
   });

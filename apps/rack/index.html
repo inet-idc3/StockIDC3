@@ -160,6 +160,11 @@ a.fz,a.fside{color:inherit}
 .dv.Dual{background:linear-gradient(160deg,#58dbaa,#1f9e72)}.dv.Single{background:linear-gradient(160deg,#f68a92,#d6434f)}
 .dv.x{background:var(--emp);color:var(--mut);box-shadow:none}.dv.off{background:var(--dualbg);color:var(--dual);border:1px dashed var(--dual);box-shadow:none}
 .dv.sel{outline:2px solid #fff;box-shadow:0 0 16px rgba(255,255,255,.55);z-index:2}
+/* กล่อง TV / True HD วางแนวตั้ง เรียงเป็น Slot (ดู rack-slots.js) — 1 slot = 1 คอลัมน์ ตัวอักษรหมุนอ่านจากล่างขึ้นบน */
+.ub .sb{position:absolute;left:0;right:0;pointer-events:none;border-radius:4px;border:1px dashed var(--line);box-sizing:border-box;background:repeating-linear-gradient(90deg,rgba(130,140,165,.14) 0,rgba(130,140,165,.14) calc(100%/var(--n) - 1px),var(--line) calc(100%/var(--n) - 1px),var(--line) calc(100%/var(--n)))}
+.dv.vt{writing-mode:vertical-rl;transform:rotate(180deg);flex-direction:column;justify-content:center;align-items:center;padding:2px 1px;border-radius:4px;white-space:normal;text-align:center;line-height:1.15;text-overflow:clip;box-sizing:border-box}
+.dv.vt .dn,.dv.vt .ds{white-space:normal;flex:0 0 auto;margin:0;max-height:100%;min-width:0;word-break:break-all;transform:none!important}
+.dv.vt .dn{font-weight:600}.dv.vt .ds{font-size:.86em}
 /* S/N ในกล่องเครื่อง (2D): ชื่อ + S/N ย่อให้พอดีกล่อง ไม่ล้น ไม่ตัดข้อความ */
 .dv .dn,.dv .ds{min-width:0;white-space:nowrap;transform-origin:left center}
 .dv .dn{flex:1 1 auto;font-weight:600}
@@ -460,6 +465,7 @@ html .pw .pn i{font-size:11.5px;border-radius:999px;padding:2px 10px}
 <main id="m"><p class="empty">กำลังโหลดข้อมูล…</p></main>
 
 <script src="config.js"></script>
+<script src="rack-slots.js"></script>
 <script>
 let READY=false,CAN=false,ADMIN=false;
 const R=[],$=s=>document.querySelector(s),M=$('#m');
@@ -487,7 +493,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 /* สร้าง/สร้างใหม่ทุก index จากข้อมูลดิบ (เรียกทุกครั้งที่โหลดข้อมูลจาก API) — แก้ object เดิมแทนการสร้างใหม่ เพื่อให้ฟังก์ชันอื่นอ้างถึงได้ต่อเนื่อง */
 function build(raw){
  R.length=0;raw.forEach(r=>R.push(r));
- R.forEach(r=>{if(r.c.startsWith('พื้นที่'))r.c='(พื้นที่กั้นกรง)';if(r.c=='(ไม่ระบุ)')r.c='Rack ว่าง';if(r.zone!=NT&&/^pa(t|tc)?h\b/i.test(r.c))r.c='Patch Network';r.risk=r.s>0;r.no=r.dv.reduce((a,v)=>a+(v[3]=='ไม่ ON'?1:0),0);if(r.row0===undefined)r.row0=r.row;r.rk0=r.zone+'|'+r.ro+'|'+r.row0;r.row=(r.rk0 in RN)?RN[r.rk0]:r.row0;r.lb=r.lb||rackLb(r)});saveLM();
+ R.forEach(r=>{if(r.c.startsWith('พื้นที่'))r.c='(พื้นที่กั้นกรง)';if(r.c=='(ไม่ระบุ)')r.c='Rack ว่าง';if(r.zone!=NT&&/^pa(t|tc)?h\b/i.test(r.c))r.c='Patch Network';r.risk=r.s>0;r.no=r.dv.reduce((a,v)=>a+(v[3]=='ไม่ ON'?1:0),0);if(window.RackSlots&&RackSlots.has(r))r.u=RackSlots.usedU(r);if(r.row0===undefined)r.row0=r.row;r.rk0=r.zone+'|'+r.ro+'|'+r.row0;r.row=(r.rk0 in RN)?RN[r.rk0]:r.row0;r.lb=r.lb||rackLb(r)});saveLM();
  Object.keys(byId).forEach(k=>delete byId[k]);R.forEach(r=>{byId[r.id]=r});
  Object.keys(C).forEach(k=>delete C[k]);R.forEach(r=>{if(r.zone==NT||(r.st=='cage'&&r.c[0]=='('))return;(C[r.c]??=[]).push(r)});
  UL.forEach(u=>{U[u]={r:new Set,s:0,d:0}});
@@ -675,7 +681,8 @@ rack(id){const r=byId[id];if(!r)return V.dash();
  const sg=r.dv.filter(v=>v[3]=='Single');
  const ic=imp(r),box=r.st!='use'?`<div id="rk-st" class="box" style="background:var(--emp)">${STL[r.st](r)}${esc(r.sr&&r.sr!=STL[r.st](r)?' ('+r.sr+')':'')}${r.note?`<p>${esc(r.note)}</p>`:''}</div>`:r.risk?`<div id="rk-st" class="box ${ic}"><b>${r.d>0?`เสี่ยง: มีเครื่อง Single ${r.s} ตัว`:`Single ทั้ง Rack ${r.s} ตัว (ไม่มี Dual)`}</b>${sg.slice(0,6).map(v=>`<p>U${v[1]==v[0]?v[0]:v[1]+'-'+v[0]} ${esc(v[2].slice(0,34))} → ${v[4]?'UPS-'+esc(v[4]):NOSRC}</p>`).join('')}${sg.length>6?`<p>และอีก ${sg.length-6} ตัว ดูรายการด้านล่าง</p>`:''}</div>`:`<div id="rk-st" class="box ${ic}"><b>ไม่เสี่ยง</b> Dual ล้วน ${r.d} ตัว${r.ups.length?' ต่อ UPS-'+r.ups.join(', UPS-'):''}</div>`;
  const rows=[];for(let u=42;u>=1;u--)rows.push(`<div>${u}</div>`);
- const blocks=r.dv.map((v,i)=>{const t=Math.min(42,v[0]||42),b=Math.max(1,v[1]||t),k=v[3]=='Single'||v[3]=='Dual'?v[3]:v[3]=='ไม่ ON'?'off':'x';return `<div class="dv ${k}" data-i="${i}" style="top:${(42-t)*20}px;height:${(t-b+1)*20}px" title="${esc(v[2]+(snTxt(v)?' — S/N: '+snTxt(v):''))}"><span class="dn">${esc(v[2])}</span>${snTxt(v)?`<span class="ds">S/N: ${esc(snTxt(v))}</span>`:''}</div>`}).join('');
+ const SP=window.RackSlots?RackSlots.plan(r):{vt:new Map(),clusters:[]},sbg=SP.clusters.map(c=>`<div class="sb" style="top:${(42-c.top)*20}px;height:${(c.top-c.bot+1)*20}px;--n:${c.n}"></div>`).join('');
+  const blocks=sbg+r.dv.map((v,i)=>{const t=Math.min(42,v[0]||42),b=Math.max(1,v[1]||t),k=v[3]=='Single'||v[3]=='Dual'?v[3]:v[3]=='ไม่ ON'?'off':'x',p=SP.vt.get(i),pos=p?`;left:calc(${(p.slot-1)/p.n*100}% + 1px);right:auto;width:calc(${100/p.n}% - 2px)`:'';return `<div class="dv ${k}${p?' vt':''}" data-i="${i}"${p?` data-s="${p.slot}"`:''} style="top:${(42-t)*20}px;height:${(t-b+1)*20}px${pos}" title="${esc(v[2]+(snTxt(v)?' — S/N: '+snTxt(v):''))}"><span class="dn">${esc(v[2])}</span>${snTxt(v)?`<span class="ds">S/N: ${esc(snTxt(v))}</span>`:''}</div>`}).join('');
  return `<a class="back" href="#dash" onclick="history.length>1&&(event.preventDefault(),history.back())">‹ กลับ</a><h2 style="margin-top:2px">${esc(r.name)}</h2><p class="sub">${esc(r.c)} / ${r.zone} ${esc(r.row)} / Rack ${r.n}${r.lb?' ('+esc(r.lb)+')':''}${r.u?' / U ใช้ '+r.u:''}${r.ups.length?' / UPS-'+r.ups.join(', '):''}</p>
  <div class="rk">${r.dv.length?`<div class="el ${ic}"><div class="us">${rows.join('')}</div><div class="ub" style="height:840px">${blocks}</div></div>`:''}<div class="rk-r">${window.PowerMap?PowerMap.rackBlock(r):''}${box}<div id="inf"></div>
  <div class="seg" id="df" ${r.dv.length?'':'hidden'}><a class="on" data-f="">ทั้งหมด ${r.dv.length}</a><a data-f="Single">Single ${r.s}</a><a data-f="Dual">Dual ${r.d}</a></div><div id="dl" style="margin-top:8px" ${r.dv.length?'':'hidden'}></div></div></div>`}
@@ -750,6 +757,10 @@ function fitDv(){
  document.querySelectorAll('.ub .dv').forEach(d=>{
   const n=d.querySelector('.dn'),s=d.querySelector('.ds');
   if(!n||!d.clientWidth)return;                       /* ซ่อนอยู่ (เช่นโหมด 3D) → ข้าม แล้วคำนวณใหม่ตอนสลับกลับ */
+   if(d.classList.contains('vt')){                      /* กล่องตั้ง: ย่อตัวอักษรจนไม่ล้นทั้งความกว้าง (จำนวนบรรทัด) และความสูง */
+    d.style.fontSize='';
+    for(let fs=10;fs>=5;fs-=.5){d.style.fontSize=fs+'px';if(!(d.scrollHeight>d.clientHeight+1||d.scrollWidth>d.clientWidth+1))break}
+    return}
   const els=s?[n,s]:[n],tall=d.clientHeight>=38;     /* 2U ขึ้นไป = วางสองบรรทัด */
   const bad=()=>d.scrollHeight>d.clientHeight+1||els.some(e=>e.scrollWidth>e.clientWidth+1);
   const set=(stk,fs)=>{d.classList.toggle('dvs',stk);d.style.fontSize=fs+'px'};

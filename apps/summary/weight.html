@@ -98,8 +98,8 @@ const ft=v=>MOB.matches&&S.m==='w'&&v>=1000?f(v/1000,1)+'k':f(v,0);
 function zoneCard(z,k,C){
   const m=S.m,vals=z.racks.map((_,ri)=>z.rows.map((_,i)=>cell(z,ri,i)));
   const cw=z.rows.map((_,i)=>sum(z.racks.map(r=>r[1][i]))),cu=z.rows.map((_,i)=>sum(z.racks.map((_,ri)=>uOf(z,ri,i))));
-  const col=m==='w'?cw:m==='u'?cu:cw.map((w,i)=>cu[i]?w/cu[i]:0),mx=Math.max(...col),sc=m==='w'?C.max:m==='u'?MAXU:C.maxWU;
-  const tw=sum(cw),tu=sum(cu),hv=D.heavy||Infinity;
+  const col=m==='w'?cw:m==='u'?cu:cw.map((w,i)=>cu[i]?w/cu[i]:0),mx=Math.max(...col),sc=m==='w'?(D.limit||C.max):m==='u'?MAXU:C.maxWU;
+  const tw=sum(cw),tu=sum(cu),hv=D.limit||Infinity;
   const head=m==='w'?`${f(tw)} <small>${U}</small>`:m==='u'?`${tu} <small>U (${f(tu/(z.racks.length*MAXU)*100,0)}% ของ ${z.racks.length*MAXU} U)</small>`:`${tu?f(tw/tu):'–'} <small>${U}/U เฉลี่ย</small>`;
   let h=`<div class="card"><div class="zh"><b>${z.name}</b><span class="kb">${head}</span></div><div class="scroll"><table class="hm"><thead><tr><th class="rk">Rack</th>${z.rows.map((r,i)=>`<th><span class="rl">Row</span>${r}<div class="bar"><i style="width:${mx?col[i]/mx*100:0}%"></i></div></th>`).join('')}</tr></thead><tbody>`;
   z.racks.forEach((r,ri)=>{h+=`<tr><th class="rk">${r[0]}</th>`+vals[ri].map((v,i)=>{
@@ -108,26 +108,26 @@ function zoneCard(z,k,C){
   h+=`</tbody><tfoot><tr><th class="rk">รวม</th>${col.map(v=>`<td>${ft(v)}</td>`).join('')}</tr></tfoot></table></div><div class="mut cap">คอลัมน์ = Row 1–12${S.m==='w'?' · ตัวเลขปัดเป็น kg เต็ม · k = พัน kg':''} · แตะช่องดูรายละเอียด</div>`;
   const s=S.sel&&S.sel.split(':');let info='แตะที่ช่องเพื่อดูรายละเอียด';
   if(s&&+s[0]===k){const r=z.racks[s[1]],w=r[1][s[2]],u=uOf(z,+s[1],+s[2]);
-    info=`<b>${z.name} · Row${z.rows[s[2]]} · ${rn(r[0])}</b><br>น้ำหนัก <b>${f(w)} ${U}</b>${S.U?` · ใช้ <b>${u} U</b> จาก ${MAXU} (ว่าง ${MAXU-u} U)${w&&u?` · <b>${f(w/u)} ${U}/U</b>`:''}`:''}<br><span class="mut">${f(w/tw*100)}% ของ ${z.name}${w>=hv?' · เกินเกณฑ์ตู้หนัก':''}</span>`}
+    info=`<b>${z.name} · Row${z.rows[s[2]]} · ${rn(r[0])}</b><br>น้ำหนัก <b>${f(w)} ${U}</b>${S.U?` · ใช้ <b>${u} U</b> จาก ${MAXU} (ว่าง ${MAXU-u} U)${w&&u?` · <b>${f(w/u)} ${U}/U</b>`:''}`:''}<br><span class="mut">${f(w/tw*100)}% ของ ${z.name}${isFinite(hv)?' · '+f(w/hv*100)+'% ของ '+f(hv,0)+' '+U:''}</span>`}
   return h+`<div class="info">${info}</div></div>`
 }
 function paint(){
   const P=D.phases[S.ph];let h=`<div class="top"><div><h2>น้ำหนัก <span class="grad">Rack</span></h2><div class="mut">สรุปน้ำหนักอุปกรณ์รายตู้ · หน่วย ${U}</div></div><a class="back" href="index.html">← กลับหน้า Summary</a></div>
   <div class="seg"><button disabled title="ข้อมูลยังไม่เสร็จ">Phase 1 (เร็ว ๆ นี้)</button><button class="on">Phase 2</button></div> <div class="seg">${MODES.map(([k,l])=>`<button data-m="${k}" class="${S.m===k?'on':''}" ${k!=='w'&&!S.U?'disabled':''}>${l}</button>`).join('')}</div>${S.uErr?`<div class="mut" style="color:var(--rd)">โหลดข้อมูล U ไม่ได้: ${S.uErr}</div>`:!S.U?'<div class="mut">กำลังโหลดข้อมูล U จาก Rack Phase 2…</div>':''}`;
   if(!P){document.getElementById('app').innerHTML=h+'<div class="card empty">ยังไม่มีข้อมูล</div>';return}
-  const C=calc(P),top=[...C.real].sort((a,b)=>b.v-a.v).slice(0,8),hv=D.heavy||Infinity;
+  const C=calc(P),top=[...C.real].sort((a,b)=>b.v-a.v).slice(0,8),hv=D.limit||Infinity;
   const nHv=C.real.filter(x=>x.v>=hv).length,zT=C.zs.map(z=>z.tot),exT=sum(C.ex.map(e=>e.tot));
   h+=`<div class="tiles"><div class="tile hero"><span>น้ำหนักรวมทั้งห้อง</span><b>${f(C.total)} <small>${U}</small></b><span>≈ ${f(C.total/1000,2)} ตัน</span></div>`
    +C.zs.map((z,i)=>`<div class="tile"><span>${z.name}</span><b>${f(z.tot)}</b><span>${f(z.tot/C.total*100,0)}% ของทั้งหมด</span></div>`).join('')
    +`<div class="tile"><span>Network / Telecom</span><b>${f(exT)}</b><span>${f(exT/C.total*100,0)}% ของทั้งหมด</span></div>`
    +`<div class="tile"><span>เฉลี่ยต่อตู้ (ที่มีของ)</span><b>${f(sum(C.real.map(x=>x.v))/C.real.length)}</b><span>${C.real.length} ตู้</span></div>`
    +`<div class="tile"><span>ตู้หนักสุด</span><b>${f(top[0].v)}</b><span>${loc(top[0])}</span></div>`
-   +(S.U?(()=>{let tu=0,n=0,miss=0;C.zs.forEach(z=>z.racks.forEach((r,ri)=>r[1].forEach((w,i)=>{const u=uOf(z,ri,i);tu+=u;n++;if(u>0&&!w)miss++})));return`<div class="tile"><span>U ที่ใช้ (2 Zone)</span><b>${tu} <small>/ ${n*0+C.zs.reduce((a,z)=>a+z.racks.length,0)*MAXU}</small></b><span>${f(C.total?C.zs.reduce((a,z)=>a+z.tot,0)/tu:0)} ${U}/U เฉลี่ย</span></div>`+(miss?`<div class="tile"><span>มี U แต่ไม่มีน้ำหนัก</span><b>${miss}</b><span>ตู้ที่ควรเติมน้ำหนัก</span></div>`:'')})():'')+(isFinite(hv)?`<div class="tile"><span>ตู้ ≥ ${f(hv,0)} ${U}</span><b>${nHv}</b><span>ตู้ที่ควรจับตา</span></div>`:'')+'</div>';
-  h+=`<h3>แผนผังน้ำหนักรายตู้</h3><div class="legend">เบา <i></i> หนัก <span style="margin-left:auto">กรอบแดง = ≥ ${f(hv,0)} ${U}</span></div>`;
+   +(S.U?(()=>{let tu=0,n=0,miss=0;C.zs.forEach(z=>z.racks.forEach((r,ri)=>r[1].forEach((w,i)=>{const u=uOf(z,ri,i);tu+=u;n++;if(u>0&&!w)miss++})));return`<div class="tile"><span>U ที่ใช้ (2 Zone)</span><b>${tu} <small>/ ${n*0+C.zs.reduce((a,z)=>a+z.racks.length,0)*MAXU}</small></b><span>${f(C.total?C.zs.reduce((a,z)=>a+z.tot,0)/tu:0)} ${U}/U เฉลี่ย</span></div>`+(miss?`<div class="tile"><span>มี U แต่ไม่มีน้ำหนัก</span><b>${miss}</b><span>ตู้ที่ควรเติมน้ำหนัก</span></div>`:'')})():'')+(isFinite(hv)?`<div class="tile"><span>สูงสุดเทียบเกณฑ์</span><b>${f(top[0].v/hv*100,0)}%</b><span>เกณฑ์ ${f(hv,0)} ${U}/ตู้</span></div>`:'')+'</div>';
+  h+=`<h3>แผนผังน้ำหนักรายตู้</h3><div class="legend">เบา <i></i> หนัก </div>`;
   h+=`<div class="two" style="grid-template-columns:1fr;margin-top:8px">${C.zs.map((z,k)=>zoneCard(z,k,C)).join('')}</div>`;
   const rowMax=Math.max(...C.zs.flatMap(z=>z.col));
   h+=`<h3>น้ำหนักรวมรายแถว</h3><div class="two">${C.zs.map(z=>`<div class="card"><b>${z.name}</b><div style="margin-top:6px">${z.rows.map((r,i)=>`<div class="rb"><span class="n">Row${r}</span><div class="bar"><i style="width:${z.col[i]/rowMax*100}%"></i></div><em>${f(z.col[i],0)}</em></div>`).join('')}</div></div>`).join('')}</div>`;
-  h+=`<h3>ตู้ที่หนักที่สุด 8 อันดับ</h3><div class="card">${top.map((x,i)=>`<div class="rb" style="grid-template-columns:130px 1fr 64px"><span class="n">${i+1}. ${rn(x.rack)}<small>${x.z}${x.row?' · Row'+x.row:''}</small></span><div class="bar"><i style="width:${x.v/top[0].v*100}%"></i></div><em>${f(x.v)}${x.v>=hv?'<span class="tag">หนัก</span>':''}</em></div>`).join('')}</div>`;
+  h+=`<h3>ตู้ที่หนักที่สุด 8 อันดับ</h3><div class="card">${top.map((x,i)=>`<div class="rb" style="grid-template-columns:130px 1fr 64px"><span class="n">${i+1}. ${rn(x.rack)}<small>${x.z}${x.row?' · Row'+x.row:''}</small></span><div class="bar"><i style="width:${Math.min(100,x.v/(isFinite(hv)?hv:top[0].v)*100)}%"></i></div><em>${f(x.v)}${x.v>=hv?'<span class="tag">หนัก</span>':''}</em></div>`).join('')}</div>`;
   h+=`<h3>ตู้ Network / Telecom</h3>${S.N&&!Object.keys(S.N).length?'<div class="mut" style="color:var(--rd)">จับคู่ตู้ Network/Telecom กับระบบ Rack ไม่ได้ — ตรวจ id/ชื่อตู้ (ต้องมี NET-A / NET-B / TEL-A / TEL-B)</div>':''}<div class="ex">${C.ex.map(e=>{const m=Math.max(...e.v);return`<div class="card" style="margin:0"><div class="zh"><b>${e.name}</b><span class="kb">${f(e.tot)} <small>${U}${S.N?' · '+sum(e.v.map((_,i)=>nU(e,i)))+' U':''}</small></span></div><div style="margin-top:8px">${e.v.map((v,i)=>`<div class="rb" style="grid-template-columns:78px 1fr 52px;padding:2px 0"><span class="n">ตู้ ${i+1}${S.N&&nU(e,i)?`<small>${nU(e,i)} U</small>`:''}</span><div class="bar"><i style="width:${m?v/m*100:0}%"></i></div><em>${f(v)}</em></div>`).join('')}</div></div>`}).join('')}</div>`;
   h+=`<div class="mut" style="margin-top:18px">* แสดงครบ Row1–12 · ช่องที่ไม่มีน้ำหนัก/U แสดงเป็น 0 · "Patch" = ตู้ Patch Panel · แก้ข้อมูลที่ weight-data.js</div>`;
   const app=document.getElementById('app'),sc=[...app.querySelectorAll('.scroll')].map(x=>x.scrollLeft);

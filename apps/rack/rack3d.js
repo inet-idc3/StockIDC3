@@ -65,6 +65,13 @@ const css = `
 .r3-dv.off .r3-led,.r3-dv.x .r3-led{animation:none;background:#33405f;box-shadow:none}
 @keyframes r3b{0%,100%{opacity:1}50%{opacity:.2}}
 .r3-sd{background:linear-gradient(180deg,#141c36,#0a1022);border:1px solid rgba(120,160,255,.14)}
+/* กล่องตั้งเรียงเป็น Slot (rack-slots.js) */
+.r3-sb{pointer-events:none;border-radius:2px;border:1px dashed rgba(120,160,255,.28);box-sizing:border-box;background:repeating-linear-gradient(90deg,rgba(14,22,48,.92) 0,rgba(14,22,48,.92) calc(100%/var(--n) - 1px),rgba(120,160,255,.32) calc(100%/var(--n) - 1px),rgba(120,160,255,.32) calc(100%/var(--n)))}
+.r3-fr.vt{padding:3px 1px;justify-content:center;align-items:center;border-radius:2px}
+.r3-t.r3v{writing-mode:vertical-rl;transform:rotate(180deg);flex:none;width:100%;height:100%;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1;text-align:center;white-space:normal}
+.r3-t.r3v .r3n,.r3-t.r3v .r3s{flex:0 0 auto;white-space:normal;max-height:100%;min-width:0;word-break:break-all}
+.r3-t.r3v.nosn .r3s{display:none}
+.r3-fr.vt .r3-led{right:auto;left:50%;top:3px;margin:0 0 0 -2px}.r3-fr.vt .r3-led.b{display:none}
 .r3-tp{background:linear-gradient(180deg,#35446d,#222d4d);border:1px solid rgba(160,195,255,.3)}
 .r3-dv.sel{z-index:3}.r3-dv.sel .r3-fr{background:linear-gradient(90deg,var(--ac) 0 3px,transparent 3px),linear-gradient(180deg,#4a5d95,#2c3a66);box-shadow:0 0 18px 2px rgba(190,220,255,.8),inset 0 1px 0 rgba(255,255,255,.4);color:#fff}
 .r3-ui{position:absolute;z-index:5}
@@ -111,17 +118,18 @@ const F = (cls, w, h, tf, inner, extra) =>
 
 const kOf = v => v[3] === 'Single' || v[3] === 'Dual' ? v[3] : v[3] === 'วางเครื่องไม่ ON' ? 'off' : 'x';
 
-function deviceHTML(v, i) {
+function deviceHTML(v, i, p) {
   const t = Math.min(NU, v[0] || NU), b = Math.max(1, v[1] || t), h = (t - b + 1) * UH - 2, w = W - 2 * PAD;
+  const sw = p ? w / p.n - 2 : w, xc = p ? -w / 2 + (p.slot - .5) * w / p.n : 0;      // p = อยู่ในกล่องตั้ง: กว้าง 1 slot, เลื่อนไปคอลัมน์ตามเลข slot
   const yc = -H / 2 + (NU - t) * UH + (t - b + 1) * UH / 2, zc = D / 2 - 9 - DD / 2, k = kOf(v);
   const on = k === 'Single' || k === 'Dual';
   const led = on ? '<b class="r3-led" style="animation-delay:' + ((i * 370) % 1600) + 'ms"></b><b class="r3-led b" style="animation-delay:' + ((i * 210) % 550) + 'ms"></b>' : '<b class="r3-led"></b>';
-  return '<div class="r3-dv ' + k + '" data-i="' + i + '" style="transform:translate3d(0,' + yc + 'px,' + zc + 'px)">' +
-    F('r3-fr', w, h, 'translateZ(' + DD / 2 + 'px)', '<span class="r3-t"><span class="r3n">' + E(v[2]) + '</span>' + (v[12] ? '<span class="r3s">S/N: ' + E(v[12]) + '</span>' : '') + '</span>' + led) +
-    F('r3-sd', DD, h, 'rotateY(-90deg) translateZ(' + w / 2 + 'px)') +
-    F('r3-sd', DD, h, 'rotateY(90deg) translateZ(' + w / 2 + 'px)') +
-    F('r3-tp', w, DD, 'rotateX(90deg) translateZ(' + h / 2 + 'px)') +
-    F('r3-sd', w, h, 'rotateY(180deg) translateZ(' + DD / 2 + 'px)') + '</div>';
+  return '<div class="r3-dv ' + k + (p ? ' vt' : '') + '" data-i="' + i + '" style="transform:translate3d(' + xc + 'px,' + yc + 'px,' + zc + 'px)">' +
+    F('r3-fr' + (p ? ' vt' : ''), sw, h, 'translateZ(' + DD / 2 + 'px)', '<span class="r3-t' + (p ? ' r3v' : '') + '"><span class="r3n">' + E(v[2]) + '</span>' + (v[12] ? '<span class="r3s">S/N: ' + E(v[12]) + '</span>' : '') + '</span>' + led) +
+    F('r3-sd', DD, h, 'rotateY(-90deg) translateZ(' + sw / 2 + 'px)') +
+    F('r3-sd', DD, h, 'rotateY(90deg) translateZ(' + sw / 2 + 'px)') +
+    F('r3-tp', sw, DD, 'rotateX(90deg) translateZ(' + h / 2 + 'px)') +
+    F('r3-sd', sw, h, 'rotateY(180deg) translateZ(' + DD / 2 + 'px)') + '</div>';
 }
 
 
@@ -131,6 +139,16 @@ function fitTxt(st) {
   st.querySelectorAll('.r3-fr').forEach(f => {
     const t = f.querySelector('.r3-t'); if (!t || !t.clientWidth) return;     // ซ่อนอยู่ (โหมด 2D) → ข้าม
     const n = t.querySelector('.r3n'), s = t.querySelector('.r3s'), els = s ? [n, s] : [n];
+    if (t.classList.contains('r3v')) {                                       // กล่องตั้ง: ย่อจนพอดี ถ้ายังไม่พอให้ซ่อน S/N (ดูเต็มได้ตอนแตะเครื่อง)
+      const badV = () => t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1;
+      let okV = false;
+      for (const hide of s ? [false, true] : [false]) {
+        t.classList.toggle('nosn', hide);
+        for (let fs = 8; fs >= 5; fs -= .5) { f.style.fontSize = fs + 'px'; if (!badV()) { okV = true; break; } }
+        if (okV) break;
+      }
+      return;
+    }
     const tall = f.clientHeight >= 20;                                       // 2U ขึ้นไป = สองบรรทัด
     const bad = () => f.scrollHeight > f.clientHeight + 1 || els.some(e => e.scrollWidth > e.clientWidth + 1);
     t.classList.remove('r3cnd', 'r3stk'); t.style.transform = ''; f.style.fontSize = '';
@@ -147,6 +165,9 @@ function fitTxt(st) {
 }
 
 function sceneHTML(r) {
+  const SP = window.RackSlots ? RackSlots.plan(r) : { vt: new Map(), clusters: [] }, w0 = W - 2 * PAD;
+  const sbg = SP.clusters.map(c => '<div class="r3-sbw" style="transform:translate3d(0,' + (-H / 2 + (NU - c.top) * UH + (c.top - c.bot + 1) * UH / 2) + 'px,' + (D / 2 - 9 - DD / 2) + 'px)">' +
+    F('r3-sb', w0, (c.top - c.bot + 1) * UH - 2, 'translateZ(' + (DD / 2 - 1) + 'px)', '', ';--n:' + c.n) + '</div>').join('');
   const nums = []; for (let u = 1; u <= NU; u++) if (u === 1 || u % 5 === 0 || u === NU) nums.push('<i style="top:' + (NU - u) * UH + 'px">' + u + '</i>');
   const rail = '<span style="position:absolute;inset:0">' + nums.join('') + '</span>';
   return '<div class="r3-cam">' +
@@ -160,7 +181,7 @@ function sceneHTML(r) {
     F('r3-rail', PAD, H, 'translate3d(' + (W / 2 - PAD / 2) + 'px,0,' + D / 2 + 'px)') +
     F('r3-cap', W + 8, 9, 'translate3d(0,' + (-H / 2 - 4) + 'px,' + D / 2 + 'px)') +
     F('r3-cap', W + 8, 12, 'translate3d(0,' + (H / 2 + 6) + 'px,' + D / 2 + 'px)') +
-    r.dv.map(deviceHTML).join('') +
+    sbg + r.dv.map((v, i) => deviceHTML(v, i, SP.vt.get(i))).join('') +
     F('r3-scan', W, H, 'translate3d(0,0,' + (D / 2 + 4) + 'px)') + '</div>';
 }
 
@@ -175,7 +196,7 @@ function enhance() {
   const m = /^#rack\/(.+)$/.exec(location.hash); const r = m && byId[decodeURIComponent(m[1])];
   if (!r || !r.dv || !r.dv.length) return;                         // ไม่มีเครื่อง = ไม่มีอะไรให้โชว์ 3D
   cur = r;
-  const used = r.dv.reduce((a, v) => a + (Math.min(NU, v[0] || NU) - Math.max(1, v[1] || 1) + 1), 0), pct = Math.min(100, Math.round(used / NU * 100));
+  const used = window.RackSlots ? RackSlots.usedU(r) : r.dv.reduce((a, v) => a + (Math.min(NU, v[0] || NU) - Math.max(1, v[1] || 1) + 1), 0), pct = Math.min(100, Math.round(used / NU * 100));
   const pm = window.PowerMap && PowerMap.rackPower ? PowerMap.rackPower(r) : null, f1 = (x, d) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   const pcl = !pm ? '' : 'gk-' + (pm.lv === 'rd' ? 'bd' : pm.lv === 'yl' ? 'wn' : pm.lv === 'z' ? 'z' : 'ok');
   const pwGauge = !pm ? '' : '<div class="r3-gi" title="กำลังไฟ ' + f1(pm.kw, 2) + ' / ' + f1(pm.capKw, 2) + ' kW (' + f1(pm.a, 1) + ' / ' + f1(pm.capA, 1) + ' A) · ' + pm.n + ' Source × ' + f1(pm.L, 1) + ' A"><div class="r3-g ' + pcl + '" style="--p:' + Math.min(100, pm.pct).toFixed(1) + '"><div><b>' + Math.round(pm.pct) + '%</b><small>' + f1(pm.kw, 2) + ' kW</small></div></div><span class="' + pcl + '">กำลังไฟ</span></div>';
@@ -274,7 +295,7 @@ function pick(st, r, i) {
   let sub = ''; try { sub = typeof devSub === 'function' ? devSub(v) : ''; } catch (_) { /* ignore */ }
   const t = Math.min(NU, v[0] || NU), b = Math.max(1, v[1] || t);
   const card = document.createElement('div'); card.className = 'r3-ui r3-card';
-  card.innerHTML = '<button class="r3-x" aria-label="ปิด">✕</button><b>' + E(v[2]) + '</b><p>' + uTxt(t, b) + ' · <span class="pl ' + kOf(v) + '">' + E(v[3] || '—') + '</span></p>' +
+  card.innerHTML = '<button class="r3-x" aria-label="ปิด">✕</button><b>' + E(v[2]) + '</b><p>' + uTxt(t, b) + (el.classList.contains('vt') ? ' · Slot ' + RackSlots.slotOf(v[2]) : '') + ' · <span class="pl ' + kOf(v) + '">' + E(v[3] || '—') + '</span></p>' +
     (sub ? '<p>' + E(sub) + '</p>' : '') + (v[12] ? '<p>S/N: ' + E(v[12]) + '</p>' : '') + (mb ? '<div class="r3-row"><button class="p" data-go="1">จัดการเครื่องนี้</button></div>' : '');
   card.onclick = e => { if (e.target.closest('.r3-x')) closeCard(st); else if (e.target.closest('[data-go]') && mb) mb.click(); };
   st.appendChild(card);
