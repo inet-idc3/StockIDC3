@@ -32,7 +32,7 @@ table.hm{border-collapse:separate;border-spacing:3px;font-variant-numeric:tabula
 .hm th{font-size:11.5px;font-weight:600;color:var(--mut);padding:2px 0;text-align:center;white-space:nowrap}
 .hm th.rk{position:sticky;left:0;background:#0b1626;z-index:1;text-align:center;min-width:44px;border-radius:6px;color:var(--ink)}
 .hm td{min-width:48px;height:32px;text-align:center;font-size:12px;border-radius:7px;cursor:pointer;transition:.12s;border:1px solid transparent;padding:0}
-.hm td.z{color:rgba(234,245,247,.25);background:rgba(255,255,255,.025);cursor:default}
+.hm td.z{color:rgba(234,245,247,.3);background:rgba(255,255,255,.025)}
 .hm td:not(.z):hover{transform:scale(1.07);border-color:rgba(255,255,255,.7);position:relative;z-index:2}
 .hm td.sel{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
 .hm td.hv{box-shadow:inset 0 0 0 1.5px var(--rd)}
@@ -49,13 +49,19 @@ table.hm{border-collapse:separate;border-spacing:3px;font-variant-numeric:tabula
 .tag{display:inline-block;border-radius:999px;padding:0 8px;font-size:11px;border:1px solid rgba(255,107,107,.6);color:var(--rd);background:rgba(255,107,107,.13);margin-left:4px}
 .ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:8px}
 .empty{text-align:center;padding:40px 10px;color:var(--mut)}
+.emb body{background:transparent;min-height:0}.emb #app{padding:0 0 12px;max-width:none}.emb .top{display:none}.emb .seg{margin-top:4px}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script src="weight-data.js"></script>
 <script>
-const D=window.WEIGHT_DATA,U=D.unit||'kg',S={ph:2,sel:null,m:'w',U:null,N:null,uErr:''};
+if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('emb');
+const D=window.WEIGHT_DATA;
+/* ขยายทุก Zone ให้ครบ Row1–12 — Row ที่ไม่มีข้อมูลเติมเป็น 0 */
+Object.values(D.phases).forEach(P=>P.zones.forEach(z=>{const full=Array.from({length:12},(_,i)=>i+1);
+  z.racks=z.racks.map(r=>[r[0],full.map(n=>{const i=z.rows.indexOf(n);return i<0?0:r[1][i]})]);z.rows=full}));
+const U=D.unit||'kg',S={ph:2,sel:null,m:'w',U:null,N:null,uErr:''};
 const f=(v,d)=>Number(v).toLocaleString('en-US',{minimumFractionDigits:d==null?1:d,maximumFractionDigits:d==null?1:d});
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const rn=r=>r==='Patch'?'Patch':'Rack '+r;
@@ -88,7 +94,7 @@ function zoneCard(z,k,C){
   const head=m==='w'?`${f(tw)} <small>${U}</small>`:m==='u'?`${tu} <small>U (${f(tu/(z.racks.length*MAXU)*100,0)}% ของ ${z.racks.length*MAXU} U)</small>`:`${tu?f(tw/tu):'–'} <small>${U}/U เฉลี่ย</small>`;
   let h=`<div class="card"><div class="zh"><b>${z.name}</b><span class="kb">${head}</span></div><div class="scroll"><table class="hm"><thead><tr><th class="rk">Rack</th>${z.rows.map((r,i)=>`<th>Row${r}<div class="bar"><i style="width:${mx?col[i]/mx*100:0}%"></i></div></th>`).join('')}</tr></thead><tbody>`;
   z.racks.forEach((r,ri)=>{h+=`<tr><th class="rk">${r[0]}</th>`+vals[ri].map((v,i)=>{
-    if(!v)return'<td class="z">–</td>';const id=`${k}:${ri}:${i}`;
+    const id=`${k}:${ri}:${i}`;if(!v)return`<td data-id="${id}" class="z${S.sel===id?' sel':''}">0</td>`;
     return`<td data-id="${id}" class="${S.sel===id?'sel ':''}${r[1][i]>=hv?'hv':''}" style="${heat(v,sc)}">${fv(v)}</td>`}).join('')+'</tr>'});
   h+=`</tbody><tfoot><tr><th class="rk">รวม</th>${col.map(v=>`<td>${m==='wu'?f(v,0):f(v,0)}</td>`).join('')}</tr></tfoot></table></div>`;
   const s=S.sel&&S.sel.split(':');let info='แตะที่ช่องเพื่อดูรายละเอียด';
@@ -114,7 +120,7 @@ function paint(){
   h+=`<h3>น้ำหนักรวมรายแถว</h3><div class="two">${C.zs.map(z=>`<div class="card"><b>${z.name}</b><div style="margin-top:6px">${z.rows.map((r,i)=>`<div class="rb"><span class="n">Row${r}</span><div class="bar"><i style="width:${z.col[i]/rowMax*100}%"></i></div><em>${f(z.col[i],0)}</em></div>`).join('')}</div></div>`).join('')}</div>`;
   h+=`<h3>ตู้ที่หนักที่สุด 8 อันดับ</h3><div class="card">${top.map((x,i)=>`<div class="rb" style="grid-template-columns:130px 1fr 64px"><span class="n">${i+1}. ${rn(x.rack)}<small>${x.z}${x.row?' · Row'+x.row:''}</small></span><div class="bar"><i style="width:${x.v/top[0].v*100}%"></i></div><em>${f(x.v)}${x.v>=hv?'<span class="tag">หนัก</span>':''}</em></div>`).join('')}</div>`;
   h+=`<h3>ตู้ Network / Telecom</h3>${S.N&&!Object.keys(S.N).length?'<div class="mut" style="color:var(--rd)">จับคู่ตู้ Network/Telecom กับระบบ Rack ไม่ได้ — ตรวจ id/ชื่อตู้ (ต้องมี NET-A / NET-B / TEL-A / TEL-B)</div>':''}<div class="ex">${C.ex.map(e=>{const m=Math.max(...e.v);return`<div class="card" style="margin:0"><div class="zh"><b>${e.name}</b><span class="kb">${f(e.tot)} <small>${U}${S.N?' · '+sum(e.v.map((_,i)=>nU(e,i)))+' U':''}</small></span></div><div style="margin-top:8px">${e.v.map((v,i)=>`<div class="rb" style="grid-template-columns:78px 1fr 52px;padding:2px 0"><span class="n">ตู้ ${i+1}${S.N&&nU(e,i)?`<small>${nU(e,i)} U</small>`:''}</span><div class="bar"><i style="width:${m?v/m*100:0}%"></i></div><em>${f(v)}</em></div>`).join('')}</div></div>`}).join('')}</div>`;
-  h+=`<div class="mut" style="margin-top:18px">* Row ที่ไม่มีอุปกรณ์ (น้ำหนัก 0 ทั้งแถว) ไม่แสดง · "Patch" = ตู้ Patch Panel · แก้ข้อมูลที่ weight-data.js</div>`;
+  h+=`<div class="mut" style="margin-top:18px">* แสดงครบ Row1–12 · ช่องที่ไม่มีน้ำหนัก/U แสดงเป็น 0 · "Patch" = ตู้ Patch Panel · แก้ข้อมูลที่ weight-data.js</div>`;
   const app=document.getElementById('app'),sc=[...app.querySelectorAll('.scroll')].map(x=>x.scrollLeft);
   app.innerHTML=h;app.querySelectorAll('.scroll').forEach((x,i)=>x.scrollLeft=sc[i]||0);
 }
@@ -131,6 +137,7 @@ async function loadU(){try{
     const w=/(\d+)/.exec(r.row||'');if(w)M[r.zone+'|'+w[1]+'|'+r.n]=r.u||0});S.U=M;S.N=N}
   catch(e){S.uErr=e.message||String(e)}paint()}
 paint();loadU();
+if(document.documentElement.classList.contains('emb')&&window.ResizeObserver){const a=document.getElementById('app'),send=()=>parent.postMessage({type:'weight-h',h:a.offsetHeight+8},location.origin);new ResizeObserver(send).observe(a);send()}
 </script>
 </body>
 </html>

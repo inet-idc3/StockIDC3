@@ -142,10 +142,22 @@ td.ph::before,td.ph::after{display:none}
 .card.pc .tile b{color:#16181d}
 .card.pc .pill{background:rgba(22,24,29,.1);border-color:rgba(22,24,29,.3);color:#16181d}
 .card.pc .pue-side{align-items:center;gap:2px}
+.tabs{position:relative;align-items:center}
+.tabs .plus{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:50%;margin-left:4px;color:var(--of);border:1px dashed rgba(255,200,87,.6);background:rgba(255,200,87,.08)}
+.tabs .plus.on{background:linear-gradient(160deg,#FFD66B,#FFB347);color:#1a1200;border-style:solid;border-color:transparent;transform:rotate(45deg)}
+.tabs .plus svg{display:block}
+.menu{position:absolute;z-index:20;top:calc(100% + 8px);right:0;min-width:260px;padding:6px;border:1px solid var(--line);border-radius:16px;background:#0e1a2c;box-shadow:0 18px 40px rgba(0,0,0,.55);animation:fadeUp .18s ease both}
+.menu .mh{font-size:11.5px;color:var(--mut);padding:6px 10px 4px;letter-spacing:.4px}
+.menu button{display:block;width:100%;text-align:left;border-color:transparent;background:transparent;padding:9px 10px;border-radius:11px}
+.menu button b{display:block;font-weight:600;font-size:14px}.menu button span{font-size:12px;color:var(--mut)}
+.menu button:hover{background:var(--card2);transform:none}
+.inpbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 4px;padding:8px 8px 8px 14px;border-radius:14px;border:1px solid rgba(255,200,87,.4);background:linear-gradient(90deg,rgba(255,200,87,.14),rgba(255,200,87,.03))}
+.inpbar i{font-style:normal;color:var(--of);font-weight:700}.inpbar span{font-weight:600}.inpbar button{padding:4px 11px;font-size:12.5px}
 </style>
 </head>
 <body>
 <div id="app"><div class="card">กำลังโหลด…</div></div>
+<div id="wt" style="display:none;max-width:1040px;margin:-26px auto 0;padding:0 14px 34px"><iframe id="wf" title="น้ำหนัก Rack" style="width:100%;height:900px;border:0;display:block;background:transparent"></iframe></div>
 <script src="config.js"></script>
 <script>
 'use strict';
@@ -255,7 +267,7 @@ function fuelGroup(fuel,cfg,grp){
 
 // ───────────── state / API ─────────────
 const COL={1:'#09D1C7',2:'#8FA8FF',of:'#FFC857'};
-const S={tab:'sum',gas:'',data:null,err:'',busy:false,msg:null,me:null,
+const S={menu:false,tab:'sum',gas:'',data:null,err:'',busy:false,msg:null,me:null,
   U:{files:[],dry:null,busy:false,res:null},O:{date:'',kwh:''},F:null,seed:{busy:false,msg:''},sel:90,ob:'',cols:null,fresh:false,cap:null,capErr:''};
 const canEdit=()=>!!S.me&&(S.me.role==='admin'||S.me.role==='editor');
 
@@ -684,14 +696,18 @@ async function importSeed(file){
 // ───────────── วาดหน้า + events ─────────────
 function paint(){
   const app=document.getElementById('app'),D=S.data;let h=`<div class="top"><div><h2>Summary <span class="grad">IDC3</span></h2><div class="mut">PUE · Fac/IT Load · น้ำมัน Generator · Office${D?'<br><span class="live"></span>ข้อมูลจาก GAS '+esc(D.server_time||''):''}</div></div>
-    <div class="row"><a href="weight.html" style="font:inherit;color:inherit;text-decoration:none;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 13px">⚖ น้ำหนัก Rack</a><button data-act="reload" ${S.busy?'disabled':''}>↻ รีเฟรช</button></div></div>`;
+    <div class="row"><button data-act="reload" ${S.busy?'disabled':''}>↻ รีเฟรช</button></div></div>`;
   if(S.err)h+=`<div class="err">${esc(S.err)}</div>`;
   if(S.msg)h+=`<div class="${S.msg.ok?'okb':'err'}">${esc(S.msg.t)}</div>`;
-  if(D){const tabs=[['sum','สรุป']].concat(canEdit()?[['up','อัปโหลด MDB'],['of','Office'],['fu','น้ำมัน Gen']]:[]);
-    h+=`<div class="tabs">${tabs.map(([k,t])=>`<button class="${S.tab===k?'on':''}" data-act="tab" data-v="${k}">${t}</button>`).join('')}</div>`;
-    h+=S.tab==='up'?vUp():S.tab==='of'?vOffice():S.tab==='fu'?vFuel():vSum();
+  if(D){const INP=[['up','อัปโหลดไฟล์ MDB','ค่าอ่านรายวัน 07:00 (CSV)'],['of','กรอก Office kWh','มิเตอร์ MDB-UT'],['fu','กรอกน้ำมัน Generator','ระดับน้ำมัน Gen / ถัง']],inp=INP.find(x=>x[0]===S.tab);
+    h+=`<div class="tabs"><button class="${S.tab==='sum'?'on':''}" data-act="tab" data-v="sum">สรุป</button><button class="${S.tab==='wt'?'on':''}" data-act="tab" data-v="wt">น้ำหนัก Rack</button>`
+      +(canEdit()?`<button class="plus ${inp||S.menu?'on':''}" data-act="menu" aria-label="เพิ่มข้อมูล" title="เพิ่มข้อมูล"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`
+        +(S.menu?`<div class="menu"><div class="mh">เพิ่มข้อมูล</div>${INP.map(([k,n,s])=>`<button data-act="tab" data-v="${k}"><b>${n}</b><span>${s}</span></button>`).join('')}</div>`:''):'')+`</div>`;
+    if(inp)h+=`<div class="inpbar"><span><i>＋</i> ${inp[1]}</span><button data-act="tab" data-v="sum">✕ ปิด</button></div>`;
+    h+=S.tab==='up'?vUp():S.tab==='of'?vOffice():S.tab==='fu'?vFuel():S.tab==='wt'?'':vSum();
   }else if(S.busy)h+='<div class="card">กำลังโหลด…</div>';
   app.innerHTML=h;app.className=S.fresh?'fresh':'';
+  {const w=document.getElementById('wt'),fr=document.getElementById('wf'),on=!!D&&S.tab==='wt';w.style.display=on?'block':'none';if(on&&!fr.getAttribute('src'))fr.setAttribute('src','weight.html?embed=1')}
   app.querySelectorAll('#offcard .scroll').forEach(x=>{x.scrollLeft=x.scrollWidth});
   const ps=document.getElementById('pue');if(ps&&ps.parentNode)ps.parentNode.scrollLeft=ps.parentNode.scrollWidth;
   const dz=document.getElementById('drop');
@@ -752,9 +768,11 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('#tip'))hideTip();
 });
 document.addEventListener('click',e=>{
+  if(S.menu&&!e.target.closest('.plus,.menu')){S.menu=false;paint()}
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;S.msg=a==='tab'?null:S.msg;
   if(a==='reload')load();
-  else if(a==='tab'){S.tab=b.dataset.v;S.msg=null;S.fresh=true;paint();S.fresh=false}
+  else if(a==='menu'){S.menu=!S.menu;paint()}
+  else if(a==='tab'){S.tab=b.dataset.v;S.menu=false;S.msg=null;S.fresh=true;paint();S.fresh=false}
   else if(a==='range'){S.sel=+b.dataset.v;paint()}
   else if(a==='pick')document.getElementById('file').click();
   else if(a==='rm'){S.U.files.splice(+b.dataset.i,1);S.U.dry=null;paint()}
@@ -764,6 +782,7 @@ document.addEventListener('click',e=>{
   else if(a==='savef')saveFuel();
   else if(a==='seedpick')document.getElementById('seedf').click();
 });
+window.addEventListener('message',e=>{const fr=document.getElementById('wf');if(e.origin===location.origin&&fr&&e.source===fr.contentWindow&&e.data&&e.data.type==='weight-h')fr.style.height=Math.max(300,e.data.h)+'px'});
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='file'){addFiles([...t.files]);t.value=''}
