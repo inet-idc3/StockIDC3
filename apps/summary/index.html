@@ -161,7 +161,7 @@ td.ph::before,td.ph::after{display:none}
 <div id="wt" style="display:none;max-width:1040px;margin:-26px auto 0;padding:0 14px 34px"><iframe id="wf" title="น้ำหนัก Rack" style="width:100%;height:900px;border:0;display:block;background:transparent"></iframe></div>
 <script src="config.js"></script>
 <script src="weight-data.js"></script>
-<script src="summary-export.js"></script>
+<script src="summary-export.js?v=4"></script>
 <script>
 'use strict';
 //#PURE-START ───────────── ตรรกะล้วน (ไม่แตะ DOM) — ทดสอบด้วย node ได้ ─────────────
@@ -307,6 +307,13 @@ async function callUrl(url,body,timeout){
   try{const res=await fetch(url,{method:'POST',body:JSON.stringify(Object.assign({},body,{token})),signal:ctl.signal,redirect:'follow'});return JSON.parse(await res.text())}
   finally{clearTimeout(to)}
 }
+/* Rack → Source ตามชีต RackCB: ใช้ค่าสดจาก get_data (d.cb) ถ้าไม่มีใช้ไฟล์สำรอง ../rack/rack-cb.js (เฉพาะ Phase 1) */
+async function cbMap(n,cb){
+  const m={},ids=s=>{const o=[],re=/RPP[12]-[A-D]\d-\d{2}/gi;let x;while((x=re.exec(String(s||''))))o.push(x[0].toUpperCase());return o};
+  if(Array.isArray(cb)&&cb.length){cb.forEach(c=>{if(c&&c.rack_id)(m[c.rack_id]=m[c.rack_id]||[]).push(...ids(c.cb_layout))});if(Object.keys(m).length)return m}
+  if(n===1){try{const t=await(await fetch('../rack/rack-cb.js')).text(),j=/window\.RACK_CB\s*=\s*(\{[\s\S]*\})\s*;?/.exec(t);if(j)return JSON.parse(j[1])}catch(_){}}
+  return m;
+}
 async function loadCap(){
   S.capErr='';
   const out={};
@@ -314,7 +321,7 @@ async function loadCap(){
     try{const u=await rackGas(n);if(!u)throw new Error('ไม่พบ URL ของ Phase '+n);
       const [d,p]=await Promise.all([callUrl(u,{action:'get_data'}),callUrl(u,{action:'get_power'})]);
       if(!d.ok||!Array.isArray(d.data))throw new Error(d.reason||d.code||'get_data ไม่สำเร็จ');
-      out[n]={R:d.data,kw:(p&&p.ok&&p.racks)?p.racks:{},pOk:!!(p&&p.ok&&!p.empty),site:(p&&p.ok&&p.site&&p.site.kw!=null)?Number(p.site.kw):null,P:(p&&p.ok&&!p.empty)?p:null,pWhy:(p&&p.ok&&!p.empty)?'':(!p?'ไม่มีการตอบกลับ':p.ok?'ยังไม่มีไฟล์ไฟฟ้า (empty) — อัปโหลดชุดเช้าที่ Power Hub':(p.reason||p.code||'get_power ไม่สำเร็จ'))};
+      out[n]={R:d.data,cb:await cbMap(n,d.cb),kw:(p&&p.ok&&p.racks)?p.racks:{},pOk:!!(p&&p.ok&&!p.empty),site:(p&&p.ok&&p.site&&p.site.kw!=null)?Number(p.site.kw):null,P:(p&&p.ok&&!p.empty)?p:null,pWhy:(p&&p.ok&&!p.empty)?'':(!p?'ไม่มีการตอบกลับ':p.ok?'ยังไม่มีไฟล์ไฟฟ้า (empty) — อัปโหลดชุดเช้าที่ Power Hub':(p.reason||p.code||'get_power ไม่สำเร็จ'))};
     }catch(e){S.capErr+=(S.capErr?' · ':'')+'Phase '+n+': '+(e.message||e)}
   }));
   S.cap=out;paint();
