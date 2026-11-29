@@ -153,15 +153,7 @@ td.ph::before,td.ph::after{display:none}
 .menu button:hover{background:var(--card2);transform:none}
 .inpbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 4px;padding:8px 8px 8px 14px;border-radius:14px;border:1px solid rgba(255,200,87,.4);background:linear-gradient(90deg,rgba(255,200,87,.14),rgba(255,200,87,.03))}
 .inpbar i{font-style:normal;color:var(--of);font-weight:700}.inpbar span{font-weight:600}.inpbar button{padding:4px 11px;font-size:12.5px}
-.cap-m{display:none}.mc .neg{color:var(--rd);font-weight:700}
-@media(max-width:700px){.cap-m{display:block}.card.scroll>.ctb{display:none}
-.mcard{padding:12px}.mh2{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
-.mtot{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:9px 10px;border-radius:12px;background:rgba(255,200,87,.12);border:1px solid rgba(255,200,87,.35);margin-bottom:8px}
-.mtot b{font-size:19px}.mtot em{font-style:normal;font-size:12px;color:var(--of)}.mtot>div>span{display:block;font-size:11.5px}.mtot .bar2{margin:4px 0}
-.mrh,.mr{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px;align-items:start}
-.mrh{font-size:11px;color:var(--mut);padding:0 2px 4px;border-bottom:1px solid var(--line)}
-.mr{padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.07);font-size:12.5px}.mr:last-child{border:0}
-.ms{font-weight:600;line-height:1.3}.mc b{font-size:14px}.mc .mut{display:block;font-size:11px}.mc .bar2{margin:3px 0 2px;min-width:0}}
+.tabs{z-index:50}
 </style>
 </head>
 <body>
@@ -435,28 +427,26 @@ function capTable(){
   const D=capData();
   if(!D)return S.capErr?'<div class="err">โหลดข้อมูล Rack ไม่สำเร็จ: '+esc(S.capErr)+'</div>':'<div class="card mut">กำลังโหลดข้อมูล Rack…</div>';
   const lab={p1:['IDC3 Phase 1',1],p21:['IDC3 Phase 2.1',2],p22:['IDC3 Phase 2.2',2]};
-  let rows='',mob='';const cls=p=>p>85?'rd':p>70?'yl':'';
+  let rows='';
   ['p1','p21','p22'].forEach(g=>{
-    const n=lab[g][1];if(!D.have[n]){rows+='<tr><td class="ph">'+lab[g][0]+'</td><td colspan="12" class="mut">ไม่มีข้อมูล</td></tr>';mob+='<div class="card mut">'+lab[g][0]+': ไม่มีข้อมูล</div>';return}
-    if(D.allNo[n]){rows+='<tr><td class="ph">'+lab[g][0]+'</td><td colspan="12" class="mut">ยังไม่มีข้อมูล Service จริง (RackCB) จาก GAS Phase '+n+' — อัปเดต Code.gs แล้ว Deploy เวอร์ชันใหม่</td></tr>';mob+='<div class="card mut">'+lab[g][0]+': ยังไม่มีข้อมูล Service จริง (RackCB)</div>';return}
-    const T={n:0,use:0,cage:0,kw:0,cap:0};let mobR='';
+    const n=lab[g][1];if(!D.have[n]){rows+='<tr><td class="ph">'+lab[g][0]+'</td><td colspan="12" class="mut">ไม่มีข้อมูล</td></tr>';return}
+    if(D.allNo[n]){rows+='<tr><td class="ph">'+lab[g][0]+'</td><td colspan="12" class="mut">ยังไม่มีข้อมูล Service จริง (RackCB) จาก GAS Phase '+n+' — อัปเดต Code.gs แล้ว Deploy เวอร์ชันใหม่</td></tr>';return}
+    const T={n:0,use:0,cage:0,kw:0,cap:0};
     SVC.forEach(x=>{const o=D.G[g][x[0]]||{n:0,use:0,cage:0,kw:0};T.n+=o.n;T.use+=o.use;T.cage+=o.cage;T.kw+=o.kw;T.cap+=o.n*CAPKW[n][x[0]]});
     SVC.forEach((x,i)=>{
       const o=D.G[g][x[0]]||{n:0,use:0,cage:0,kw:0},cap=o.n*CAPKW[n][x[0]],av=cap-o.kw,
         pc=v=>T.cap>0?fmt(v/T.cap*100,2)+'%':'–',pa=v=>T.n>0?fmt(v/T.n*100,2)+'%':'–';
-      {const p=cap>0?o.kw/cap*100:0;mobR+=`<div class="mr"><div class="ms">${x[1]}${pathCust(o)}</div><div class="mc"><b>${fmt(o.kw,1)}</b> / ${fmt(cap,1)}<div class="bar2 ${cls(p)}"><i style="width:${Math.min(100,p)}%"></i></div><span class="mut${av<0?' neg':''}">ว่าง ${fmt(av,1)} · ${fmt(p,1)}%</span></div><div class="mc"><b>${o.use+o.cage}</b> / ${o.n}<span class="mut">ว่าง ${o.n-o.use-o.cage}${o.cage?' · กรง '+o.cage:''}</span></div></div>`}
       rows+='<tr>'+(i===0?'<td class="ph" rowspan="7">'+lab[g][0]+'<div class="mut" style="font-weight:400">('+thD(todayTH())+')</div></td>':'')+
         '<td class="sv">'+x[1]+pathCust(o)+'</td><td class="n">'+fmt(cap,2)+'</td><td class="n">'+pc(cap)+'</td><td class="n">'+fmt(o.kw,2)+'</td><td class="n">'+pc(o.kw)+'</td><td class="n'+(av<0?' neg':'')+'">'+fmt(av,2)+'</td>'+
         '<td class="n">'+o.n+'</td><td class="n">'+pa(o.n)+'</td><td class="n">'+o.use+'</td><td class="n">'+o.cage+'</td><td class="n">'+pa(o.use+o.cage)+'</td><td class="n">'+(o.n-o.use-o.cage)+'</td></tr>'});
-    const av=T.cap-T.kw,tp=T.cap>0?T.kw/T.cap*100:0,rp=T.n>0?(T.use+T.cage)/T.n*100:0;
-    mob+=`<div class="card mcard"><div class="mh2"><b>${lab[g][0]}</b><span class="mut">(${thD(todayTH())})</span></div><div class="mtot"><div><span class="mut">กำลังไฟ (kW)</span><b>${fmt(T.kw,0)}</b> / ${fmt(T.cap,0)} <em>${fmt(tp,1)}%</em><div class="bar2 ${cls(tp)}"><i style="width:${Math.min(100,tp)}%"></i></div><span class="mut">ว่าง ${fmt(av,0)} kW</span></div><div><span class="mut">Rack (ใช้งาน+กั้นกรง)</span><b>${T.use+T.cage}</b> / ${T.n} <em>${fmt(rp,1)}%</em><div class="bar2"><i style="width:${rp}%"></i></div><span class="mut">ว่าง ${T.n-T.use-T.cage} ตู้</span></div></div><div class="mrh"><span>Service</span><span>กำลังไฟ ใช้ / Cap (kW)</span><span>Rack ใช้ / Cap</span></div>${mobR}</div>`;
+    const av=T.cap-T.kw;
     rows+='<tr class="tt"><td>Total</td><td class="n">'+fmt(T.cap,2)+'</td><td class="n">100.00%</td><td class="n">'+fmt(T.kw,2)+'</td><td class="n">'+(T.cap>0?fmt(T.kw/T.cap*100,2):'–')+'%</td><td class="n">'+fmt(av,2)+'</td>'+
       '<td class="n">'+T.n+'</td><td class="n">100.00%</td><td class="n">'+T.use+'</td><td class="n">'+T.cage+'</td><td class="n">'+(T.n>0?fmt((T.use+T.cage)/T.n*100,2):'–')+'%</td><td class="n">'+(T.n-T.use-T.cage)+'</td></tr>';
   });
   // Fac Load
   const fac=n=>{const lr=latestReading(S.data.mdb,n);return lr?(lr.fac_kw!=null?lr.fac_kw:(lr.total_kw!=null&&lr.it_kw!=null?lr.total_kw-lr.it_kw:null)):null};
   const frow=(l,n,d)=>{const u=fac(n);return '<tr><td class="sv">'+l+'</td><td class="n">'+fmt(d,1)+'</td><td class="n">'+fmt(u,2)+'</td><td class="n'+(u!=null&&d-u<0?' neg':'')+'">'+(u==null?'–':fmt(d-u,2))+'</td><td style="min-width:160px">'+(u==null?'–':'<div class="row" style="flex-wrap:nowrap;gap:8px"><div class="bar2 '+(u/d>.85?'rd':u/d>.7?'yl':'')+'" style="flex:1"><i style="width:'+Math.min(100,u/d*100)+'%"></i></div><b class="n">'+fmt(u/d*100,1)+'%</b></div>')+'</td></tr>'};
-  return '<div class="cap-m">'+mob+'</div><div class="card scroll"><table class="ctb"><tr><th rowspan="2">Site</th><th rowspan="2">Service</th><th class="gk" colspan="5">กำลังไฟ (kW)</th><th class="ga" colspan="6">จำนวน Rack</th></tr>'+
+  return '<div class="card scroll"><table class="ctb"><tr><th rowspan="2">Site</th><th rowspan="2">Service</th><th class="gk" colspan="5">กำลังไฟ (kW)</th><th class="ga" colspan="6">จำนวน Rack</th></tr>'+
     '<tr><th class="gk">Capacity (kW)</th><th class="gk">Capacity (%)</th><th class="gk">Usage (kW)</th><th class="gk">Usage (%)</th><th class="gk">Available (kW)</th>'+
     '<th class="ga">Capacity (Rack)</th><th class="ga">Capacity (%)</th><th class="ga">Usage (Rack)</th><th class="ga">Usage กั้นกรง</th><th class="ga">Usage (%)</th><th class="ga">Available (Rack)</th></tr>'+rows+'</table>'+
     '<div class="mut" style="margin-top:8px">Usage (Rack) = Rack ที่ใช้งาน/วางเครื่อง · กั้นกรง = Rack ที่ลูกค้าเช่ากั้นกรง · Available = Capacity − Usage − กั้นกรง · Usage (kW) = ผลรวม kW รายตู้จากข้อมูลไฟล่าสุด · Service = ค่าจริงจาก RackCB · สถานะนับจากอุปกรณ์ที่ลงทะเบียนจริง · Phase 2.1 = Network/Telecom + แถว 7–12 ทุก Zone · Phase 2.2 = ที่เหลือ (แถว 1–6) · Path Network: (ถ้าเป็น Rack ลูกค้า จะระบุชื่อลูกค้าในวงเล็บ)</div></div>'+
@@ -485,6 +475,15 @@ function monthChart(m1,m2,ms){const W=720,H=200,L=40,R=8,T=18,B=26,v=[...m1,...m
 const DIT={1:DESIGN_IT.p1,2:DESIGN_IT.p21+DESIGN_IT.p22};
 function itGauge(p){const r=34,C=2*Math.PI*r,v=Math.max(0,Math.min(100,p||0)),c=v>85?'#B71C1C':v>70?'#8A4B00':'#16181d';
   return `<svg class="ring" viewBox="0 0 88 88" width="96" height="96" role="img" aria-label="IT Load ใช้ไป"><circle cx="44" cy="44" r="${r}" fill="none" stroke="rgba(22,24,29,.16)" stroke-width="10"/><circle cx="44" cy="44" r="${r}" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C*v/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 44 44)"/><text x="44" y="50" text-anchor="middle" style="fill:#16181d;font-size:19px;font-weight:700">${p==null?'–':fmt(p,1)+'%'}</text></svg>`}
+function vGen(){
+  const D=S.data;if(!D)return '';const f=S.gf||'all';
+  let h=`<div class="seg" style="margin:10px 0 4px">${[['all','ทั้งหมด'],['p1','Phase 1'],['p2','Phase 2'],['of','Office']].map(([k,n])=>`<button class="${f===k?'on':''}" data-act="gf" data-v="${k}">${n}</button>`).join('')}</div>`;
+  h+='<div class="mut" style="margin:2px 0 6px">% = ลิตร ÷ ความจุ · ชั่วโมงที่จ่ายได้ = ลิตร ÷ อัตราสิ้นเปลือง (L/hr) · Total ใช้น้ำมันรวมทุกถังหารอัตราของ Gen ทั้ง 3 ตัว (ตามชีต Summary)</div>';
+  if(f==='all'||f==='p1')h+=fuelCard('IDC3 Phase 1','p1',D,'p1');
+  if(f==='all'||f==='p2')h+=fuelCard('IDC3 Phase 2','p2',D,'p2');
+  if(f==='all'||f==='of')h+=fuelCard('IDC3 Office','of',D,'office');
+  return h;
+}
 function vSum(){
   const D=S.data;if(!D)return '';
   const rd=D.mdb,cfg=D.cfg,today=todayTH(),late=new Date(Date.now()+7*36e5).getUTCHours()>=8;
@@ -519,9 +518,6 @@ function vSum(){
   h+=`<h3>แนวโน้ม PUE</h3><div class="card"><div class="seg">${[30,60,90,180,400].map(d=>`<button class="${N===d?'on':''}" data-act="range" data-v="${d}">${d===400?'ทั้งหมด':d+' วัน'}</button>`).join('')}</div>${chart(series)}</div>`;
   // Office
   h+=`<h3>Office (MDB-UT)</h3><div class="card oc" id="offcard">${officeInner(D)}</div>`;
-  // น้ำมัน
-  h+='<h3>น้ำมัน Generator</h3><div class="mut" style="margin:-4px 0 6px">% = ลิตร ÷ ความจุ · ชั่วโมงที่จ่ายได้ = ลิตร ÷ อัตราสิ้นเปลือง (L/hr) · Total ใช้น้ำมันรวมทุกถังหารอัตราของ Gen ทั้ง 3 ตัว (ตามชีต Summary)</div>';
-  h+=fuelCard('IDC3 Phase 1','p1',D,'p1')+fuelCard('IDC3 Phase 2','p2',D,'p2')+fuelCard('IDC3 Office','of',D,'office');
   // รายเดือน
   const m1=monthlyPue(ph[0].P),m2=monthlyPue(ph[1].P),ms=[...new Set([...m1,...m2].map(x=>x.month))].sort(),f=(L,m)=>{const x=L.find(y=>y.month===m);return x?`<td class="n">${fmt(x.avg,3)}<div class="mut" style="font-size:11px">${x.n} วัน</div></td>`:'<td class="n">–</td>'};
   if(ms.length)h+=`<h3>PUE เฉลี่ยรายเดือน</h3>${monthChart(m1,m2,ms)}<div class="card scroll"><table><tr><th>เดือน</th>${ms.map(m=>`<th class="n">${m.slice(5)}/${String((+m.slice(0,4)+543)%100).padStart(2,'0')}</th>`).join('')}</tr>
@@ -711,13 +707,14 @@ function paint(){
   if(S.err)h+=`<div class="err">${esc(S.err)}</div>`;
   if(S.msg)h+=`<div class="${S.msg.ok?'okb':'err'}">${esc(S.msg.t)}</div>`;
   if(D){const INP=[['up','อัปโหลดไฟล์ MDB','ค่าอ่านรายวัน 07:00 (CSV)'],['of','กรอก Office kWh','มิเตอร์ MDB-UT'],['fu','กรอกน้ำมัน Generator','ระดับน้ำมัน Gen / ถัง']],inp=INP.find(x=>x[0]===S.tab);
-    h+=`<div class="tabs"><button class="${S.tab==='sum'?'on':''}" data-act="tab" data-v="sum">สรุป</button><button class="${S.tab==='wt'?'on':''}" data-act="tab" data-v="wt">น้ำหนัก Rack</button>`
+    h+=`<div class="tabs"><button class="${S.tab==='sum'?'on':''}" data-act="tab" data-v="sum">สรุป</button><button class="${S.tab==='gn'?'on':''}" data-act="tab" data-v="gn">น้ำมัน Gen</button><button class="${S.tab==='wt'?'on':''}" data-act="tab" data-v="wt">น้ำหนัก Rack</button>`
       +(canEdit()?`<button class="plus ${inp||S.menu?'on':''}" data-act="menu" aria-label="เพิ่มข้อมูล" title="เพิ่มข้อมูล"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`
         +(S.menu?`<div class="menu"><div class="mh">เพิ่มข้อมูล</div>${INP.map(([k,n,s])=>`<button data-act="tab" data-v="${k}"><b>${n}</b><span>${s}</span></button>`).join('')}</div>`:''):'')+`</div>`;
     if(inp)h+=`<div class="inpbar"><span><i>＋</i> ${inp[1]}</span><button data-act="tab" data-v="sum">✕ ปิด</button></div>`;
-    h+=S.tab==='up'?vUp():S.tab==='of'?vOffice():S.tab==='fu'?vFuel():S.tab==='wt'?'':vSum();
+    h+=S.tab==='up'?vUp():S.tab==='of'?vOffice():S.tab==='fu'?vFuel():S.tab==='wt'?'':S.tab==='gn'?vGen():vSum();
   }else if(S.busy)h+='<div class="card">กำลังโหลด…</div>';
   app.innerHTML=h;app.className=S.fresh?'fresh':'';
+  fitCap();
   {const w=document.getElementById('wt'),fr=document.getElementById('wf'),on=!!D&&S.tab==='wt';w.style.display=on?'block':'none';if(on&&!fr.getAttribute('src'))fr.setAttribute('src','weight.html?embed=1')}
   app.querySelectorAll('#offcard .scroll').forEach(x=>{x.scrollLeft=x.scrollWidth});
   const ps=document.getElementById('pue');if(ps&&ps.parentNode)ps.parentNode.scrollLeft=ps.parentNode.scrollWidth;
@@ -782,6 +779,7 @@ document.addEventListener('click',e=>{
   if(S.menu&&!e.target.closest('.plus,.menu')){S.menu=false;paint()}
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;S.msg=a==='tab'?null:S.msg;
   if(a==='reload')load();
+  else if(a==='gf'){S.gf=b.dataset.v;paint()}
   else if(a==='menu'){S.menu=!S.menu;paint()}
   else if(a==='tab'){S.tab=b.dataset.v;S.menu=false;S.msg=null;S.fresh=true;paint();S.fresh=false}
   else if(a==='range'){S.sel=+b.dataset.v;paint()}
@@ -793,6 +791,8 @@ document.addEventListener('click',e=>{
   else if(a==='savef')saveFuel();
   else if(a==='seedpick')document.getElementById('seedf').click();
 });
+function fitCap(){document.querySelectorAll('.card.scroll>.ctb').forEach(tb=>{tb.style.zoom=1;const box=tb.parentElement,cs=getComputedStyle(box),avail=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),nat=tb.scrollWidth;tb.style.zoom=nat>avail&&avail>0?(avail/nat).toFixed(4):1})}
+window.addEventListener('resize',()=>{clearTimeout(window._ft);window._ft=setTimeout(fitCap,120)});
 window.addEventListener('message',e=>{const fr=document.getElementById('wf');if(e.origin===location.origin&&fr&&e.source===fr.contentWindow&&e.data&&e.data.type==='weight-h')fr.style.height=Math.max(300,e.data.h)+'px'});
 document.addEventListener('change',e=>{
   const t=e.target;
