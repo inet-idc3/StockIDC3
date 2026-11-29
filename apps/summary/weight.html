@@ -50,6 +50,13 @@ table.hm{border-collapse:separate;border-spacing:3px;font-variant-numeric:tabula
 .ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:8px}
 .empty{text-align:center;padding:40px 10px;color:var(--mut)}
 .emb body{background:transparent;min-height:0}.emb #app{padding:0 0 12px;max-width:none}.emb .top{display:none}.emb .seg{margin-top:4px}
+@media(max-width:640px){
+#app{padding:12px 8px 28px}.card{padding:10px 7px}.zh{padding:0 3px}
+.scroll{overflow:visible}.hm{border-spacing:2px;table-layout:fixed}
+.hm th{font-size:10px}.hm th .rl{display:none}.hm th.rk{min-width:0;width:36px;position:static;font-size:10px}
+.hm td{min-width:0;height:25px;font-size:10px;letter-spacing:-.3px;border-radius:5px}
+.hm td:not(.z):hover{transform:none}.hm tfoot td{height:24px}.hm .bar{margin:2px 1px 0}.cap{display:block!important}}
+.cap{display:none;margin:6px 3px 0}
 </style>
 </head>
 <body>
@@ -81,22 +88,24 @@ function calc(P){
 const loc=x=>x.row?`${x.z} · Row${x.row} · ${rn(x.rack)}`:`${x.z} · ตู้ ${x.rack}`;
 
 const nU=(e,i)=>S.N?(S.N[e.name.replace(' ','')+'|'+(i+1)]||0):0;
+const MOB=matchMedia('(max-width:640px)');MOB.addEventListener&&MOB.addEventListener('change',()=>paint());
 const MAXU=42,MODES=[['w','น้ำหนัก (kg)'],['u','U ที่ใช้'],['wu','kg ต่อ U']];
 const ukey=(z,row,r)=>z.name.replace(' ','')+'|'+row+'|'+(r==='Patch'?1:r);
 const uOf=(z,ri,i)=>S.U?(S.U[ukey(z,z.rows[i],z.racks[ri][0])]||0):0;
 function cell(z,ri,i){const w=z.racks[ri][1][i],u=uOf(z,ri,i);return S.m==='w'?w:S.m==='u'?u:(w>0&&u>0?w/u:0)}
-const fv=v=>S.m==='u'?String(v):f(v,v%1?1:0);
+const fv=v=>S.m==='u'?String(v):MOB.matches?String(Math.round(v)):f(v,v%1?1:0);
+const ft=v=>MOB.matches&&S.m==='w'&&v>=1000?f(v/1000,1)+'k':f(v,0);
 function zoneCard(z,k,C){
   const m=S.m,vals=z.racks.map((_,ri)=>z.rows.map((_,i)=>cell(z,ri,i)));
   const cw=z.rows.map((_,i)=>sum(z.racks.map(r=>r[1][i]))),cu=z.rows.map((_,i)=>sum(z.racks.map((_,ri)=>uOf(z,ri,i))));
   const col=m==='w'?cw:m==='u'?cu:cw.map((w,i)=>cu[i]?w/cu[i]:0),mx=Math.max(...col),sc=m==='w'?C.max:m==='u'?MAXU:C.maxWU;
   const tw=sum(cw),tu=sum(cu),hv=D.heavy||Infinity;
   const head=m==='w'?`${f(tw)} <small>${U}</small>`:m==='u'?`${tu} <small>U (${f(tu/(z.racks.length*MAXU)*100,0)}% ของ ${z.racks.length*MAXU} U)</small>`:`${tu?f(tw/tu):'–'} <small>${U}/U เฉลี่ย</small>`;
-  let h=`<div class="card"><div class="zh"><b>${z.name}</b><span class="kb">${head}</span></div><div class="scroll"><table class="hm"><thead><tr><th class="rk">Rack</th>${z.rows.map((r,i)=>`<th>Row${r}<div class="bar"><i style="width:${mx?col[i]/mx*100:0}%"></i></div></th>`).join('')}</tr></thead><tbody>`;
+  let h=`<div class="card"><div class="zh"><b>${z.name}</b><span class="kb">${head}</span></div><div class="scroll"><table class="hm"><thead><tr><th class="rk">Rack</th>${z.rows.map((r,i)=>`<th><span class="rl">Row</span>${r}<div class="bar"><i style="width:${mx?col[i]/mx*100:0}%"></i></div></th>`).join('')}</tr></thead><tbody>`;
   z.racks.forEach((r,ri)=>{h+=`<tr><th class="rk">${r[0]}</th>`+vals[ri].map((v,i)=>{
     const id=`${k}:${ri}:${i}`;if(!v)return`<td data-id="${id}" class="z${S.sel===id?' sel':''}">0</td>`;
     return`<td data-id="${id}" class="${S.sel===id?'sel ':''}${r[1][i]>=hv?'hv':''}" style="${heat(v,sc)}">${fv(v)}</td>`}).join('')+'</tr>'});
-  h+=`</tbody><tfoot><tr><th class="rk">รวม</th>${col.map(v=>`<td>${m==='wu'?f(v,0):f(v,0)}</td>`).join('')}</tr></tfoot></table></div>`;
+  h+=`</tbody><tfoot><tr><th class="rk">รวม</th>${col.map(v=>`<td>${ft(v)}</td>`).join('')}</tr></tfoot></table></div><div class="mut cap">คอลัมน์ = Row 1–12${S.m==='w'?' · ตัวเลขปัดเป็น kg เต็ม · k = พัน kg':''} · แตะช่องดูรายละเอียด</div>`;
   const s=S.sel&&S.sel.split(':');let info='แตะที่ช่องเพื่อดูรายละเอียด';
   if(s&&+s[0]===k){const r=z.racks[s[1]],w=r[1][s[2]],u=uOf(z,+s[1],+s[2]);
     info=`<b>${z.name} · Row${z.rows[s[2]]} · ${rn(r[0])}</b><br>น้ำหนัก <b>${f(w)} ${U}</b>${S.U?` · ใช้ <b>${u} U</b> จาก ${MAXU} (ว่าง ${MAXU-u} U)${w&&u?` · <b>${f(w/u)} ${U}/U</b>`:''}`:''}<br><span class="mut">${f(w/tw*100)}% ของ ${z.name}${w>=hv?' · เกินเกณฑ์ตู้หนัก':''}</span>`}
