@@ -8,7 +8,8 @@
  *    4 น้ำหนัก+U Phase 2    น้ำหนัก (kg) + จำนวน U รายตู้ (ข้อมูลจาก weight-data.js)
  *    5 น้ำหนัก+U Phase 1    โครงเดียวกัน — น้ำหนักเว้นว่างรอกรอก (ใส่ key 1 ใน weight-data.js แล้วจะเติมเอง)
  *    6 ไฟฟ้า Phase 1        รายละเอียดทุก Rack → ทุก Source: กระแส (A) · กำลังไฟ (kW)
- *    7 ไฟฟ้า Phase 2        (รูปแบบเดียวกับการ์ด "กำลังไฟฟ้า" ในหน้า Rack)
+ *    7 ไฟฟ้า Phase 2        (ผัง Row → Rack → Source ซ้าย/ขวา เหมือนโหมด "⚡ ไฟฟ้า" ในหน้า Rack)
+ *    8-9 ไฟฟ้า Phase 1/2 (ตาราง)  ตัวเลขรายตู้/รายแหล่ง สำหรับกรอง + % ของ Quota
  *  ตัวเลขรวม/เปอร์เซ็นต์/คงเหลือ ใช้สูตร Excel — แก้ค่าแล้วคำนวณใหม่เอง
  * ════════════════════════════════════════════════════════════════ */
 (function (root) {
@@ -342,16 +343,135 @@ function sheetWeight(wb, ph, C) {
   return ws;
 }
 
+
+/* ───────────────────────── โมเดลข้อมูลไฟฟ้า (ใช้ร่วมกันทั้ง 2 ชีต) ─────────────────────────
+   Phase 1: get_power ไม่ได้ส่ง Rack→Source มาให้ (หน้า Rack จับคู่เองจากช่อง "RPP / ปลั๊ก" ของเครื่อง) → จับคู่แบบเดียวกันที่นี่
+   Phase 2: ใช้ src/miss จาก get_power (ตาม RackCB) · ถ้าไม่มี → เติมจาก breakers[].racks
+   ค่า A/kW ของแต่ละ Source มาจาก breakers (เหมือนที่หน้า Rack แสดง) */
+function parseRpp(s) {
+  s = String(s || ''); const out = new Set(); let m;
+  const a = /(\d+)\s*\/\s*RPP\s*([12])\s*-?\s*([A-D])\s*(\d)/gi, b = /RPP\s*([12])\s*-\s*([A-D])(\d)\s*-\s*(\d+)/gi;
+  while ((m = a.exec(s))) out.add('RPP' + m[2] + '-' + m[3].toUpperCase() + m[4] + '-' + String(+m[1]).padStart(2, '0'));
+  while ((m = b.exec(s))) out.add('RPP' + m[1] + '-' + m[2].toUpperCase() + m[3] + '-' + String(+m[4]).padStart(2, '0'));
+  return [...out];
+}
+const famOf = (ph, id) => ph === 1 ? ((String(id).split('-')[1] || '')[0] || '') : ((/-\d?([AB])\d-/.exec(id) || [])[1] || (/-([A-D])\d/.exec(id) || [])[1] || '');
+function powerModel(ph, C) {
+  const cap = C.S.cap && C.S.cap[ph], P = cap && cap.P; if (!P) return null;
+  const R = cap.R || [], brk = P.breakers || [], cur = {}; brk.forEach(b => { cur[b.id] = b; });
+  const unk = new Set((P.unknown || []).map(u => u.source_id || u)), G = P.racks || {}, racks = {}, bySrc = {};
+  const fromBrk = id => { const out = []; brk.forEach(b => { if ((b.racks || []).indexOf(id) >= 0) out.push(b); }); return out; };
+  const mk = (id, n, extra) => { const b = cur[id], a = b ? b.a : (unk.has(id) ? null : 0);
+    return Object.assign({ id, fam: famOf(ph, id), phase: famOf(ph, id), a, kw: b ? b.kw : 0, n, k: 1 / Math.max(n, 1) }, extra || {}); };
+  if (ph === 1) {
+    const info = {};
+    R.forEach(r => { const ids = new Set(), gh = new Set();
+      (r.dv || []).forEach(v => { if (v[3] === 'ไม่ใช้ไฟ') return; const live = parseRpp(v[5]); if (live.length) live.forEach(i => ids.add(i)); else parseRpp(v[11]).forEach(i => gh.add(i)); });
+      const gl = [...gh].filter(i => !ids.has(i)).sort(), rl = parseRpp(r.rpp), ll = rl.filter(i => !ids.has(i) && gl.indexOf(i) < 0);
+      info[r.id] = { ids: [...ids].sort(), gl, ll }; info[r.id].ids.forEach(i => { (bySrc[i] = bySrc[i] || []).push(r.id); }); });
+    R.forEach(r => { const f = info[r.id]; let src = f.ids.map(id => mk(id, bySrc[id].length))
+        .concat(f.gl.map(id => mk(id, (bySrc[id] || []).length, { a: 0, kw: 0, k: 0, ghost: true })))
+        .concat(f.ll.map(id => mk(id, (bySrc[id] || []).length, { k: 0, ghost: true })));
+      let a = 0, kw = 0; src.forEach(s => { if (!s.ghost) { a += (s.a || 0) * s.k; kw += (s.kw || 0) * s.k; } });
+      if (!src.length) {                       // ไม่มี RPP ในช่องเครื่อง → ลองใช้ข้อมูล get_power / breakers
+        const o = G[r.id], bl = fromBrk(r.id);
+        if (o && o.src && o.src.length) { src = o.src.map(s => Object.assign({ fam: s.phase, n: Math.round(1 / (s.k || 1)) }, s)); a = o.a; kw = o.kw; }
+        else if (bl.length) { src = bl.map(b => ({ id: b.id, fam: famOf(1, b.id), phase: famOf(1, b.id), a: b.a, kw: b.kw, k: 1 / Math.max((b.racks || []).length, 1), n: (b.racks || []).length }));
+          src.forEach(s => { a += (s.a || 0) * s.k; kw += (s.kw || 0) * s.k; }); } }
+      racks[r.id] = { src, miss: [], a, kw, cap: null }; });
+  } else {
+    R.forEach(r => { const o = G[r.id];
+      if (o && ((o.src && o.src.length) || (o.miss && o.miss.length))) {
+        racks[r.id] = { src: (o.src || []).map(s => Object.assign({ fam: s.phase, n: Math.round(1 / (s.k || 1)) }, s)), miss: (o.miss || []).slice(), a: num(o.a) || 0, kw: num(o.kw) || 0, cap: num(o.cap) }; return; }
+      const bl = fromBrk(r.id);
+      if (bl.length) { const src = bl.map(b => ({ id: b.id, fam: b.phase || famOf(2, b.id), phase: b.phase || famOf(2, b.id), a: b.a, kw: b.kw, k: 1 / Math.max((b.racks || []).length, 1), n: (b.racks || []).length }));
+        racks[r.id] = { src, miss: [], a: sum(src.map(s => (s.a || 0) * s.k)), kw: sum(src.map(s => (s.kw || 0) * s.k)), cap: o ? num(o.cap) : null }; }
+      else if (o) racks[r.id] = { src: [], miss: [], a: num(o.a) || 0, kw: num(o.kw) || 0, cap: num(o.cap) }; });
+  }
+  return { P, R, racks, site: P.site || {} };
+}
+
+/* ───────────────────────── 6/7) ไฟฟ้า แบบผังเดียวกับหน้า "⚡ ไฟฟ้า" (Row → Rack → Source ซ้าย/ขวา) ───────────────────────── */
+const FAMC = { A: ['C4372B', 'FFFFFF'], B: ['2368C4', 'FFFFFF'], C: ['F0C419', '1B1B1B'], D: ['1C9C52', 'FFFFFF'] }, ZERO = ['6F7A93', 'FFFFFF'], NOV = ['9AA3B8', 'FFFFFF'];
+const f2 = (v, d) => v == null || isNaN(v) ? '–' : Number(v).toLocaleString('en-US', { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d });
+function sheetPowerBoard(wb, ph, C) {
+  const M = powerModel(ph, C), ws = wb.addWorksheet('ไฟฟ้า Phase ' + ph, { properties: { tabColor: { argb: ph === 2 ? 'FF8FA8FF' : 'FF09D1C7' } } });
+  const BW = [25, 15, 25, 2], NB = 3, NC = BW.length * NB - 1;
+  for (let b = 0; b < NB; b++) BW.forEach((w, i) => { ws.getColumn(b * BW.length + i + 1).width = w; });
+  const P = M && M.P;
+  title(ws, 'IDC3 Phase ' + ph + ' · กำลังไฟฟ้า (kW · A) รายตู้ → รายแหล่ง', 'หน้าตาเดียวกับโหมด "⚡ ไฟฟ้า" ในหน้า Rack · ซ้าย = Source ฝั่งแรก · กลาง = Rack / ลูกค้า / kW รวม · ขวา = Source อีกฝั่ง · สีตามตระกูล Source (A แดง · B น้ำเงิน · C เหลือง · D เขียว) · เทา = 0 A / Rack ไม่ ON' + (P && P.ts ? ' · ข้อมูล ณ ' + P.ts : ''), NC);
+  if (!M) {
+    const why = C.S.cap && C.S.cap[ph] && C.S.cap[ph].pWhy;
+    put(ws, 4, 1, 'ไม่มีข้อมูลไฟฟ้าของ Phase ' + ph + (why ? ' — ระบบตอบกลับว่า: ' + why : ' (ยังไม่ได้อัปโหลดไฟล์ชุดเช้าที่ Power Hub หรือไม่มีสิทธิ์ดูไฟฟ้า)'), { i: 1, bd: false, fg: 'B71C1C' }); return ws;
+  }
+  const rowNum = r => { const w = rowNo(r); return w == null ? 0 : w; };
+  let r = 4, nSrc = 0, nRack = 0, tkw = 0, ta = 0;
+  M.R.forEach(rk => { const m = M.racks[rk.id]; if (m) { nRack += m.src.length ? 1 : 0; nSrc += m.src.filter(s => !s.ghost).length; tkw += m.kw; ta += m.a; } });
+  const sk = num(M.site.kw);
+  ws.mergeCells(r, 1, r, NC); put(ws, r, 1, 'รวมทุก Rack ' + f2(tkw, 1) + ' kW · ' + f2(ta, 1) + ' A' + (sk != null ? '   |   รวมทั้งไซต์ตามระบบ ' + f2(sk, 1) + ' kW' : '') + '   |   Rack ที่มี Source ' + nRack + ' ตู้ · ' + nSrc + ' Source', { b: 1, sz: 11, bg: GREY, bd: false, ind: 1 }); ws.getRow(r).height = 22; r += 2;
+  const zones = []; M.R.forEach(rk => { if (zones.indexOf(rk.zone) < 0) zones.push(rk.zone); }); zones.sort(natural);
+  const hold = (rr, h) => { const row = ws.getRow(rr); row.height = Math.max(row.height || 0, h); };
+  zones.forEach(z => {
+    const zr = M.R.filter(x => x.zone === z), keys = [];
+    zr.forEach(x => { const k = rowNum(x) + '|' + (x.row || '') + '|' + (x.g || ''); if (keys.indexOf(k) < 0) keys.push(k); });
+    keys.sort((a, b) => parseInt(a) - parseInt(b) || natural(a, b));
+    sec(ws, r, String(z), NC, ph === 1 ? P1C : P2C); r++;
+    for (let i0 = 0; i0 < keys.length; i0 += NB) {
+      const band = keys.slice(i0, i0 + NB); let bandEnd = r;
+      band.forEach((k, bi) => {
+        const [ro, rowName, g] = k.split('|'), list = zr.filter(x => (rowNum(x) + '|' + (x.row || '') + '|' + (x.g || '')) === k).sort((a, b) => Number(b.n) - Number(a.n));
+        const c0 = bi * BW.length + 1; let rr = r, bkw = 0, ba = 0;
+        list.forEach(x => { const m = M.racks[x.id]; if (m) { bkw += m.kw; ba += m.a; } });
+        ws.mergeCells(rr, c0, rr, c0 + 1); put(ws, rr, c0, (rowName || 'Row ' + ro) + (g ? '  ·  ' + g : ''), { b: 1, sz: 12, bg: 'FBF3DF' }); put(ws, rr, c0 + 1, undefined, { bg: 'FBF3DF' });
+        put(ws, rr, c0 + 2, f2(bkw, 1) + ' kW · ' + f2(ba, 1) + ' A', { b: 1, sz: 11, al: 'right', bg: 'FBF3DF' }); hold(rr, 24); rr++;
+        list.forEach(x => {
+          const m = M.racks[x.id] || { src: [], miss: [], a: 0, kw: 0 }, off = x.st === 'off', use = x.st === 'use';
+          let all = m.src.map(s => Object.assign({}, s)).concat((m.miss || []).map(id => ({ id, fam: famOf(ph, id), a: null, kw: null, n: 1, k: 1 })));
+          all.sort((a, b) => (a.fam < b.fam ? -1 : a.fam > b.fam ? 1 : natural(a.id, b.id)));
+          let L, Rt;
+          if (ph === 2) { L = all.filter(s => s.fam === 'A'); Rt = all.filter(s => s.fam !== 'A'); } else { const h = Math.ceil(all.length / 2); L = all.slice(0, h); Rt = all.slice(h); }
+          const rows = Math.max(L.length, Rt.length, 1), top = rr, bot = rr + rows - 1;
+          const side = (list2, col) => {
+            if (!list2.length) { if (rows > 1) ws.mergeCells(top, col, bot, col); const t = x.st === 'empty' ? 'ว่าง' : (all.length ? '–' : 'ไม่มี Source');
+              for (let q = top; q <= bot; q++) put(ws, q, col, q === top ? t : undefined, { sz: 9, fg: '8892AA', al: 'center', i: 1, bg: 'F4F5F8' }); return; }
+            list2.forEach((s, i) => {
+              const t0 = top + Math.floor(i * rows / list2.length), t1 = top + Math.floor((i + 1) * rows / list2.length) - 1;
+              if (t1 > t0) ws.mergeCells(t0, col, t1, col);
+              const z = off || s.ghost || (s.a != null && s.a < 0.05), cl = s.a == null ? NOV : z ? ZERO : (FAMC[s.fam] || NOV);
+              const idt = ph === 2 ? short2(s.id) : s.id, vt = s.a == null ? 'ไม่มีค่าในไฟล์' : f2(s.kw) + ' kW · ' + f2(s.a, 1) + ' A' + (s.n > 1 && !s.ghost ? ' · ร่วม ' + s.n : '');
+              for (let q = t0; q <= t1; q++) put(ws, q, col, q === t0 ? idt + '\n' + vt : undefined, { b: 1, sz: 9, fg: cl[1], bg: cl[0], wrap: 1 });
+            });
+          };
+          side(L, c0); side(Rt, c0 + 2);
+          const lbl = x.zone === 'Network-Telecom' ? x.name : 'Rack ' + String(x.n).padStart(2, '0'), cust = x.st === 'empty' ? 'ว่าง' : (x.c || ''), has = m.src.some(s => !s.ghost);
+          const kwt = use && has ? (m.kw < 0.02 ? '0' : f2(m.kw)) + ' kW' + (m.cap ? ' / ' + f2(m.cap, 1) : '') : (off ? 'ไม่ ON' : '');
+          if (rows > 1) ws.mergeCells(top, c0 + 1, bot, c0 + 1);
+          for (let q = top; q <= bot; q++) put(ws, q, c0 + 1, q === top ? lbl + (x.lb ? ' (' + String(x.lb).replace(/^\((.*)\)$/, '$1') + ')' : '') + '\n' + cust + (kwt ? '\n' + kwt : '') : undefined, { b: 1, sz: 10, al: 'center', wrap: 1, bg: x.st === 'empty' ? 'F4F5F8' : 'FFFBF0', fg: x.st === 'empty' ? '8892AA' : '1B2233' });
+          for (let q = top; q <= bot; q++) hold(q, Math.max(30, Math.ceil(48 / rows)));
+          rr = bot + 1;
+        });
+        bandEnd = Math.max(bandEnd, rr);
+      });
+      r = bandEnd + 1;
+    }
+    r++;
+  });
+  ['Source ที่ใช้ร่วมหลาย Rack จะหารกระแส/กำลังไฟตามสัดส่วนที่แต่ละ Rack ใช้ (ระบุ "ร่วม N") · กำลังไฟรวมของ Rack = ผลรวมหลังหารสัดส่วนแล้ว',
+    'ต้องการตัวเลขสำหรับกรอง/คำนวณ ดูชีต "ไฟฟ้า Phase ' + ph + ' (ตาราง)"'].forEach(t => { ws.mergeCells(r, 1, r, NC); put(ws, r, 1, t, { sz: 9, fg: '5B6685', bd: false, wrap: 1 }); r++; });
+  return ws;
+}
+const sheetPower = sheetPowerBoard;
+
 /* ───────────────────────── 6/7) ไฟฟ้า รายตู้ → รายแหล่ง (Source) ───────────────────────── */
 const short2 = id => { const m = /^(?:DC2-)?(.*)_cb0?(\d+)$/.exec(String(id)); return m ? m[2] + '/' + m[1] : String(id); };
-function sheetPower(wb, ph, C) {
-  const { S } = C, cap = S.cap && S.cap[ph], P = cap && cap.P, ws = wb.addWorksheet('ไฟฟ้า Phase ' + ph, { properties: { tabColor: { argb: ph === 2 ? 'FF8FA8FF' : 'FF09D1C7' } } });
+function sheetPowerTable(wb, ph, C) {
+  const { S } = C, cap = S.cap && S.cap[ph], P = cap && cap.P, M = powerModel(ph, C), ws = wb.addWorksheet('ไฟฟ้า Phase ' + ph + ' (ตาราง)', { properties: { tabColor: { argb: ph === 2 ? 'FF8FA8FF' : 'FF09D1C7' } } });
   widths(ws, [16, 22, 24, 13, 26, 7, 12, 13, 12, 13, 11, 28, 9]);
   title(ws, 'IDC3 Phase ' + ph + ' · การใช้ไฟรายตู้ → รายละเอียดแต่ละ Source', 'รูปแบบเดียวกับการ์ด "กำลังไฟฟ้า" ในหน้า Rack' + ph + ' · แถวหนา = ยอดรวมของ Rack · แถวย่อย = Source (A = กระแสแอมป์, kW = กำลังไฟฟ้า) · กดเครื่องหมาย [-] ด้านซ้ายเพื่อพับ/ขยาย' + (P && P.ts ? ' · ข้อมูล ณ ' + P.ts : ''), 13);
-  if (!P || !P.racks) { put(ws, 4, 1, 'ไม่มีข้อมูลไฟฟ้าของ Phase ' + ph + ' (ยังไม่ได้อัปโหลดไฟล์ชุดเช้าที่ Power Hub หรือไม่มีสิทธิ์ดูไฟฟ้า)', { i: 1, bd: false, fg: 'B71C1C' }); return ws; }
+  if (!P || !M) { put(ws, 4, 1, 'ไม่มีข้อมูลไฟฟ้าของ Phase ' + ph + ' (ยังไม่ได้อัปโหลดไฟล์ชุดเช้าที่ Power Hub หรือไม่มีสิทธิ์ดูไฟฟ้า)', { i: 1, bd: false, fg: 'B71C1C' }); return ws; }
   const lim = (P.limits && P.limits.limit) || 14.4, bk = (P.breakers || []);
   let sk = 0, sa = 0; bk.forEach(b => { if (b.a >= 0.5 && b.kw != null) { sk += b.kw; sa += b.a; } }); const eff = sa ? sk / sa * 1000 : 230;
-  const R = (cap.R || []).filter(r => P.racks[r.id]).sort((a, b) => natural(a.zone, b.zone) || ((rowNo(a) || 0) - (rowNo(b) || 0)) || (Number(a.n) - Number(b.n)));
+  const R = (cap.R || []).filter(r => M.racks[r.id] && (M.racks[r.id].src.length || M.racks[r.id].miss.length)).sort((a, b) => natural(a.zone, b.zone) || ((rowNo(a) || 0) - (rowNo(b) || 0)) || (Number(a.n) - Number(b.n)));
   const KR = 4; sec(ws, KR, 'สรุปทั้งไซต์', 13);
   const site = P.site || {}, kl = ['Rack ที่มีข้อมูลไฟ', 'รวมกระแสทุก Rack (A)', 'รวมกำลังไฟทุก Rack (kW)', 'รวมทั้งไซต์ตามระบบ (kW)', 'จำนวน Source', 'Rack ≥ 80% Quota', 'Rack เกิน 100% Quota'];
   const spans = [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13, 13]];
@@ -363,7 +483,7 @@ function sheetPower(wb, ph, C) {
   ws.properties.outlineProperties = { summaryBelow: false };
   const gcol = ph === 1 ? P1C : P2C; let nSrc = 0;
   R.forEach(rk => {
-    const o = P.racks[rk.id], src = (o.src || []).slice(), miss = (o.miss || []);
+    const o = M.racks[rk.id], src = (o.src || []).slice(), miss = (o.miss || []);
     const nA = src.filter(s => s.phase === 'A').length + miss.filter(i => (/-\d?([AB])\d-/.exec(i) || [])[1] === 'A').length, nB = src.length + miss.length - nA;
     let qA = null, qKw = null;
     if (ph === 1) { qA = src.reduce((t, s) => t + lim * (s.k == null ? 1 : s.k), 0); qKw = qA * eff / 1000; } else { qKw = num(o.cap); }
@@ -412,6 +532,7 @@ function sheetPower(wb, ph, C) {
   return ws;
 }
 
+
 /* ───────────────────────── รวม + ดาวน์โหลด ───────────────────────── */
 function build(ExcelJS, C) {
   const wb = new ExcelJS.Workbook(); wb.creator = 'IDC3 Summary'; wb.created = new Date();
@@ -419,7 +540,7 @@ function build(ExcelJS, C) {
   C.todayTH = thD(C.F.todayTH());
   TAG = C.sample ? '⚠ ตัวอย่างรูปแบบ — ข้อมูลจำลอง (ยกเว้นน้ำหนัก Phase 2 ที่เป็นข้อมูลจริงจาก weight-data.js) · ' : '';
   wb.calcProperties = { fullCalcOnLoad: true };
-  const steps = [() => sheetCapacity(wb, C), () => sheetPue(wb, C), () => sheetFuel(wb, C), () => sheetWeight(wb, 2, C), () => sheetWeight(wb, 1, C), () => sheetPower(wb, 1, C), () => sheetPower(wb, 2, C)], names = ['Capacity', 'PUE', 'น้ำมัน', 'น้ำหนัก P2', 'น้ำหนัก P1', 'ไฟฟ้า P1', 'ไฟฟ้า P2'], warn = [];
+  const steps = [() => sheetCapacity(wb, C), () => sheetPue(wb, C), () => sheetFuel(wb, C), () => sheetWeight(wb, 2, C), () => sheetWeight(wb, 1, C), () => sheetPowerBoard(wb, 1, C), () => sheetPowerBoard(wb, 2, C), () => sheetPowerTable(wb, 1, C), () => sheetPowerTable(wb, 2, C)], names = ['Capacity', 'PUE', 'น้ำมัน', 'น้ำหนัก P2', 'น้ำหนัก P1', 'ไฟฟ้า P1', 'ไฟฟ้า P2', 'ไฟฟ้า P1 (ตาราง)', 'ไฟฟ้า P2 (ตาราง)'], warn = [];
   steps.forEach((f, i) => { try { f(); } catch (e) { warn.push(names[i] + ': ' + (e.message || e)); if (typeof console !== 'undefined') console.error(names[i], e); } });
   wb.worksheets.forEach(ws => { ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }; });
   return { wb, warn };

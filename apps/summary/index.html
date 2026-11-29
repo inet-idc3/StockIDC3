@@ -314,7 +314,7 @@ async function loadCap(){
     try{const u=await rackGas(n);if(!u)throw new Error('ไม่พบ URL ของ Phase '+n);
       const [d,p]=await Promise.all([callUrl(u,{action:'get_data'}),callUrl(u,{action:'get_power'})]);
       if(!d.ok||!Array.isArray(d.data))throw new Error(d.reason||d.code||'get_data ไม่สำเร็จ');
-      out[n]={R:d.data,kw:(p&&p.ok&&p.racks)?p.racks:{},pOk:!!(p&&p.ok&&!p.empty),site:(p&&p.ok&&p.site&&p.site.kw!=null)?Number(p.site.kw):null,P:(p&&p.ok&&!p.empty)?p:null};
+      out[n]={R:d.data,kw:(p&&p.ok&&p.racks)?p.racks:{},pOk:!!(p&&p.ok&&!p.empty),site:(p&&p.ok&&p.site&&p.site.kw!=null)?Number(p.site.kw):null,P:(p&&p.ok&&!p.empty)?p:null,pWhy:(p&&p.ok&&!p.empty)?'':(!p?'ไม่มีการตอบกลับ':p.ok?'ยังไม่มีไฟล์ไฟฟ้า (empty) — อัปโหลดชุดเช้าที่ Power Hub':(p.reason||p.code||'get_power ไม่สำเร็จ'))};
     }catch(e){S.capErr+=(S.capErr?' · ':'')+'Phase '+n+': '+(e.message||e)}
   }));
   S.cap=out;paint();
@@ -713,7 +713,7 @@ async function exportXlsx(){
       F:{capData,pairsOf,latestPair,latestReading,monthlyPue,fuelGroup,pairLabel,itBrk,todayTH},
       K:{CAPKW,SVC,DESIGN_FAC,DIT}});
     const miss=[1,2].filter(n=>!(S.cap[n]&&S.cap[n].P)).map(n=>'ไฟฟ้า Phase '+n);
-    S.msg={ok:!res.warn.length,t:'สร้างไฟล์ '+res.name+' แล้ว'+(miss.length?' · ไม่มีข้อมูล: '+miss.join(', ')+' (ยังไม่ได้อัปโหลดไฟล์ไฟฟ้า/ไม่มีสิทธิ์)':'')+(res.warn.length?' · บางชีตผิดพลาด: '+res.warn.join(' | '):'')+(S.capErr?' · '+S.capErr:'')};
+    S.msg={ok:!res.warn.length,t:'สร้างไฟล์ '+res.name+' แล้ว'+(miss.length?' · ไม่มีข้อมูล: '+miss.map(x=>x+(S.cap[+x.slice(-1)]&&S.cap[+x.slice(-1)].pWhy?' ['+S.cap[+x.slice(-1)].pWhy+']':'')).join(', '):'')+(res.warn.length?' · บางชีตผิดพลาด: '+res.warn.join(' | '):'')+(S.capErr?' · '+S.capErr:'')};
   }catch(e){S.msg={ok:false,t:'Export ไม่สำเร็จ: '+(e.message||e)}}
   S.xbusy=false;paint();
 }

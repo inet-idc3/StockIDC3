@@ -68,7 +68,8 @@ const D=window.WEIGHT_DATA;
 /* ขยายทุก Zone ให้ครบ Row1–12 — Row ที่ไม่มีข้อมูลเติมเป็น 0 */
 Object.values(D.phases).forEach(P=>P.zones.forEach(z=>{const full=Array.from({length:12},(_,i)=>i+1);
   z.racks=z.racks.map(r=>[r[0],full.map(n=>{const i=z.rows.indexOf(n);return i<0?0:r[1][i]})]);z.rows=full}));
-const U=D.unit||'kg',S={ph:2,sel:null,m:'w',U:null,N:null,uErr:''};
+const U=D.unit||'kg',S={ph:2,sel:null,m:'w',U:null,N:null,uErr:'',cache:{}};
+let NOW=false;
 const f=(v,d)=>Number(v).toLocaleString('en-US',{minimumFractionDigits:d==null?1:d,maximumFractionDigits:d==null?1:d});
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const rn=r=>r==='Patch'?'Patch':'Rack '+r;
@@ -85,6 +86,21 @@ function calc(P){
   const real=all.filter(x=>x.rack!=='Patch');
   return{zs,ex,all,total,real,maxWU:60,max:Math.max(...zs.flatMap(z=>z.racks.flatMap(r=>r[1])),...ex.flatMap(e=>e.v))}
 }
+
+/* ผังของ Phase: มี key ใน weight-data.js → ใช้ตามนั้น · ไม่มี → สร้างจากข้อมูล Rack (U) น้ำหนัก = 0 และ noW=true */
+const rowNo=r=>{const w=/(\d+)/.exec(String(r.row||''));return w?+w[1]:null};
+function derive(R){const by={},nets={};
+  R.forEach(r=>{if(r.zone==='Network-Telecom'){const s=(r.id+' '+r.name).toUpperCase(),g=/TEL/.test(s)?'Telecom':'Network',q=/(?:NET|TEL)[A-Z]*[-_ ]?([AB12])(?![A-Z])/.exec(s);if(!q)return;
+      const n=r.n||+((/(\d+)\D*$/.exec(r.id)||[])[1]),k=g+((q[1]==='A'||q[1]==='1')?1:2);(nets[k]=nets[k]||[]).push(n);return}
+    const rw=rowNo(r);if(rw==null)return;(by[r.zone]=by[r.zone]||[]).push({rw,n:r.n})});
+  const nat=(a,b)=>String(a).localeCompare(String(b),'en',{numeric:true}),full=Array.from({length:12},(_,i)=>i+1);
+  return{noW:true,
+    zones:Object.keys(by).sort(nat).map(zn=>{const ns=[...new Set(by[zn].map(x=>x.n))].sort((a,b)=>a-b);
+      return{name:zn.replace(/^Zone\s*(\d)/,'Zone $1'),rows:full,racks:ns.map(n=>[n===1?'Patch':n,full.map(()=>0)])}}),
+    extra:Object.keys(nets).sort().map(k=>({name:k.replace(/(\d)$/,' $1'),v:Array.from({length:Math.max(...nets[k])},()=>0)}))}}
+function phaseData(n){if(D.phases[n])return D.phases[n];const c=S.cache[n];return c&&c.R?(c.P=c.P||derive(c.R)):null}
+function syncPh(){const c=S.cache[S.ph]||{};S.U=c.U||null;S.N=c.N||null;S.uErr=c.err||''}
+function setPh(n){S.ph=n;S.sel=null;syncPh();paint();if(!S.cache[n])loadU(n)}
 const loc=x=>x.row?`${x.z} · Row${x.row} · ${rn(x.rack)}`:`${x.z} · ตู้ ${x.rack}`;
 
 const nU=(e,i)=>S.N?(S.N[e.name.replace(' ','')+'|'+(i+1)]||0):0;
@@ -108,13 +124,22 @@ function zoneCard(z,k,C){
   h+=`</tbody><tfoot><tr><th class="rk">รวม</th>${col.map(v=>`<td>${ft(v)}</td>`).join('')}</tr></tfoot></table></div><div class="mut cap">คอลัมน์ = Row 1–12${S.m==='w'?' · ตัวเลขปัดเป็น kg เต็ม · k = พัน kg':''} · แตะช่องดูรายละเอียด</div>`;
   const s=S.sel&&S.sel.split(':');let info='แตะที่ช่องเพื่อดูรายละเอียด';
   if(s&&+s[0]===k){const r=z.racks[s[1]],w=r[1][s[2]],u=uOf(z,+s[1],+s[2]);
-    info=`<b>${z.name} · Row${z.rows[s[2]]} · ${rn(r[0])}</b><br>น้ำหนัก <b>${f(w)} ${U}</b>${S.U?` · ใช้ <b>${u} U</b> จาก ${MAXU} (ว่าง ${MAXU-u} U)${w&&u?` · <b>${f(w/u)} ${U}/U</b>`:''}`:''}<br><span class="mut">${f(w/tw*100)}% ของ ${z.name}${isFinite(hv)?' · '+f(w/hv*100)+'% ของ '+f(hv,0)+' '+U:''}</span>`}
+    info=`<b>${z.name} · Row${z.rows[s[2]]} · ${rn(r[0])}</b><br>${NOW?'':`น้ำหนัก <b>${f(w)} ${U}</b>`}${S.U?` · ใช้ <b>${u} U</b> จาก ${MAXU} (ว่าง ${MAXU-u} U)${w&&u?` · <b>${f(w/u)} ${U}/U</b>`:''}`:''}${NOW?'':`<br><span class="mut">${f(w/tw*100)}% ของ ${z.name}${isFinite(hv)?' · '+f(w/hv*100)+'% ของ '+f(hv,0)+' '+U:''}</span>`}`}
   return h+`<div class="info">${info}</div></div>`
 }
 function paint(){
-  const P=D.phases[S.ph];let h=`<div class="top"><div><h2>น้ำหนัก <span class="grad">Rack</span></h2><div class="mut">สรุปน้ำหนักอุปกรณ์รายตู้ · หน่วย ${U}</div></div><a class="back" href="index.html">← กลับหน้า Summary</a></div>
-  <div class="seg"><button disabled title="ข้อมูลยังไม่เสร็จ">Phase 1 (เร็ว ๆ นี้)</button><button class="on">Phase 2</button></div> <div class="seg">${MODES.map(([k,l])=>`<button data-m="${k}" class="${S.m===k?'on':''}" ${k!=='w'&&!S.U?'disabled':''}>${l}</button>`).join('')}</div>${S.uErr?`<div class="mut" style="color:var(--rd)">โหลดข้อมูล U ไม่ได้: ${S.uErr}</div>`:!S.U?'<div class="mut">กำลังโหลดข้อมูล U จาก Rack Phase 2…</div>':''}`;
-  if(!P){document.getElementById('app').innerHTML=h+'<div class="card empty">ยังไม่มีข้อมูล</div>';return}
+  const P=phaseData(S.ph);NOW=!!(P&&P.noW);if(NOW&&S.m!=='u'&&S.U)S.m='u';let h=`<div class="top"><div><h2>น้ำหนัก <span class="grad">Rack</span></h2><div class="mut">สรุปน้ำหนักอุปกรณ์รายตู้ · หน่วย ${U}</div></div><a class="back" href="index.html">← กลับหน้า Summary</a></div>
+  <div class="seg">${[1,2].map(n=>`<button data-p="${n}" class="${S.ph===n?'on':''}">Phase ${n}</button>`).join('')}</div> <div class="seg">${MODES.map(([k,l])=>`<button data-m="${k}" class="${S.m===k?'on':''}" ${(k!=='w'&&!S.U)||(P&&P.noW&&k!=='u')?'disabled':''}>${l}</button>`).join('')}</div>${S.uErr?`<div class="mut" style="color:var(--rd)">โหลดข้อมูล U ไม่ได้: ${S.uErr}</div>`:!S.U?'<div class="mut">กำลังโหลดข้อมูล U จาก Rack Phase ${S.ph}…</div>':''}`;
+  if(!P){document.getElementById('app').innerHTML=h+'<div class="card empty">'+(S.ph===1&&!S.uErr?'กำลังโหลด…':'ยังไม่มีข้อมูล')+'</div>';return}
+  if(P.noW){const C=calc(P);let tu=0,cap=0;C.zs.forEach(z=>{cap+=z.racks.length*MAXU;z.racks.forEach((r,ri)=>z.rows.forEach((_,i)=>{tu+=uOf(z,ri,i)}))});
+    h+=`<div class="mut" style="margin:8px 0;color:var(--yl)">ยังไม่มีข้อมูลน้ำหนักของ Phase ${S.ph} ใน weight-data.js — แสดง U จากข้อมูล Rack ไปก่อน · เมื่อเพิ่ม key ${S.ph} ใน weight-data.js จะแสดงน้ำหนักให้เอง</div>`
+     +`<div class="tiles"><div class="tile hero"><span>U ที่ใช้ทั้งห้อง</span><b>${tu} <small>/ ${cap}</small></b><span>${f(cap?tu/cap*100:0,0)}% ของ ${cap} U</span></div>`
+     +C.zs.map(z=>{const u=sum(z.racks.map((_,ri)=>z.rows.reduce((a,_,i)=>a+uOf(z,ri,i),0)));return`<div class="tile"><span>${z.name}</span><b>${u}</b><span>${z.racks.length} ตู้ · ${f(z.racks.length?u/(z.racks.length*MAXU)*100:0,0)}% ของ ${z.racks.length*MAXU} U</span></div>`}).join('')+'</div>';
+    h+=`<h3>แผนผัง U รายตู้</h3><div class="two" style="grid-template-columns:1fr;margin-top:8px">${C.zs.map((z,k)=>zoneCard(z,k,C)).join('')}</div>`;
+    if(C.ex.length)h+=`<h3>ตู้ Network / Telecom</h3><div class="ex">${C.ex.map(e=>{const us=e.v.map((_,i)=>nU(e,i)),m=Math.max(...us,1);return`<div class="card" style="margin:0"><div class="zh"><b>${e.name}</b><span class="kb">${sum(us)} <small>U</small></span></div><div style="margin-top:8px">${us.map((u,i)=>`<div class="rb" style="grid-template-columns:78px 1fr 52px;padding:2px 0"><span class="n">ตู้ ${i+1}</span><div class="bar"><i style="width:${u/m*100}%"></i></div><em>${u}</em></div>`).join('')}</div></div>`}).join('')}</div>`;
+    h+=`<div class="mut" style="margin-top:18px">* คอลัมน์ = Row · ช่องที่ไม่มี U แสดงเป็น 0 · "Patch" = ตู้ Patch Panel</div>`;
+    const app=document.getElementById('app'),sc=[...app.querySelectorAll('.scroll')].map(x=>x.scrollLeft);
+    app.innerHTML=h;app.querySelectorAll('.scroll').forEach((x,i)=>x.scrollLeft=sc[i]||0);return}
   const C=calc(P),top=[...C.real].sort((a,b)=>b.v-a.v).slice(0,8),hv=D.limit||Infinity;
   const nHv=C.real.filter(x=>x.v>=hv).length,zT=C.zs.map(z=>z.tot),exT=sum(C.ex.map(e=>e.tot));
   h+=`<div class="tiles"><div class="tile hero"><span>น้ำหนักรวมทั้งห้อง</span><b>${f(C.total)} <small>${U}</small></b><span>≈ ${f(C.total/1000,2)} ตัน</span></div>`
@@ -133,19 +158,22 @@ function paint(){
   const app=document.getElementById('app'),sc=[...app.querySelectorAll('.scroll')].map(x=>x.scrollLeft);
   app.innerHTML=h;app.querySelectorAll('.scroll').forEach((x,i)=>x.scrollLeft=sc[i]||0);
 }
-document.addEventListener('click',e=>{const mb=e.target.closest('button[data-m]');if(mb&&!mb.disabled){S.m=mb.dataset.m;paint();return}const td=e.target.closest('td[data-id]');if(!td)return;S.sel=S.sel===td.dataset.id?null:td.dataset.id;paint()});
+document.addEventListener('click',e=>{const pb=e.target.closest('button[data-p]');if(pb){setPh(+pb.dataset.p);return}const mb=e.target.closest('button[data-m]');if(mb&&!mb.disabled){S.m=mb.dataset.m;paint();return}const td=e.target.closest('td[data-id]');if(!td)return;S.sel=S.sel===td.dataset.id?null:td.dataset.id;paint()});
 function findToken(){for(const k of ['idc3_session_v4','idc3_rack2_session_v1','idc3_rack_session_v1']){try{const p=JSON.parse(sessionStorage.getItem(k)||'null');if(p&&p.token){const q=p.token.split('.'),j=JSON.parse(atob(q[1].replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-q[1].length%4)%4)));if(j.exp>Date.now()/1000+30)return p.token}}catch(_){}}return ''}
-async function loadU(){try{
-  const cfg=await(await fetch('../rack2/config.js')).text(),m=/RACK_GAS_URL:\s*'([^']+)'/.exec(cfg);
-  if(!m)throw new Error('ไม่พบ URL ของ Rack Phase 2');const token=findToken();if(!token)throw new Error('Session หมดอายุ — เปิดผ่าน Portal');
+/* U ที่ใช้จริง: Phase 1 นับจาก dv (ช่วง U ซ้อนกันนับครั้งเดียว — เหมือนหน้า Face Rack Phase 1) · Phase 2 ใช้ค่า u จาก GAS เหมือนเดิม */
+const usedU1=r=>{if(!Array.isArray(r.dv))return r.u||0;const o=new Array(43).fill(false);r.dv.forEach(v=>{for(let u=Math.max(1,v[1]||1);u<=Math.min(42,v[0]||0);u++)o[u]=true});return o.filter(Boolean).length};
+async function loadU(n){n=n||S.ph;try{
+  const cfg=await(await fetch(n===1?'../rack/config.js':'../rack2/config.js')).text(),m=/RACK_GAS_URL:\s*'([^']+)'/.exec(cfg);
+  if(!m)throw new Error('ไม่พบ URL ของ Rack Phase '+n);const token=findToken();if(!token)throw new Error('Session หมดอายุ — เปิดผ่าน Portal');
   const j=JSON.parse(await(await fetch(m[1],{method:'POST',body:JSON.stringify({action:'get_data',token}),redirect:'follow'})).text());
-  if(!j.ok)throw new Error(j.reason||j.code);const M={};
-  const N={};
+  if(!j.ok)throw new Error(j.reason||j.code);const M={},N={},uu=r=>n===1?usedU1(r):(r.u||0);
   j.data.forEach(r=>{if(r.zone==='Network-Telecom'){const s=(r.id+' '+r.name).toUpperCase(),g=/TEL/.test(s)?'Telecom':'Network',q=/(?:NET|TEL)[A-Z]*[-_ ]?([AB12])(?![A-Z])/.exec(s);
-      if(!q)return;const n=r.n||+((/(\d+)\D*$/.exec(r.id)||[])[1]);N[g+((q[1]==='A'||q[1]==='1')?1:2)+'|'+n]=r.u||0;return}
-    const w=/(\d+)/.exec(r.row||'');if(w)M[r.zone+'|'+w[1]+'|'+r.n]=r.u||0});S.U=M;S.N=N}
-  catch(e){S.uErr=e.message||String(e)}paint()}
-paint();loadU();
+      if(!q)return;const k=r.n||+((/(\d+)\D*$/.exec(r.id)||[])[1]);N[g+((q[1]==='A'||q[1]==='1')?1:2)+'|'+k]=uu(r);return}
+    const w=/(\d+)/.exec(r.row||'');if(w)M[r.zone+'|'+w[1]+'|'+r.n]=uu(r)});
+  S.cache[n]={U:M,N:N,R:j.data,err:''}}
+  catch(e){S.cache[n]={U:null,N:null,R:null,err:e.message||String(e)}}
+  if(n===S.ph)syncPh();paint()}
+paint();loadU(2);loadU(1);
 if(document.documentElement.classList.contains('emb')&&window.ResizeObserver){const a=document.getElementById('app'),send=()=>parent.postMessage({type:'weight-h',h:a.offsetHeight+8},location.origin);new ResizeObserver(send).observe(a);send()}
 </script>
 </body>
