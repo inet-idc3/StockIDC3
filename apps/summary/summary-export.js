@@ -396,7 +396,7 @@ const GF = { A: 'FF0000', B: '0070C0', C: 'FFFF00', D: '00B050' }, GT = { A: '00
 const f2 = (v, d) => v == null || isNaN(v) ? '–' : Number(v).toLocaleString('en-US', { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d });
 function sheetPowerBoard(wb, ph, C) {
   const M = powerModel(ph, C), ws = wb.addWorksheet('ไฟฟ้า Phase ' + ph, { properties: { tabColor: { argb: ph === 2 ? 'FF8FA8FF' : 'FF09D1C7' } } });
-  const P = M && M.P, unit = ph === 1 ? 'A' : 'kW', CW = [9, 15, 34, 15, 9, 2], BN = CW.length;
+  const P = M && M.P, CW = [8, 8, 15, 34, 15, 8, 8, 2], BN = CW.length;
   if (!M) {
     title(ws, 'IDC3 Phase ' + ph + ' · ไฟฟ้ารายตู้ → รายแหล่ง', '', 10);
     const why = C.S.cap && C.S.cap[ph] && C.S.cap[ph].pWhy;
@@ -411,14 +411,14 @@ function sheetPowerBoard(wb, ph, C) {
   for (let b = 0; b < NB; b++) CW.forEach((w, i) => { ws.getColumn(b * BN + i + 1).width = w; });
   let nSrc = 0, nRack = 0; M.R.forEach(x => { const m = M.racks[x.id]; if (m) { const n = m.src.filter(s => !s.ghost).length; nSrc += n; nRack += n ? 1 : 0; } });
   const sk = num(M.site.kw);
-  title(ws, 'IDC3 Phase ' + ph + ' · ผังกระแส/กำลังไฟรายตู้ → รายแหล่ง (หน่วย ' + unit + ')', 'เรียง Row 1 → ' + (main.length || '') + ' แนวนอน · ในแต่ละ Row: Rack 01 → 19 บนลงล่าง · [' + unit + ' | Source | Rack | Source | ' + unit + '] · แถวล่าง = ผลรวมฝั่งซ้าย / รวม / ฝั่งขวา · สี Source: A แดง · B น้ำเงิน · C เหลือง · D เขียว · สีค่า: เขียว ปกติ · เหลือง ≥' + WARN + '% · แดง ≥' + CRIT + '% · ขาว 0 · Network-Telecom อยู่ล่างสุด' + (P.ts ? ' · ข้อมูล ณ ' + P.ts : ''), NC);
+  title(ws, 'IDC3 Phase ' + ph + ' · ผังกระแส/กำลังไฟรายตู้ → รายแหล่ง (กระแส A + กำลังไฟ kW)', 'เรียง Row 1 → ' + (main.length || '') + ' แนวนอน · ในแต่ละ Row: Rack 01 → 19 บนลงล่าง · [A | kW | Source | Rack | Source | kW | A] · แถวล่าง = ผลรวมฝั่งซ้าย / รวม / ฝั่งขวา · สี Source: A แดง · B น้ำเงิน · C เหลือง · D เขียว · สีค่า: เขียว ปกติ · เหลือง ≥' + WARN + '% · แดง ≥' + CRIT + '% · ขาว 0 · Network-Telecom อยู่ล่างสุด' + (P.ts ? ' · ข้อมูล ณ ' + P.ts : ''), NC);
   ws.mergeCells(4, 1, 4, NC); put(ws, 4, 1, 'Rack ที่มี Source ' + nRack + ' ตู้ · ' + nSrc + ' Source ที่ใช้งาน' + (sk != null ? ' · รวมทั้งไซต์ตามระบบ ' + f2(sk, 1) + ' kW' : ''), { b: 1, bg: GREY, bd: false, ind: 1 }); ws.getRow(4).height = 20;
   const rack19 = x => Number(x.n) === 19, hold = (rr, h) => { const row = ws.getRow(rr); row.height = Math.max(row.height || 0, h); };
   const lvBg = (v, x, m) => { if (v == null || v < 0.005 || x.st === 'off') return x.st === 'off' && v >= 0.005 ? 'BFBFBF' : 'FFFFFF';
     const pc = ph === 1 ? v / lim * 100 : (m.cap ? m.kw / m.cap * 100 : 0); return pc >= CRIT ? 'FF0000' : pc >= WARN ? 'FFFF00' : '00FF00'; };
   function block(c0, r0, g) {
-    let rr = r0, sl = 0, sr = 0; const fam = {}; g.list.forEach(x => { const m = M.racks[x.id]; if (m) new Set(m.src.map(s => s.fam)).forEach(f => { fam[f] = (fam[f] || 0) + 1; }); });
-    const anchor = Object.keys(fam).sort((a, b) => fam[b] - fam[a] || (a < b ? -1 : 1))[0];
+    let rr = r0, sA = [0, 0], sK = [0, 0]; const fam = {}; g.list.forEach(x => { const m = M.racks[x.id]; if (m) new Set(m.src.map(s => s.fam)).forEach(f => { fam[f] = (fam[f] || 0) + 1; }); });
+    const anchor = Object.keys(fam).sort((a, b) => fam[b] - fam[a] || (a < b ? -1 : 1))[0], RK = c0 + 3;
     g.list.forEach(x => {
       const m = M.racks[x.id] || { src: [], miss: [], a: 0, kw: 0, cap: null };
       const all = m.src.map(s => Object.assign({}, s)).concat((m.miss || []).map(id => ({ id, fam: famOf(ph, id), a: null, kw: null, k: 1, n: 1 })));
@@ -427,33 +427,40 @@ function sheetPowerBoard(wb, ph, C) {
       if (ph === 2) { L = all.filter(s => s.fam === 'A'); Rt = all.filter(s => s.fam !== 'A'); }
       else { const an = all.filter(s => s.fam === anchor), ot = all.filter(s => s.fam !== anchor); if (an.length && ot.length) { L = an; Rt = ot; } else { const h = Math.ceil(all.length / 2); L = all.slice(0, h); Rt = all.slice(h); } }
       const rows = Math.max(L.length, Rt.length, 1), top = rr, bot = rr + rows - 1;
-      const side = (arr, vc, sc) => {
-        if (!arr.length) { [vc, sc].forEach(c => { if (rows > 1) ws.mergeCells(top, c, bot, c); for (let q = top; q <= bot; q++) put(ws, q, c, undefined, { bg: 'FFFFFF' }); }); return; }
-        arr.forEach((s, i) => { const t0 = top + Math.floor(i * rows / arr.length), t1 = top + Math.floor((i + 1) * rows / arr.length) - 1, v = ph === 1 ? s.a : s.kw;
-          if (t1 > t0) { ws.mergeCells(t0, vc, t1, vc); ws.mergeCells(t0, sc, t1, sc); }
-          const nv = v == null ? null : Number(v); if (nv != null && !isNaN(nv)) { if (vc === c0) sl += nv; else sr += nv; } const fg = GF[s.fam] || 'D9D9D9';
-          for (let q = t0; q <= t1; q++) { put(ws, q, vc, q === t0 ? nv : undefined, { b: 1, al: 'center', nf: NF.a, bg: lvBg(nv, x, m) }); put(ws, q, sc, q === t0 ? (ph === 2 ? short2(s.id) : s.id) : undefined, { b: 1, al: 'center', bg: fg, fg: GT[s.fam] || '000000' }); } });
+      /* side: ซ้าย = [A, kW, Source] คอลัมน์ c0, c0+1, c0+2 · ขวา = [Source, kW, A] คอลัมน์ c0+4, c0+5, c0+6 */
+      const side = (arr, aC, kC, sC, si) => {
+        if (!arr.length) { [aC, kC, sC].forEach(c => { if (rows > 1) ws.mergeCells(top, c, bot, c); for (let q = top; q <= bot; q++) put(ws, q, c, undefined, { bg: 'FFFFFF' }); }); return; }
+        arr.forEach((s, i) => { const t0 = top + Math.floor(i * rows / arr.length), t1 = top + Math.floor((i + 1) * rows / arr.length) - 1;
+          if (t1 > t0) [aC, kC, sC].forEach(c => ws.mergeCells(t0, c, t1, c));
+          const na = s.a == null || isNaN(s.a) ? null : Number(s.a), nk = s.kw == null || isNaN(s.kw) ? null : Number(s.kw), fg = GF[s.fam] || 'D9D9D9', bgv = lvBg(ph === 1 ? na : nk, x, m);
+          if (na != null) sA[si] += na; if (nk != null) sK[si] += nk;
+          for (let q = t0; q <= t1; q++) { put(ws, q, aC, q === t0 ? na : undefined, { b: 1, al: 'center', nf: NF.a, bg: bgv }); put(ws, q, kC, q === t0 ? nk : undefined, { b: 1, al: 'center', nf: NF.kw, bg: bgv });
+            put(ws, q, sC, q === t0 ? (ph === 2 ? short2(s.id) : s.id) : undefined, { b: 1, al: 'center', bg: fg, fg: GT[s.fam] || '000000' }); } });
       };
-      side(L, c0, c0 + 1); side(Rt, c0 + 4, c0 + 3);
+      side(L, c0, c0 + 1, c0 + 2, 0); side(Rt, c0 + 6, c0 + 5, c0 + 4, 1);
       const lbl = isNT(x) ? String(x.name || x.id) : 'Rack ' + String(x.n).padStart(2, '0'), lb = x.lb ? ' (' + String(x.lb).replace(/^\((.*)\)$/, '$1') + ')' : (rack19(x) && !isNT(x) ? ' (Path)' : '');
       const cust = (x.st === 'use' || x.st === 'off') && x.c && !/^\(ไม่ระบุ\)$|^Rack ว่าง$/.test(x.c) ? ' ' + x.c : '';
-      if (rows > 1) ws.mergeCells(top, c0 + 2, bot, c0 + 2);
+      if (rows > 1) ws.mergeCells(top, RK, bot, RK);
       const rbg = x.st === 'empty' ? 'D9D9D9' : x.st === 'cage' ? 'BFBFBF' : x.st === 'off' ? 'FFE699' : rack19(x) && !isNT(x) ? 'FF8080' : '80FF80';
-      for (let q = top; q <= bot; q++) { put(ws, q, c0 + 2, q === top ? lbl + lb + cust : undefined, { b: 1, al: 'center', bg: rbg, wrap: 1 }); hold(q, 20); }
+      for (let q = top; q <= bot; q++) { put(ws, q, RK, q === top ? lbl + lb + cust : undefined, { b: 1, al: 'center', bg: rbg, wrap: 1 }); hold(q, 20); }
       rr = bot + 1;
     });
-    const end = rr - 1, lc = L(c0), rc = L(c0 + 4);
-    ws.mergeCells(rr, c0, rr, c0 + 1); put(ws, rr, c0, F_(`SUM(${lc}${r0}:${lc}${end})`, sl), { b: 1, al: 'center', nf: NF.a, bg: 'A569D4' }); put(ws, rr, c0 + 1, undefined, { bg: 'A569D4' });
-    put(ws, rr, c0 + 2, F_(`${lc}${rr}+${rc}${rr}`, sl + sr), { b: 1, al: 'center', nf: NF.a, bg: '7030A0', fg: 'FFFFFF' });
-    ws.mergeCells(rr, c0 + 3, rr, c0 + 4); put(ws, rr, c0 + 3, F_(`SUM(${rc}${r0}:${rc}${end})`, sr), { b: 1, al: 'center', nf: NF.a, bg: 'A569D4' }); put(ws, rr, c0 + 4, undefined, { bg: 'A569D4' }); hold(rr, 20); rr++;
-    ws.mergeCells(rr, c0, rr, c0 + 4); put(ws, rr, c0, g.label, { b: 1, al: 'center', bg: '7030A0', fg: 'FFFFFF' }); for (let q = c0 + 1; q <= c0 + 4; q++) put(ws, rr, q, undefined, { bg: '7030A0' }); hold(rr, 20);
+    const end = rr - 1, cA = [L(c0), L(c0 + 6)], cK = [L(c0 + 1), L(c0 + 5)], PU = '7030A0', PL = 'A569D4';
+    put(ws, rr, c0, F_(`SUM(${cA[0]}${r0}:${cA[0]}${end})`, sA[0]), { b: 1, al: 'center', nf: NF.a, bg: PL }); put(ws, rr, c0 + 1, F_(`SUM(${cK[0]}${r0}:${cK[0]}${end})`, sK[0]), { b: 1, al: 'center', nf: NF.kw, bg: PL });
+    if (true) { /* ซ้าย: A = c0, kW = c0+1 · ขวา: kW = c0+5, A = c0+6 → สลับตำแหน่งให้ตรงกับหัวคอลัมน์ */
+      put(ws, rr, c0 + 5, F_(`SUM(${cK[1]}${r0}:${cK[1]}${end})`, sK[1]), { b: 1, al: 'center', nf: NF.kw, bg: PL });
+      put(ws, rr, c0 + 6, F_(`SUM(${cA[1]}${r0}:${cA[1]}${end})`, sA[1]), { b: 1, al: 'center', nf: NF.a, bg: PL }); }
+    ws.mergeCells(rr, c0 + 2, rr, c0 + 4);
+    put(ws, rr, c0 + 2, F_(`TEXT(${cA[0]}${rr}+${cA[1]}${rr},"#,##0.00")&" A · "&TEXT(${cK[0]}${rr}+${cK[1]}${rr},"#,##0.00")&" kW"`, f2(sA[0] + sA[1]) + ' A · ' + f2(sK[0] + sK[1]) + ' kW'), { b: 1, al: 'center', bg: PU, fg: 'FFFFFF' });
+    put(ws, rr, c0 + 3, undefined, { bg: PU }); put(ws, rr, c0 + 4, undefined, { bg: PU }); hold(rr, 20); rr++;
+    ws.mergeCells(rr, c0, rr, c0 + 6); put(ws, rr, c0, g.label, { b: 1, al: 'center', bg: PU, fg: 'FFFFFF' }); for (let q = c0 + 1; q <= c0 + 6; q++) put(ws, rr, q, undefined, { bg: PU }); hold(rr, 20);
     return rr + 1;
   }
   let r = 6;
   const strip = gs => { let end = r; gs.forEach((g, i) => { end = Math.max(end, block(i * BN + 1, r, g)); }); r = end + 1; };
   strip(main);
   if (nt.length) { sec(ws, r, 'Network-Telecom', NC, ph === 1 ? P1C : P2C); r++; strip(nt); }
-  ws.mergeCells(r, 1, r, NC); put(ws, r, 1, 'ค่าในช่อง = ' + (ph === 1 ? 'กระแส (A) ของเบรกเกอร์ ตามที่หน้า Rack แสดง รวม Source ที่ผูกกับ Rack แล้วแต่เป็น 0 (Rack ว่าง/ไม่ ON ก็แสดง) · เกณฑ์สี = Design ' + lim + ' A ต่อ Source' : 'กำลังไฟ (kW) ของ Source · สีตาม % ของ quota_kw ทั้ง Rack') + ' · Source ที่ใช้ร่วมหลาย Rack แสดงค่าเต็มของเบรกเกอร์ (ผลรวมแถวล่างจึงนับซ้ำได้) · ตัวเลข kW/A รายตู้ ดูชีต "ไฟฟ้า Phase ' + ph + ' (ตาราง)"', { sz: 9, fg: '5B6685', bd: false, wrap: 1 }); ws.getRow(r).height = 28;
+  ws.mergeCells(r, 1, r, NC); put(ws, r, 1, 'ช่องค่า = กระแส (A) และกำลังไฟ (kW) ของเบรกเกอร์ · ' + (ph === 1 ? 'แสดง Source ที่ผูกกับ Rack แม้เป็น 0 (Rack ว่าง/ไม่ ON ก็แสดง) · สีตาม Design ' + lim + ' A ต่อ Source' : 'สีตาม % ของ quota_kw ทั้ง Rack') + ' · Source ที่ใช้ร่วมหลาย Rack แสดงค่าเต็มของเบรกเกอร์ (ผลรวมแถวล่างจึงนับซ้ำได้) · ตัวเลข kW/A รายตู้ ดูชีต "ไฟฟ้า Phase ' + ph + ' (ตาราง)"', { sz: 9, fg: '5B6685', bd: false, wrap: 1 }); ws.getRow(r).height = 28;
   return ws;
 }
 const sheetPower = sheetPowerBoard;
