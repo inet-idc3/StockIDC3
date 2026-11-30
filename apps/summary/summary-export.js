@@ -160,6 +160,7 @@ function sheetCapacityNew(wb, C) {
   const NC = 15, NEG = '#,##0.00;[Red]-#,##0.00;0.00', DIT = K.DESIGN_IT || { p1: 1944 };
   widths(ws, [18, 30, 9, 13, 12, 13, 12, 13, 15, 11, 11, 11, 13, 13, 46]);
   title(ws, 'IDC3 · Capacity (Version ใหม่)', 'ข้อมูล ณ ' + C.when + ' · ลอจิกตามชีต Capacity (New) ของ Excel · ช่อง Capacity/Committed/Reserve/Available/Headroom/slot/rack เป็นสูตร — แก้ kW/Rack (คอลัมน์ C) หรือจำนวน Rack แล้วคำนวณใหม่เอง', NC);
+  if (typeof F.capCalc !== 'function') throw new Error('index.html เป็นเวอร์ชันเก่า (ไม่มี capCalc) — กด Ctrl+F5 หรืออัปโหลด index.html ใหม่ให้ตรงกับ summary-export.js');
   const Q = F.capCalc();
   if (!Q) { put(ws, 4, 1, 'ยังไม่มีข้อมูล Rack (โหลดไม่สำเร็จ) — กดรีเฟรชแล้ว Export ใหม่', { fg: 'B71C1C', bd: false }); return ws; }
   const { R, fac } = Q;
