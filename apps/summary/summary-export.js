@@ -3,10 +3,11 @@
  *  เรียกจาก index.html:  SummaryExport.run({ S, F, K })   (ปุ่ม "Export Excel")
  *  ชีตที่สร้าง:
  *    1 Capacity            Summary Capacity ทั้งหมด (P1 / 2.1 / 2.2 / รวม) + IT Load + Fac Load
+ *    1b Capacity (ใหม่)     ตาราง Capacity (Version ใหม่) ตรงกับแท็บ Capacity ในหน้า Summary: Committed/Reserve/Available/Headroom/slot/rack available + Red line + Fac
  *    2 PUE                 PUE ล่าสุด · รายวัน · เฉลี่ยรายเดือน
  *    3 น้ำมัน Gen           ระดับน้ำมัน/ชั่วโมงที่จ่ายได้/เติมเพิ่ม + ประวัติ
- *    4 น้ำหนัก+U Phase 2    น้ำหนัก (kg) + จำนวน U รายตู้ (ข้อมูลจาก weight-data.js)
- *    5 น้ำหนัก+U Phase 1    โครงเดียวกัน — น้ำหนักเว้นว่างรอกรอก (ใส่ key 1 ใน weight-data.js แล้วจะเติมเอง)
+ *    4 น้ำหนัก+U Phase 1    โครงเดียวกัน — น้ำหนักเว้นว่างรอกรอก (ใส่ key 1 ใน weight-data.js แล้วจะเติมเอง)
+ *    5 น้ำหนัก+U Phase 2    น้ำหนัก (kg) + จำนวน U รายตู้ (ข้อมูลจาก weight-data.js)
  *    6 ไฟฟ้า Phase 1        รายละเอียดทุก Rack → ทุก Source: กระแส (A) · กำลังไฟ (kW)
  *    7 ไฟฟ้า Phase 2        (ผัง Row → Rack → Source ซ้าย/ขวา เหมือนโหมด "⚡ ไฟฟ้า" ในหน้า Rack)
  *    8-9 ไฟฟ้า Phase 1/2 (ตาราง)  ตัวเลขรายตู้/รายแหล่ง สำหรับกรอง + % ของ Quota
@@ -147,6 +148,101 @@ function sheetCapacity(wb, C) {
     'kW / Rack (Design) เป็นค่าคงที่ตาม Design (แก้ได้ที่คอลัมน์ C — Capacity คำนวณใหม่ให้อัตโนมัติ)'];
   [D.fb && [1, 2].some(n => D.fb[n] && D.fb[n].n) ? 'หมายเหตุ: มี Rack ที่ไม่มี Service ใน RackCB ' + [1, 2].map(n => D.fb[n] ? 'Phase ' + n + ' = ' + D.fb[n].n : '').filter(Boolean).join(', ') + ' ตู้ (ระบบเดาจากข้อมูล Rack)' : null].concat(notes).filter(Boolean)
     .forEach(t => { ws.mergeCells(r, 1, r, 14); put(ws, r, 1, t, { sz: 9, fg: '5B6685', bd: false, wrap: 1 }); r++; });
+  return ws;
+}
+
+/* ───────────────────────── 1b) Capacity (Version ใหม่) ─────────────────────────
+   ตรงกับแท็บ "Capacity (Version ใหม่)" ในหน้า Summary (ลอจิกชีต Capacity (New) ของ Excel)
+   Capacity = Rack × kW/Rack · Committed = Usage(Rack) × kW/Rack · Reserve = Committed − Usage · Available = Capacity − Committed
+   Load Headroom = Capacity − Usage · slot available = Cap − Usage − กั้นกรง · rack available = MIN(slot, ไฟเหลือ ÷ kW/Rack) */
+function sheetCapacityNew(wb, C) {
+  const { S, F, K } = C, ws = wb.addWorksheet('Capacity (ใหม่)', { properties: { tabColor: { argb: 'FF46DFB1' } } });
+  const NC = 15, NEG = '#,##0.00;[Red]-#,##0.00;0.00', DIT = K.DESIGN_IT || { p1: 1944 };
+  widths(ws, [18, 30, 9, 13, 12, 13, 12, 13, 15, 11, 11, 11, 13, 13, 46]);
+  title(ws, 'IDC3 · Capacity (Version ใหม่)', 'ข้อมูล ณ ' + C.when + ' · ลอจิกตามชีต Capacity (New) ของ Excel · ช่อง Capacity/Committed/Reserve/Available/Headroom/slot/rack เป็นสูตร — แก้ kW/Rack (คอลัมน์ C) หรือจำนวน Rack แล้วคำนวณใหม่เอง', NC);
+  const Q = F.capCalc();
+  if (!Q) { put(ws, 4, 1, 'ยังไม่มีข้อมูล Rack (โหลดไม่สำเร็จ) — กดรีเฟรชแล้ว Export ใหม่', { fg: 'B71C1C', bd: false }); return ws; }
+  const { R, fac } = Q;
+  // ── หัวตาราง (แถว 7-8) · แถว 4-5 เว้นไว้ใส่ KPI ──
+  const H1 = 7, H2 = 8;
+  [['Site', 1], ['Service', 2], ['kW / Rack', 3], ['Remark', 15]].forEach(([t, c]) => { ws.mergeCells(H1, c, H2, c); hdr(ws, H1, c, t); hdr(ws, H2, c, null); });
+  ws.mergeCells(H1, 4, H1, 9); hdr(ws, H1, 4, 'Power Consumption (kW)', { bg: '0E6F6A' }); ws.mergeCells(H1, 10, H1, 14); hdr(ws, H1, 10, 'Rack', { bg: '33478F' });
+  ['Capacity (kW)', 'Usage (kW)', 'Committed (kW)', 'Reserve (kW)', 'Available (kW)', 'Load Headroom (kW) ไฟเหลือถึงเพดาน'].forEach((t, i) => hdr(ws, H2, 4 + i, t, { bg: '0E6F6A' }));
+  ['Capacity (Amount)', 'Usage (Amount)', 'Usage กั้นกรง', 'slot available พื้นที่จริง', 'rack available เพิ่มได้จริง'].forEach((t, i) => hdr(ws, H2, 10 + i, t, { bg: '33478F' }));
+  ws.getRow(H2).height = 46; ws.views = [{ state: 'frozen', xSplit: 2, ySplit: H2 }];
+  const lab = { p1: ['IDC3 Phase 1', P1C], p21: ['IDC3 Phase 2.1', P2C], p22: ['IDC3 Phase 2.2', 'EEE6FF'] };
+  const subs = [], facs = [], sub = {};
+  let r = H2 + 1;
+  const cell = (q, c, v, o) => put(ws, q, c, v, Object.assign({ al: 'right', nf: NEG }, o || {}));
+  const dash = (q, c, o) => put(ws, q, c, '–', Object.assign({ al: 'right' }, o || {}));
+  const siteCol = (r0, r1, text, bg) => { if (r1 > r0) ws.mergeCells(r0, 1, r1, 1); put(ws, r0, 1, text, { b: 1, bg, wrap: 1, al: 'center' }); for (let q = r0 + 1; q <= r1; q++) put(ws, q, 1, null, { bg }); };
+  const copyRack = (q, from) => [10, 11, 12, 13, 14].forEach(c => cell(q, c, F_(`${L(c)}${from}`), { nf: NF.n0, b: 1, bg: 'FFFFFF' }));
+  const subRow = (q, r0, r1, T, tag) => {
+    const t = { b: 1, bg: GREY };
+    put(ws, q, 2, 'Total IT Load', t); put(ws, q, 3, null, { bg: GREY });
+    [[4, T.cap], [5, T.D], [6, T.E], [7, T.F], [8, T.G], [9, T.H]].forEach(([c, v]) => cell(q, c, F_(`SUM(${L(c)}${r0}:${L(c)}${r1})`, v), Object.assign({ nf: NEG }, t)));
+    [[10, T.I], [11, T.J], [12, T.K], [13, T.L], [14, T.M]].forEach(([c, v]) => cell(q, c, F_(`SUM(${L(c)}${r0}:${L(c)}${r1})`, v), Object.assign({ nf: NF.n0 }, t)));
+    put(ws, q, 15, null, { bg: GREY }); subs.push(q); sub[tag] = q;
+  };
+  const facRow = (q, d, u, tag) => {
+    const t = { b: 1, bg: YEL };
+    put(ws, q, 2, 'Total Fac Load', t); put(ws, q, 3, null, { bg: YEL });
+    cell(q, 4, d, Object.assign({ nf: NEG }, t)); cell(q, 5, u == null ? null : u, Object.assign({ nf: NEG }, t));
+    [6, 7].forEach(c => dash(q, c, t)); cell(q, 8, F_(`IF(ISNUMBER(E${q}),D${q}-E${q},"")`, u == null ? null : d - u), Object.assign({ nf: NEG }, t));
+    for (let c = 9; c <= 14; c++) dash(q, c, t); put(ws, q, 15, u == null ? 'ยังไม่มีค่าอ่าน MDB' : '', { bg: YEL, sz: 9, fg: '8A2B00' }); facs.push(q);
+  };
+  // ── Phase 1 / 2.1 / 2.2 ──
+  ['p1', 'p21', 'p22'].forEach(g => {
+    const [name, bg] = lab[g], X = R[g], n = g === 'p1' ? 1 : 2;
+    if (X.miss) { ws.mergeCells(r, 1, r, NC); put(ws, r, 1, name + ' — ' + X.miss, { i: 1, fg: '5B6685', bg }); r++; return; }
+    const r0 = r, r1 = r0 + X.rows.length - 1, rows = X.rows.length + 1 + (g === 'p1' ? 2 : 0);
+    siteCol(r0, r0 + rows - 1, name + (g === 'p1' ? '\n(' + C.todayTH + ')' : ''), bg);
+    X.rows.forEach((x, i) => { const q = r0 + i, cust = Object.keys(x.cust || {}).sort((a, b) => x.cust[b] - x.cust[a]).map(c => c + (x.cust[c] > 1 ? ' ×' + x.cust[c] : '')).join(', ');
+      put(ws, q, 2, x.name + (x.k === 'path' && cust ? '\n(' + cust + ')' : ''), { wrap: 1 });
+      put(ws, q, 3, x.rt, { al: 'right', nf: '0.0##' });
+      cell(q, 4, F_(`J${q}*C${q}`, x.cap)); cell(q, 5, x.D); cell(q, 6, F_(`K${q}*C${q}`, x.E)); cell(q, 7, F_(`F${q}-E${q}`, x.F));
+      cell(q, 8, F_(`D${q}-F${q}`, x.G)); cell(q, 9, F_(`D${q}-E${q}`, x.H));
+      cell(q, 10, x.I, { nf: NF.n0 }); cell(q, 11, x.J, { nf: NF.n0 }); cell(q, 12, x.K, { nf: NF.n0 });
+      cell(q, 13, F_(`J${q}-K${q}-L${q}`, x.L), { nf: NF.n0 });
+      cell(q, 14, F_(`IF(I${q}<0,"ขยายไม่ได้",MIN(M${q},INT(H${q}/C${q}+0.000000001)))`, x.M == null ? 'ขยายไม่ได้' : x.M), { nf: NF.n0, fg: x.M == null ? 'B71C1C' : '1B2233', b: x.M == null });
+      put(ws, q, 15, x.rm, { wrap: 1, sz: 9, fg: '8A2B00' }); ws.getRow(q).height = Math.max(x.rm && x.rm.length > 44 ? 26 : 16, x.k === 'path' && cust ? 14 * (1 + Math.ceil(cust.length / 26)) : 16); });
+    let q = r1 + 1; subRow(q, r0, r1, X.T, g);
+    if (g === 'p1') {
+      const rl = q + 1, S_ = q, t = { b: 1, bg: 'FFE3E3' };
+      put(ws, rl, 2, 'Total IT Load Red line', t); put(ws, rl, 3, null, { bg: 'FFE3E3' });
+      cell(rl, 4, DIT.p1, Object.assign({ nf: NEG }, t)); cell(rl, 5, F_(`E${S_}`, X.T.D), Object.assign({ nf: NEG }, t)); cell(rl, 6, F_(`F${S_}`, X.T.E), Object.assign({ nf: NEG }, t));
+      cell(rl, 7, F_(`F${rl}-E${rl}`), Object.assign({ nf: NEG }, t)); cell(rl, 8, F_(`D${rl}-D${S_}+H${S_}`), Object.assign({ nf: NEG }, t)); cell(rl, 9, F_(`G${rl}+H${rl}`), Object.assign({ nf: NEG }, t));
+      [10, 11, 12, 13, 14].forEach(c => cell(rl, c, F_(`${L(c)}${S_}`), Object.assign({ nf: NF.n0 }, t))); put(ws, rl, 15, 'Capacity = Design IT Load · Available = Design − Capacity รวม + Available รวม', { bg: 'FFE3E3', sz: 9, fg: '5B6685', wrap: 1 }); ws.getRow(rl).height = 26;
+      facRow(rl + 1, K.DESIGN_FAC[1], fac[1], 'f1'); q = rl + 1;
+    }
+    r = q + 2;
+  });
+  // ── Phase 2 รวม ──
+  if (sub.p21 && sub.p22) {
+    const a = sub.p21, b = sub.p22, rl = r, t = { b: 1, bg: 'FFE3E3' };
+    siteCol(rl, rl + 1, 'IDC3 Phase 2', P2C);
+    put(ws, rl, 2, 'Total IT Load Red line', t); put(ws, rl, 3, null, { bg: 'FFE3E3' });
+    cell(rl, 4, DIT.p1, Object.assign({ nf: NEG }, t)); cell(rl, 5, F_(`E${a}+E${b}`), Object.assign({ nf: NEG }, t)); cell(rl, 6, F_(`F${a}+F${b}`), Object.assign({ nf: NEG }, t));
+    cell(rl, 7, F_(`F${rl}-E${rl}`), Object.assign({ nf: NEG }, t)); cell(rl, 8, F_(`D${rl}-D${a}-D${b}+H${a}+H${b}`), Object.assign({ nf: NEG }, t)); cell(rl, 9, F_(`G${rl}+H${rl}`), Object.assign({ nf: NEG }, t));
+    [10, 11, 12, 13, 14].forEach(c => cell(rl, c, F_(`${L(c)}${a}+${L(c)}${b}`), Object.assign({ nf: NF.n0 }, t))); put(ws, rl, 15, 'รวม Phase 2.1 + 2.2 เทียบ Design IT Load', { bg: 'FFE3E3', sz: 9, fg: '5B6685', wrap: 1 });
+    facRow(rl + 1, K.DESIGN_FAC[2], fac[2], 'f2'); r = rl + 3;
+  }
+  // ── KPI (แถว 4-5) ──
+  const fr = n => facs.map(q => `D${q}`).join(','), sumC = c => subs.length ? subs.map(q => `${c}${q}`).join('+') : '0';
+  const U_F = facs.map(q => `N(E${q})`).join('+') || '0', D_F = facs.map(q => `D${q}`).join('+') || '0';
+  const pue = (s, f) => s && f ? F_(`IF(E${s}>0,(E${s}+N(E${f}))/E${s},"")`) : null;
+  const tiles = [[1, 2, 'Total Capacity (kW) · IT+Fac', F_(`${sumC('D')}+${D_F}`), NF.kw, P1C], [3, 5, 'Usage (kW) · IT+Fac', F_(`${sumC('E')}+${U_F}`), NF.kw],
+    [6, 7, 'Reserve (kW) · IT', F_(sumC('G')), NF.kw], [8, 9, 'Available (kW) · IT', F_(sumC('H')), NF.kw],
+    [10, 12, 'PUE (Capacity) Phase 1', pue(sub.p1, facs[0]), NF.pue, YEL], [13, 15, 'PUE (Capacity) Phase 2', sub.p21 && sub.p22 && facs[1] ? F_(`IF((E${sub.p21}+E${sub.p22})>0,(E${sub.p21}+E${sub.p22}+N(E${facs[1]}))/(E${sub.p21}+E${sub.p22}),"")`) : null, NF.pue, YEL]];
+  ws.getRow(4).height = 22; ws.getRow(5).height = 30;
+  tiles.forEach(([a, b, t, f, nf, bg]) => { ws.mergeCells(4, a, 4, b); ws.mergeCells(5, a, 5, b);
+    put(ws, 4, a, t, { b: 1, sz: 9, fg: '5B6685', al: 'center', bg: GREY, wrap: 1 }); for (let c = a + 1; c <= b; c++) { put(ws, 4, c, null, { bg: GREY }); put(ws, 5, c, null, { bg }); }
+    put(ws, 5, a, f, { b: 1, sz: 14, al: 'center', nf, bg }); });
+  put(ws, 6, 1, 'Total Capacity = IT Phase 1 + 2.1 + 2.2 + Fac Phase 1 + Fac Phase 2 · PUE (Capacity) = (Usage IT + Fac) ÷ Usage IT', { sz: 9, fg: '5B6685', bd: false }); ws.mergeCells(6, 1, 6, NC);
+  const notes = ['Capacity = จำนวน Rack × kW/Rack · Usage (kW) = ผลรวม kW รายตู้จากข้อมูลไฟล่าสุด · Committed = Usage (Amount) × kW/Rack · Reserve = Committed − Usage · Available = Capacity − Committed · Load Headroom = Capacity − Usage',
+    'slot available = Capacity − Usage − กั้นกรง · rack available = MIN(slot available, ไฟเหลือ ÷ kW/Rack) · ถ้า Load Headroom < 0 (ดึงไฟเกิน Capacity) = "ขยายไม่ได้" · Co-location: Rack ที่ยังว่างนับเป็น Usage ทั้งหมด (พื้นที่เต็ม ติดที่ ไม่ใช่ไฟ)',
+    'Phase 2.1 = Network/Telecom + แถว 7–12 ทุก Zone · Phase 2.2 = แถว 1–6 · Fac Load Usage = Total kW − IT kW จากค่าอ่าน MDB ล่าสุด'];
+  notes.forEach(t => { ws.mergeCells(r, 1, r, NC); put(ws, r, 1, t, { sz: 9, fg: '5B6685', bd: false, wrap: 1 }); ws.getRow(r).height = 26; r++; });
   return ws;
 }
 
@@ -543,7 +639,7 @@ function build(ExcelJS, C) {
   C.todayTH = thD(C.F.todayTH());
   TAG = C.sample ? '⚠ ตัวอย่างรูปแบบ — ข้อมูลจำลอง (ยกเว้นน้ำหนัก Phase 2 ที่เป็นข้อมูลจริงจาก weight-data.js) · ' : '';
   wb.calcProperties = { fullCalcOnLoad: true };
-  const steps = [() => sheetCapacity(wb, C), () => sheetPue(wb, C), () => sheetFuel(wb, C), () => sheetWeight(wb, 2, C), () => sheetWeight(wb, 1, C), () => sheetPowerBoard(wb, 1, C), () => sheetPowerBoard(wb, 2, C), () => sheetPowerTable(wb, 1, C), () => sheetPowerTable(wb, 2, C)], names = ['Capacity', 'PUE', 'น้ำมัน', 'น้ำหนัก P2', 'น้ำหนัก P1', 'ไฟฟ้า P1', 'ไฟฟ้า P2', 'ไฟฟ้า P1 (ตาราง)', 'ไฟฟ้า P2 (ตาราง)'], warn = [];
+  const steps = [() => sheetCapacity(wb, C), () => sheetCapacityNew(wb, C), () => sheetPue(wb, C), () => sheetFuel(wb, C), () => sheetWeight(wb, 1, C), () => sheetWeight(wb, 2, C), () => sheetPowerBoard(wb, 1, C), () => sheetPowerBoard(wb, 2, C), () => sheetPowerTable(wb, 1, C), () => sheetPowerTable(wb, 2, C)], names = ['Capacity', 'Capacity (ใหม่)', 'PUE', 'น้ำมัน', 'น้ำหนัก P1', 'น้ำหนัก P2', 'ไฟฟ้า P1', 'ไฟฟ้า P2', 'ไฟฟ้า P1 (ตาราง)', 'ไฟฟ้า P2 (ตาราง)'], warn = [];
   steps.forEach((f, i) => { try { f(); } catch (e) { warn.push(names[i] + ': ' + (e.message || e)); if (typeof console !== 'undefined') console.error(names[i], e); } });
   wb.worksheets.forEach(ws => { ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }; });
   return { wb, warn };

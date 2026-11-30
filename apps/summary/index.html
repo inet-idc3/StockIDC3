@@ -173,6 +173,8 @@ const thD=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?m[3]+'/'+m
 const dayDiff=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/864e5);
 const addDay=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 const todayTH=()=>new Date(Date.now()+7*36e5).toISOString().slice(0,10);
+// วันที่เริ่มต้นของฟอร์มกรอกข้อมูล (Office kWh / น้ำมัน) = เมื่อวาน (เวลาไทย)
+const yesterdayTH=()=>new Date(Date.now()+7*36e5-864e5).toISOString().slice(0,10);
 
 // กฎอ่านไฟล์ MDB — ตรงกับสูตร PUE Data ใน layout
 // P1: Total = MDB-1+MDB-2+MDB-R · IT = PDU 1A–1D, 2A–2D (8)  | P2: Total = MDB-1_1+2_1+R_1 · IT = RPP1/2 A/B 1–4 (16)
@@ -332,7 +334,7 @@ async function load(){
   S.busy=true;S.err='';paint();
   try{const j=await call({action:'get_summary',days:400});
     if(!j.ok)throw new Error(j.reason||j.code||'โหลดไม่สำเร็จ');
-    S.data=j;S.me=j.me;if(!S.O.date)S.O.date=todayTH();S.F=null;loadCap();
+    S.data=j;S.me=j.me;if(!S.O.date)S.O.date=yesterdayTH();S.F=null;loadCap();
   }catch(e){S.err=e.message}
   S.busy=false;S.fresh=true;paint();S.fresh=false;
 }
@@ -562,7 +564,7 @@ const DIT={1:DESIGN_IT.p1,2:DESIGN_IT.p21+DESIGN_IT.p22};
 function itGauge(p){const r=34,C=2*Math.PI*r,v=Math.max(0,Math.min(100,p||0)),c=v>85?'#B71C1C':v>70?'#8A4B00':'#16181d';
   return `<svg class="ring" viewBox="0 0 88 88" width="96" height="96" role="img" aria-label="IT Load ใช้ไป"><circle cx="44" cy="44" r="${r}" fill="none" stroke="rgba(22,24,29,.16)" stroke-width="10"/><circle cx="44" cy="44" r="${r}" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C*v/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 44 44)"/><text x="44" y="50" text-anchor="middle" style="fill:#16181d;font-size:19px;font-weight:700">${p==null?'–':fmt(p,1)+'%'}</text></svg>`}
 function vGen(){
-  const D=S.data;if(!D)return '';const f=S.gf||'all';
+  const D=S.data;if(!D)return '';const f=S.gf||'p1';
   let h=`<div class="seg" style="margin:10px 0 4px">${[['all','ทั้งหมด'],['p1','Phase 1'],['p2','Phase 2'],['of','Office']].map(([k,n])=>`<button class="${f===k?'on':''}" data-act="gf" data-v="${k}">${n}</button>`).join('')}</div>`;
   h+='<div class="mut" style="margin:2px 0 6px">% = ลิตร ÷ ความจุ · ชั่วโมงที่จ่ายได้ = ลิตร ÷ อัตราสิ้นเปลือง (L/hr) · Total ใช้น้ำมันรวมทุกถังหารอัตราของ Gen ทั้ง 3 ตัว (ตามชีต Summary)</div>';
   if(f==='all'||f==='p1')h+=fuelCard('IDC3 Phase 1','p1',D,'p1');
@@ -742,7 +744,7 @@ async function saveOffice(){
 
 // ───────────── แท็บน้ำมัน Gen ─────────────
 function fuelForm(){
-  const D=S.data,cfg=D.cfg;if(!S.F){const date=todayTH(),vals={};
+  const D=S.data,cfg=D.cfg;if(!S.F){const date=yesterdayTH(),vals={};
     Object.keys(cfg.fuel).forEach(k=>{const l=fuelLatest(D.fuel,k);vals[k]=l?String(l.v):''});S.F={date,vals,refill:{}}}
   return S.F;
 }
@@ -794,8 +796,8 @@ async function exportXlsx(){
   S.xbusy=true;S.msg=null;paint();
   try{
     const res=await SummaryExport.run({S,
-      F:{capData,pairsOf,latestPair,latestReading,monthlyPue,fuelGroup,pairLabel,itBrk,todayTH},
-      K:{CAPKW,SVC,DESIGN_FAC,DIT}});
+      F:{capData,capCalc,pairsOf,latestPair,latestReading,monthlyPue,fuelGroup,pairLabel,itBrk,todayTH},
+      K:{CAPKW,SVC,DESIGN_FAC,DESIGN_IT,DIT}});
     const miss=[1,2].filter(n=>!(S.cap[n]&&S.cap[n].P)).map(n=>'ไฟฟ้า Phase '+n);
     S.msg={ok:!res.warn.length,t:'สร้างไฟล์ '+res.name+' แล้ว'+(miss.length?' · ไม่มีข้อมูล: '+miss.map(x=>x+(S.cap[+x.slice(-1)]&&S.cap[+x.slice(-1)].pWhy?' ['+S.cap[+x.slice(-1)].pWhy+']':'')).join(', '):'')+(res.warn.length?' · บางชีตผิดพลาด: '+res.warn.join(' | '):'')+(S.capErr?' · '+S.capErr:'')};
   }catch(e){S.msg={ok:false,t:'Export ไม่สำเร็จ: '+(e.message||e)}}

@@ -68,7 +68,7 @@ const D=window.WEIGHT_DATA;
 /* ขยายทุก Zone ให้ครบ Row1–12 — Row ที่ไม่มีข้อมูลเติมเป็น 0 */
 Object.values(D.phases).forEach(P=>P.zones.forEach(z=>{const full=Array.from({length:12},(_,i)=>i+1);
   z.racks=z.racks.map(r=>[r[0],full.map(n=>{const i=z.rows.indexOf(n);return i<0?0:r[1][i]})]);z.rows=full}));
-const U=D.unit||'kg',S={ph:2,sel:null,m:'w',U:null,N:null,uErr:'',cache:{}};
+const U=D.unit||'kg',S={ph:1,sel:null,m:'w',U:null,N:null,uErr:'',cache:{}};
 let NOW=false;
 const f=(v,d)=>Number(v).toLocaleString('en-US',{minimumFractionDigits:d==null?1:d,maximumFractionDigits:d==null?1:d});
 const sum=a=>a.reduce((x,y)=>x+y,0);
@@ -173,7 +173,7 @@ async function loadU(n){n=n||S.ph;try{
   S.cache[n]={U:M,N:N,R:j.data,err:''}}
   catch(e){S.cache[n]={U:null,N:null,R:null,err:e.message||String(e)}}
   if(n===S.ph)syncPh();paint()}
-paint();loadU(2);loadU(1);
+paint();loadU(1);loadU(2);
 if(document.documentElement.classList.contains('emb')&&window.ResizeObserver){const a=document.getElementById('app'),send=()=>parent.postMessage({type:'weight-h',h:a.offsetHeight+8},location.origin);new ResizeObserver(send).observe(a);send()}
 </script>
 </body>
