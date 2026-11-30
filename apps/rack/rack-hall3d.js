@@ -177,7 +177,28 @@ function build(h) {
     if (lens == 'power') return [COL[k], !foc || foc == k || (foc == 'use' && (k == 'dual' || k == 'risk' || k == 'single' || k == 'nu')), 1];   /* 'use' = ใช้งานทั้งหมด (Dual+เสี่ยง+Single+ใช้งานอื่น) */
     if (lens == 'cust') return [r.c in CI ? cl3.set(ccol(r.c)).getHex() : COL[k], !foc || r.c == foc, 1];
     if (lens == 'ups') return [foc ? 0x62d6ff : 0x5b8cff, !foc || fed[foc].has(r.id), 1];
-    const t = (r.s + r.d) / MX; return [cl3.setHSL(.62 - .62 * t, .85, .5).getHex(), true, .15 + .85 * t];
+    const t = dval(r); if (t == null) return [0x56688f, true, .08]; return [cl3.setHSL(.62 - .62 * t, .85, .5).getHex(), true, .15 + .85 * t];
+  };
+  /* ── Density แบบกำลังไฟ: ใช้ kW จริงจาก RackPower (get_power) · สลับ kW / % Quota / จำนวนเครื่อง ── */
+  let dm = 'kw', PW = null, kwMax = 1; try { dm = localStorage.getItem(LK + 'D') || 'kw'; } catch (_) { }
+  try { PW = (window.RackPower && window.RackPower.cached && window.RackPower.cached()) || null; } catch (_) { }
+  const pk = r => (PW && PW.racks && PW.racks[r.id]) || null, f1 = x => (+x || 0).toFixed(1);
+  const calcMax = () => { kwMax = Math.max(.001, ...RK.map(r => (pk(r) || {}).kw || 0)); }; calcMax();
+  const dval = r => {   /* 0..1 หรือ null = ไม่มีข้อมูลไฟของ Rack นี้ */
+    if (dm == 'dev' || !PW) return (r.s + r.d) / MX;
+    const o = pk(r); if (!o) return null;
+    return dm == 'pct' ? (o.pct == null ? null : Math.min(1, o.pct / 100)) : Math.min(1, (o.kw || 0) / kwMax);
+  };
+  const pwLine = r => { const o = pk(r); return o ? `<br><small>⚡ ${f1(o.kw)} kW${o.cap ? ' / Quota ' + f1(o.cap) + ' kW (' + Math.round(o.pct || 0) + '%)' : ''}</small>` : ''; };
+  const densUI = () => {
+    const m = [['kw', 'kW ใช้จริง'], ['pct', '% ของ Quota'], ['dev', 'จำนวนเครื่อง']].map(([k, t]) => bt('D' + k, t, dm == k)).join(''), sp = 'flex:none;color:#94a6cc;padding:6px 6px;font-size:12px';
+    if (!PW) return m + `<span class="sub" style="${sp}">ยังไม่มีข้อมูลไฟ (ต้อง login / อัปโหลดไฟล์ชุดเช้า) — แสดงจำนวนเครื่องแทน</span>`;
+    if (dm == 'dev') return m + `<span class="sub" style="${sp}">ความสูง + สี (น้ำเงิน → แดง) = จำนวนเครื่องใน Rack</span>`;
+    const rows = RK.map((r, i) => [r, i, pk(r)]).filter(x => x[2]), key = o => dm == 'pct' ? (o.pct || 0) : (o.kw || 0);
+    rows.sort((a, b) => key(b[2]) - key(a[2]));
+    const tot = rows.reduce((s, x) => s + (x[2].kw || 0), 0);
+    return m + `<span class="sub" style="${sp}">รวม ${f1(tot)} kW · ${rows.length} Rack มีข้อมูล · Rack สูงสุด ${f1(kwMax)} kW · น้ำเงิน → แดง = ใช้ไฟมาก · เทา = ไม่มีข้อมูล</span>`
+      + rows.slice(0, 5).map(([r, i, o]) => bt('K' + i, '🔥 ' + r.name + ' · ' + (dm == 'pct' ? Math.round(o.pct || 0) + '%' : f1(o.kw) + ' kW'), pick == i)).join('');
   };
   const dim = new THREE.Color(), DIMC = new THREE.Color(0x56688f);
   function paint() {
@@ -194,7 +215,7 @@ function build(h) {
     rSub.innerHTML = lens == 'power' ? [['', 'ทั้งหมด'], ['dual', 'Dual'], ['risk', 'เสี่ยง'], ['single', 'Single'], ['use', 'ใช้งาน'], ['empty', 'ว่าง']].map(([k, t]) => bt('F' + k, k ? t + ' · ' + RK.filter(r => k == 'use' ? r.st == 'use' : imp(r) == k).length : t, foc == k, k ? hx(COL[k]) : '')).join('')
       : lens == 'cust' ? bt('F', 'ทั้งหมด · ' + CUST.length + ' ราย', !foc) + CUST.map(([c, n]) => bt('F' + c, c + ' · ' + n, foc == c, ccol(c))).join('')
       : lens == 'ups' ? bt('F', 'ทุก UPS', !foc) + UL.map(u => bt('F' + u, 'UPS ' + u + ' · ' + fed[u].size, foc == u)).join('')
-      : '<span class="sub" style="color:#94a6cc;padding:6px 2px">ความสูง + สี (น้ำเงิน → แดง) = จำนวนเครื่องใน Rack</span>';
+      : densUI();
   }
   const dvTxt = r => { const s = r.dv.filter(x => x[3] == 'Single').length, d = r.dv.filter(x => x[3] == 'Dual').length; return `Dual ${d} · Single ${s}`; };
   function select(i) {
@@ -203,13 +224,15 @@ function build(h) {
     const UH = Math.max(42, ...r.dv.map(x => x[0])), cells = Array(UH).fill('');
     r.dv.forEach(x => { for (let u = x[1]; u <= x[0]; u++) cells[u - 1] = x[3] == 'Dual' || x[3] == 'Single' ? x[3] : 'o'; });
     const used = cells.filter(Boolean).length;
-    card.innerHTML = `<div><b>${ES(r.name)}</b> <small>เลข ${ES(r.n)}${r.lb ? ' (' + ES(r.lb) + ')' : ''}</small><br><small>${ES(r.c)} · ${LBL[imp(r)]}</small><br>${r.dv.length} เครื่อง · ${dvTxt(r)}<div class="h3-ub" style="grid-template-columns:repeat(${UH},1fr)">${cells.map(c => `<i class="${c}"></i>`).join('')}</div><small>ใช้ ${used}/${UH}U · ว่าง ${UH - used}U</small><br><button class="h3-bt" data-a="open">เปิดหน้า Rack ›</button><button class="h3-bt" data-a="zoom">โฟกัส</button></div>`;
+    card.innerHTML = `<div><b>${ES(r.name)}</b> <small>เลข ${ES(r.n)}${r.lb ? ' (' + ES(r.lb) + ')' : ''}</small><br><small>${ES(r.c)} · ${LBL[imp(r)]}</small><br>${r.dv.length} เครื่อง · ${dvTxt(r)}<div class="h3-ub" style="grid-template-columns:repeat(${UH},1fr)">${cells.map(c => `<i class="${c}"></i>`).join('')}</div><small>ใช้ ${used}/${UH}U · ว่าง ${UH - used}U</small>${pwLine(r)}<br><button class="h3-bt" data-a="open">เปิดหน้า Rack ›</button><button class="h3-bt" data-a="zoom">โฟกัส</button></div>`;
     card.classList.add('on'); req();
   }
   card.onclick = e => { const a = e.target.dataset.a; if (a == 'open') location.hash = '#rack/' + enc(RK[pick].id); if (a == 'zoom') go({ tx: P[pick][0], tz: P[pick][1], d: 9, el: .5 }); };
   st.querySelector('.h3-ct').onclick = e => {
     const k = e.target.closest('button')?.dataset.k; if (k == null) return;
     if (k[0] == 'T') { tod = k.slice(1); SITE && SITE.setTime(tod); try { localStorage.setItem(TK, tod); } catch (_) { } rView.querySelectorAll('[data-k^=T]').forEach(b => b.classList.toggle('on', b.dataset.k == 'T' + tod)); req(); return; }
+    if (k[0] == 'D') { dm = k.slice(1); try { localStorage.setItem(LK + 'D', dm); } catch (_) { } ui(); paint(); return; }
+    if (k[0] == 'K') { const i = +k.slice(1); select(i); go({ tx: P[i][0], tz: P[i][1], d: 9, el: .5 }); ui(); return; }
     if (k[0] == 'L') { lens = k.slice(1); foc = ''; try { localStorage.setItem(LK, lens); } catch (_) { } } else if (k[0] == 'F') foc = foc == k.slice(1) ? '' : k.slice(1); else if (k[0] == 'V') go(VW[k.slice(1)]());
     if (k[0] != 'V') { ui(); paint(); }
   };
@@ -260,6 +283,8 @@ function build(h) {
   };
 
   ui(); paint(); fitSize(); req();
+  /* โหลดข้อมูลไฟ (ถ้ายังไม่เคยโหลด) แล้ววาด Density ใหม่ */
+  try { window.RackPower && window.RackPower.ensure && window.RackPower.ensure().then(d => { if (d && alive) { PW = d; calcMax(); ui(); paint(); if (pick >= 0) select(pick); } }); } catch (_) { }
   return { dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); SITE && SITE.dispose(); if (st.parentNode == document.body) st.remove(); document.body.style.overflow = ''; rd.dispose(); rd.forceContextLoss && rd.forceContextLoss(); } };
 }
 })();
