@@ -183,22 +183,24 @@ function build(h) {
   let dm = 'kw', PW = null, kwMax = 1; try { dm = localStorage.getItem(LK + 'D') || 'kw'; } catch (_) { }
   try { PW = (window.RackPower && window.RackPower.cached && window.RackPower.cached()) || null; } catch (_) { }
   const pk = r => (PW && PW.racks && PW.racks[r.id]) || null, f1 = x => (+x || 0).toFixed(1);
+  /* % Quota คำนวณเองจาก kW ÷ Quota (ไม่พึ่ง pct จาก backend) */
+  const pctOf = o => (o && o.cap > 0) ? (o.kw || 0) / o.cap * 100 : null;
   const calcMax = () => { kwMax = Math.max(.001, ...RK.map(r => (pk(r) || {}).kw || 0)); }; calcMax();
   const dval = r => {   /* 0..1 หรือ null = ไม่มีข้อมูลไฟของ Rack นี้ */
     if (dm == 'dev' || !PW) return (r.s + r.d) / MX;
     const o = pk(r); if (!o) return null;
-    return dm == 'pct' ? (o.pct == null ? null : Math.min(1, o.pct / 100)) : Math.min(1, (o.kw || 0) / kwMax);
+    return dm == 'pct' ? (pctOf(o) == null ? null : Math.min(1, pctOf(o) / 100)) : Math.min(1, (o.kw || 0) / kwMax);
   };
-  const pwLine = r => { const o = pk(r); return o ? `<br><small>⚡ ${f1(o.kw)} kW${o.cap ? ' / Quota ' + f1(o.cap) + ' kW (' + Math.round(o.pct || 0) + '%)' : ''}</small>` : ''; };
+  const pwLine = r => { const o = pk(r); return o ? `<br><small>⚡ ${f1(o.kw)} kW${o.cap ? ' / Quota ' + f1(o.cap) + ' kW (' + Math.round(pctOf(o) || 0) + '%)' : ''}</small>` : ''; };
   const densUI = () => {
     const m = [['kw', 'kW ใช้จริง'], ['pct', '% ของ Quota'], ['dev', 'จำนวนเครื่อง']].map(([k, t]) => bt('D' + k, t, dm == k)).join(''), sp = 'flex:none;color:#94a6cc;padding:6px 6px;font-size:12px';
     if (!PW) return m + `<span class="sub" style="${sp}">ยังไม่มีข้อมูลไฟ (ต้อง login / อัปโหลดไฟล์ชุดเช้า) — แสดงจำนวนเครื่องแทน</span>`;
     if (dm == 'dev') return m + `<span class="sub" style="${sp}">ความสูง + สี (น้ำเงิน → แดง) = จำนวนเครื่องใน Rack</span>`;
-    const rows = RK.map((r, i) => [r, i, pk(r)]).filter(x => x[2]), key = o => dm == 'pct' ? (o.pct || 0) : (o.kw || 0);
+    const rows = RK.map((r, i) => [r, i, pk(r)]).filter(x => x[2]), key = o => dm == 'pct' ? (pctOf(o) || 0) : (o.kw || 0);
     rows.sort((a, b) => key(b[2]) - key(a[2]));
     const tot = rows.reduce((s, x) => s + (x[2].kw || 0), 0);
     return m + `<span class="sub" style="${sp}">รวม ${f1(tot)} kW · ${rows.length} Rack มีข้อมูล · Rack สูงสุด ${f1(kwMax)} kW · น้ำเงิน → แดง = ใช้ไฟมาก · เทา = ไม่มีข้อมูล</span>`
-      + rows.slice(0, 5).map(([r, i, o]) => bt('K' + i, '🔥 ' + r.name + ' · ' + (dm == 'pct' ? Math.round(o.pct || 0) + '%' : f1(o.kw) + ' kW'), pick == i)).join('');
+      + rows.slice(0, 5).map(([r, i, o]) => bt('K' + i, '🔥 ' + r.name + ' · ' + (dm == 'pct' ? Math.round(pctOf(o) || 0) + '%' : f1(o.kw) + ' kW'), pick == i)).join('');
   };
   const dim = new THREE.Color(), DIMC = new THREE.Color(0x56688f);
   function paint() {
