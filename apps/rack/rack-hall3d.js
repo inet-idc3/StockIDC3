@@ -179,28 +179,29 @@ function build(h) {
     if (lens == 'ups') return [foc ? 0x62d6ff : 0x5b8cff, !foc || fed[foc].has(r.id), 1];
     const t = dval(r); if (t == null) return [0x56688f, true, .08]; return [cl3.setHSL(.62 - .62 * t, .85, .5).getHex(), true, .15 + .85 * t];
   };
-  /* ── Density แบบกำลังไฟ: ใช้ kW จริงจาก RackPower (get_power) · สลับ kW / % Quota / จำนวนเครื่อง ── */
-  let dm = 'kw', PW = null, kwMax = 1; try { dm = localStorage.getItem(LK + 'D') || 'kw'; } catch (_) { }
+  /* ── Density แบบกำลังไฟ: ใช้ kW จริงจาก RackPower (get_power) · สลับ kW / จำนวนเครื่อง ── */
+  let dm = 'kw', PW = null, kwMax = 1; try { dm = localStorage.getItem(LK + 'D') || 'kw'; if (dm == 'pct') dm = 'kw'; } catch (_) { }
   try { PW = (window.RackPower && window.RackPower.cached && window.RackPower.cached()) || null; } catch (_) { }
   const pk = r => (PW && PW.racks && PW.racks[r.id]) || null, f1 = x => (+x || 0).toFixed(1);
-  /* % Quota คำนวณเองจาก kW ÷ Quota (ไม่พึ่ง pct จาก backend) */
-  const pctOf = o => (o && o.cap > 0) ? (o.kw || 0) / o.cap * 100 : null;
+  /* ระดับโหลด (Density): มาตรฐาน Design = 14.4 A ต่อ 1 Source → Rack 2 Source = 28.8 A · มากกว่า 2 Source เพิ่มตามจำนวน Source
+     level = กระแสรวมที่ใช้จริง ÷ (14.4 × จำนวน Source ของ Rack)   (1 = เต็ม Design) */
+  const DES_A = 14.4, nSrc = o => Math.max(2, (o.n || 0) + ((o.miss || []).length)), desA = o => DES_A * nSrc(o), lvl = o => (o.a || 0) / desA(o);
   const calcMax = () => { kwMax = Math.max(.001, ...RK.map(r => (pk(r) || {}).kw || 0)); }; calcMax();
   const dval = r => {   /* 0..1 หรือ null = ไม่มีข้อมูลไฟของ Rack นี้ */
     if (dm == 'dev' || !PW) return (r.s + r.d) / MX;
     const o = pk(r); if (!o) return null;
-    return dm == 'pct' ? (pctOf(o) == null ? null : Math.min(1, pctOf(o) / 100)) : Math.min(1, (o.kw || 0) / kwMax);
+    return Math.min(1, lvl(o));
   };
-  const pwLine = r => { const o = pk(r); return o ? `<br><small>⚡ ${f1(o.kw)} kW${o.cap ? ' / Quota ' + f1(o.cap) + ' kW (' + Math.round(pctOf(o) || 0) + '%)' : ''}</small>` : ''; };
+  const pwLine = r => { const o = pk(r); return o ? `<br><small>⚡ ${f1(o.kw)} kW</small>` : ''; };
   const densUI = () => {
-    const m = [['kw', 'kW ใช้จริง'], ['pct', '% ของ Quota'], ['dev', 'จำนวนเครื่อง']].map(([k, t]) => bt('D' + k, t, dm == k)).join(''), sp = 'flex:none;color:#94a6cc;padding:6px 6px;font-size:12px';
+    const m = [['kw', 'โหลดไฟ (เทียบ Design)'], ['dev', 'จำนวนเครื่อง']].map(([k, t]) => bt('D' + k, t, dm == k)).join(''), sp = 'flex:none;color:#94a6cc;padding:6px 6px;font-size:12px';
     if (!PW) return m + `<span class="sub" style="${sp}">ยังไม่มีข้อมูลไฟ (ต้อง login / อัปโหลดไฟล์ชุดเช้า) — แสดงจำนวนเครื่องแทน</span>`;
     if (dm == 'dev') return m + `<span class="sub" style="${sp}">ความสูง + สี (น้ำเงิน → แดง) = จำนวนเครื่องใน Rack</span>`;
-    const rows = RK.map((r, i) => [r, i, pk(r)]).filter(x => x[2]), key = o => dm == 'pct' ? (pctOf(o) || 0) : (o.kw || 0);
+    const rows = RK.map((r, i) => [r, i, pk(r)]).filter(x => x[2]), key = o => lvl(o);
     rows.sort((a, b) => key(b[2]) - key(a[2]));
     const tot = rows.reduce((s, x) => s + (x[2].kw || 0), 0);
-    return m + `<span class="sub" style="${sp}">รวม ${f1(tot)} kW · ${rows.length} Rack มีข้อมูล · Rack สูงสุด ${f1(kwMax)} kW · น้ำเงิน → แดง = ใช้ไฟมาก · เทา = ไม่มีข้อมูล</span>`
-      + rows.slice(0, 5).map(([r, i, o]) => bt('K' + i, '🔥 ' + r.name + ' · ' + (dm == 'pct' ? Math.round(pctOf(o) || 0) + '%' : f1(o.kw) + ' kW'), pick == i)).join('');
+    return m + `<span class="sub" style="${sp}">รวม ${f1(tot)} kW · ${rows.length} Rack มีข้อมูล · Rack สูงสุด ${f1(kwMax)} kW · สี/ความสูง = กระแสที่ใช้ เทียบ Design 14.4 A ต่อ Source (2 Source = 28.8 A) · น้ำเงิน → แดง = ใกล้เต็ม · เทา = ไม่มีข้อมูล</span>`
+      + rows.slice(0, 5).map(([r, i, o]) => bt('K' + i, '🔥 ' + r.name + ' · ' + f1(o.kw) + ' kW', pick == i)).join('');
   };
   const dim = new THREE.Color(), DIMC = new THREE.Color(0x56688f);
   function paint() {
