@@ -106,6 +106,7 @@ svg text{fill:var(--mut);font-size:10.5px}
 .ctb td.n{text-align:right;font-variant-numeric:tabular-nums}.ctb td.sv{white-space:nowrap}
 .ctb tr.tt td{background:rgba(255,200,87,.16);font-weight:700}.ctb td.neg{color:var(--rd);font-weight:700}
 .ctb td.ph{font-weight:600;text-align:center;vertical-align:middle;border-right:1px solid var(--line)}
+.ctb td.rm{font-size:11.5px;color:var(--mut);white-space:normal;min-width:180px;text-align:left}.ctb tr.rl td{font-weight:700;background:rgba(255,120,120,.12)}.ctb tr.fl td{font-weight:600;background:rgba(143,168,255,.12)}
 
 /* ===== UI v2 : glass + bento (ธีมตามภาพอ้างอิง) ===== */
 :root{--bg:#0B1118;--grid:rgba(255,255,255,.26);--line:rgba(255,255,255,.2)}
@@ -369,10 +370,11 @@ function chart(series){
 
 // ───────────── หน้า "สรุป" ─────────────
 // ───── Capacity table (อ้างอิง Design) ─────
-// kW ต่อ Rack ตามบริการตาม Design (Capacity kW = จำนวน Rack × kW/Rack): P1 1,833.6 · 2.1 924.8 · 2.2 868.8
-const CAPKW={1:{net:4,cloud:4,tel:1,colo:4,free:4,path:.4},2:{net:2,cloud:4,tel:1,colo:4,free:4,path:.4}};
+// kW ต่อ Rack ตามชีต Capacity (New) ของไฟล์ Excel (Capacity kW = จำนวน Rack × kW/Rack)
+// Cloud ปรับเป็น 4.6133 (P1) / 4.5968 (P2) เพื่อให้ IT Load รวมต่อ Phase = 1,944 kW · P1 1,944 · 2.1 1,021.49 · 2.2 922.51
+const CAPKW={1:{net:4,cloud:4+0.613333333333334,tel:1,colo:4,free:4,path:.4},2:{net:2,cloud:4+0.596825396825397,tel:1,colo:4,free:4,path:.4}};
 const SVC=[['net','Network'],['cloud','Cloud'],['tel','Telecom'],['colo','Co-location'],['free','Free Space'],['path','Path Network']];
-const DESIGN_IT={p1:1833.6,p21:924.8,p22:868.8},DESIGN_FAC={1:1012.0,2:1027.7};
+const DESIGN_IT={p1:1944,p21:1021.4857142857144,p22:922.5142857142857},DESIGN_FAC={1:936,2:936};
 const NTZ='Network-Telecom',COLO_G=['SCG','BAAC','KTC'];
 // Service ของแต่ละ Rack = ค่าจริงจาก Tab RackCB (GAS ส่งมาใน get_data เป็น r.sv) — ไม่เดาจากเลขตู้/ชื่อกลุ่มอีกต่อไป
 const SVKEY={'network':'net','telecom':'tel','cloud':'cloud','co-location':'colo','free space':'free','path network':'path','patch network':'path','rack ว่าง':'free'};
@@ -404,7 +406,7 @@ function realSt(r,n){
   const on=dv.some(d=>d[3]==='Single'||d[3]==='Dual'),noton=dv.some(d=>/ไม่\s*ON/i.test(String(d[3])));
   return(!on&&noton)?'off':'use';
 }
-// Phase 2: 2.1 = Network-Telecom + แถว 7–12 ของทุก Zone · 2.2 = ที่เหลือ (แถว 1–6) — ผลรวม Capacity ตรง Design 924.8 / 868.8 kW
+// Phase 2: 2.1 = Network-Telecom + แถว 7–12 ของทุก Zone · 2.2 = ที่เหลือ (แถว 1–6) — ผลรวม Capacity ตรง Excel 1,021.49 / 922.51 kW
 const P2_21_ROWS=[7,12];
 function subOf(n,r){
   if(n===1)return 'p1';
@@ -460,8 +462,82 @@ function capTable(){
     '<tr><th class="gk">Capacity (kW)</th><th class="gk">Capacity (%)</th><th class="gk">Usage (kW)</th><th class="gk">Usage (%)</th><th class="gk">Available (kW)</th>'+
     '<th class="ga">Capacity (Rack)</th><th class="ga">Capacity (%)</th><th class="ga">Usage (Rack)</th><th class="ga">Usage กั้นกรง</th><th class="ga">Usage (%)</th><th class="ga">Available (Rack)</th></tr>'+rows+'</table>'+
     '<div class="mut" style="margin-top:8px">Usage (Rack) = Rack ที่ใช้งาน/วางเครื่อง · กั้นกรง = Rack ที่ลูกค้าเช่ากั้นกรง · Available = Capacity − Usage − กั้นกรง · Usage (kW) = ผลรวม kW รายตู้จากข้อมูลไฟล่าสุด · Service = ค่าจริงจาก RackCB · สถานะนับจากอุปกรณ์ที่ลงทะเบียนจริง · Phase 2.1 = Network/Telecom + แถว 7–12 ทุก Zone · Phase 2.2 = ที่เหลือ (แถว 1–6) · Path Network: (ถ้าเป็น Rack ลูกค้า จะระบุชื่อลูกค้าในวงเล็บ)</div></div>'+
-    '<h3>Fac Load (อ้างอิง Design)</h3><div class="card scroll" style="display:inline-block;max-width:100%"><table class="ftb"><tr><th>Facility</th><th>Design (kW)</th><th>Usage (kW)</th><th>Available (kW)</th><th>Usage (%)</th></tr>'+
+    '<h3>Fac Load (อ้างอิง Excel Capacity)</h3><div class="card scroll" style="display:inline-block;max-width:100%"><table class="ftb"><tr><th>Facility</th><th>Design (kW)</th><th>Usage (kW)</th><th>Available (kW)</th><th>Usage (%)</th></tr>'+
     frow('Phase 1',1,DESIGN_FAC[1])+frow('Phase 2 (2.1 + 2.2)',2,DESIGN_FAC[2])+'</table></div>';
+}
+
+
+// ───────────── หน้า "Capacity" (ลอจิกตามชีต Capacity (New) ของ Excel) ─────────────
+// Usage(kW)=ผลรวม kW รายตู้ · Committed=Usage(Rack)×kW/Rack · Reserve=Committed−Usage · Available=Capacity−Committed
+// Load Headroom=Capacity−Usage · slot available=Cap−Usage−กั้นกรง · rack available=MIN(slot, FLOOR(Available÷kW/Rack)) (ถ้า Headroom<0 = ขยายไม่ได้)
+// Co-location: Rack ที่ยังว่างนับเป็น Usage ทั้งหมด (พื้นที่เต็ม ติดที่ ไม่ใช่ไฟ) ตาม Excel (J = Usage + Available)
+const facKw=n=>{const lr=latestReading(S.data.mdb,n);return lr?(lr.fac_kw!=null?lr.fac_kw:(lr.total_kw!=null&&lr.it_kw!=null?lr.total_kw-lr.it_kw:null)):null};
+function capCalc(){
+  const D=capData();if(!D)return null;
+  const meta={p1:{n:1,name:'IDC3 Phase 1'},p21:{n:2,name:'IDC3 Phase 2.1'},p22:{n:2,name:'IDC3 Phase 2.2'}},R={};
+  ['p1','p21','p22'].forEach(g=>{const n=meta[g].n;
+    if(!D.have[n]||D.allNo[n]){R[g]={miss:!D.have[n]?'ไม่มีข้อมูล':'ยังไม่มีข้อมูล Service จริง (RackCB) จาก GAS Phase '+n};return}
+    const rows=SVC.map(x=>{const k=x[0],o=D.G[g][k]||{n:0,use:0,cage:0,kw:0,cust:{}},rt=CAPKW[n][k];
+      const cap=o.n*rt,use=k==='colo'?o.n-o.cage:o.use,cage=o.cage,E=use*rt,F=E-o.kw,G=cap-E,H=cap-o.kw,L=o.n-use-cage;
+      const M=H<0?null:Math.min(L,Math.floor(G/rt+1e-9));
+      let rm='';
+      if(H<0)rm='ดึง '+fmt(o.kw,1)+' เกิน Capacity '+fmt(cap,1)+' kW (over-subscription) → ขยายไม่ได้';
+      else if(k==='colo'&&o.n>0&&L===0)rm='Rack ใช้งาน '+o.use+' + กั้นกรง '+o.cage+' = เต็ม → slot 0 (ติดที่ ไม่ใช่ไฟ)';
+      else if(o.n>0&&L<=0&&G<rt)rm='Rack เต็ม ('+(o.use+o.cage)+'/'+o.n+')';
+      else if(M!=null&&M<L)rm='ไฟจำกัด — ขยายได้ '+M+' (slot ว่าง '+L+')';
+      else if(L>0&&Math.floor(G/rt+1e-9)>L)rm='slot บีบ — ขยายได้ '+M+' (ไฟเหลือเพิ่มได้อีก '+Math.floor(G/rt+1e-9)+')';
+      return{k,name:x[1],rt,n:o.n,cap,D:o.kw,E,F,G,H,I:o.n,J:use,K:cage,L,M,rm,cust:o.cust}});
+    const sum=f=>rows.reduce((a,r)=>a+(f(r)||0),0),T={};
+    ['cap','D','E','F','G','H','I','J','K','L','M'].forEach(c=>T[c]=sum(r=>r[c]));
+    R[g]={rows,T}});
+  const fac={1:facKw(1),2:facKw(2)};
+  return{R,fac,D}
+}
+function capRow(r,first,lab,span){
+  const c=(v,d)=>'<td class="n'+(v!=null&&v<-1e-9?' neg':'')+'">'+fmt(v,d==null?2:d)+'</td>',ci=v=>'<td class="n">'+v+'</td>';
+  return '<tr>'+(first?'<td class="ph" rowspan="'+span+'">'+lab+'</td>':'')+'<td class="sv">'+r.name+' <span class="mut" style="font-size:11px">('+fmt(r.rt,4).replace(/0+$/,'').replace(/\.$/,'')+' kW/Rack)</span>'+(r.k==='path'?pathCust({cust:r.cust}):'')+'</td>'+
+    c(r.cap)+c(r.D)+c(r.E)+c(r.F)+c(r.G)+c(r.H)+ci(r.I)+ci(r.J)+ci(r.K)+ci(r.L)+(r.M==null?'<td class="n neg">ขยายไม่ได้</td>':ci(r.M))+'<td class="rm">'+esc(r.rm)+'</td></tr>'}
+function capSub(lbl,T,red){
+  const c=(v,d)=>'<td class="n'+(v!=null&&v<-1e-9?' neg':'')+'">'+fmt(v,d==null?2:d)+'</td>',ci=v=>'<td class="n">'+v+'</td>';
+  return '<tr class="tt"><td>'+lbl+'</td>'+c(T.cap)+c(T.D)+c(T.E)+c(T.F)+c(T.G)+c(T.H)+ci(T.I)+ci(T.J)+ci(T.K)+ci(T.L)+ci(T.M)+'<td class="rm"></td></tr>'}
+function capRed(lbl,cap,T,tot){ // Total IT Load Red line: Capacity = Design, Available = Design − Capacity รวม + Available รวม
+  const c=(v,d)=>'<td class="n'+(v!=null&&v<-1e-9?' neg':'')+'">'+fmt(v,d==null?2:d)+'</td>',ci=v=>'<td class="n">'+v+'</td>';
+  const G=cap-tot+T.G,F=T.E-T.D;
+  return '<tr class="rl"><td>'+lbl+'</td>'+c(cap)+c(T.D)+c(T.E)+c(F)+c(G)+c(F+G)+ci(T.I)+ci(T.J)+ci(T.K)+ci(T.L)+ci(T.M)+'<td class="rm"></td></tr>'}
+function capFac(d,u){
+  const a=u==null?null:d-u;
+  return '<tr class="fl"><td>Total Fac Load</td><td class="n">'+fmt(d,2)+'</td><td class="n">'+fmt(u,2)+'</td><td class="n">–</td><td class="n">–</td><td class="n'+(a!=null&&a<0?' neg':'')+'">'+fmt(a,2)+'</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="rm"></td></tr>'}
+function vCap(){
+  const Q=capCalc();
+  if(!Q)return S.capErr?'<div class="err">โหลดข้อมูล Rack ไม่สำเร็จ: '+esc(S.capErr)+'</div>':'<div class="card mut">กำลังโหลดข้อมูล Rack…</div>';
+  const {R,fac}=Q,missRow=(lab,m)=>'<tr><td class="ph">'+lab+'</td><td colspan="13" class="mut">'+m+'</td></tr>';
+  const ITRED=DESIGN_IT.p1,P1T=R.p1.T,A=R.p21.T,B=R.p22.T;
+  let rows='';
+  // Phase 1
+  if(R.p1.miss)rows+=missRow('IDC3 Phase 1',R.p1.miss);
+  else{R.p1.rows.forEach((r,i)=>rows+=capRow(r,i===0,'IDC3 Phase 1<div class="mut" style="font-weight:400">('+thD(todayTH())+')</div>',9));
+    rows+=capSub('Total IT Load',P1T)+capRed('Total IT Load Red line',ITRED,P1T,P1T.cap)+capFac(DESIGN_FAC[1],fac[1])}
+  // Phase 2.1 / 2.2
+  [['p21','IDC3 Phase 2.1'],['p22','IDC3 Phase 2.2']].forEach(([g,l])=>{
+    if(R[g].miss)rows+=missRow(l,R[g].miss);
+    else{R[g].rows.forEach((r,i)=>rows+=capRow(r,i===0,l,7));rows+=capSub('Total IT Load',R[g].T)}});
+  // Phase 2 รวม
+  const ok2=!R.p21.miss&&!R.p22.miss;let P2T=null;
+  if(ok2){P2T={};['cap','D','E','G','I','J','K','L','M'].forEach(c=>P2T[c]=A[c]+B[c]);
+    P2T.F=A.F+B.F;P2T.H=P2T.F+(DESIGN_IT.p1-B.cap-A.cap+P2T.G);   // F = F2.1 + F2.2 (Excel เดิมนับ F2.1 ซ้ำ — แก้ให้ตรงกับ Reserve รวม)
+    rows+=capRed('Total IT Load Red line',DESIGN_IT.p1,P2T,A.cap+B.cap).replace('<tr class="rl">','<tr class="rl"><td class="ph" rowspan="2">IDC3 Phase 2</td>')+capFac(DESIGN_FAC[2],fac[2])}
+  // สรุปรวม (ตรงกับกล่อง IDC3 (NEW) ใน Excel)
+  const parts=[P1T,A,B].filter(Boolean),sm=f=>parts.reduce((a,t)=>a+f(t),0);
+  const capIT=sm(t=>t.cap),capAll=capIT+DESIGN_FAC[1]+DESIGN_FAC[2],uIT=sm(t=>t.D),uFac=(fac[1]||0)+(fac[2]||0),uAll=uIT+uFac,resv=sm(t=>t.F),avl=sm(t=>t.G);
+  const pue1=P1T&&P1T.D>0&&fac[1]!=null?(P1T.D+fac[1])/P1T.D:null,pue2=ok2&&(A.D+B.D)>0&&fac[2]!=null?(A.D+B.D+fac[2])/(A.D+B.D):null;
+  const tile=(v,l,x)=>'<div class="tile'+(x||'')+'"><b>'+fmt(v,2)+'</b><span>'+l+'</span></div>';
+  const head='<div class="tiles">'+tile(capAll,'Total Capacity (kW) · IT+Fac',' hero')+tile(uAll,'Usage (kW) · IT+Fac')+tile(resv,'Reserve (kW) · IT')+tile(avl,'Available (kW) · IT')+'</div>'+
+    '<div class="mut" style="margin:6px 2px 0">Total Capacity = IT Phase 1 '+fmt(P1T?P1T.cap:0,2)+' + IT Phase 2.1 '+fmt(A?A.cap:0,2)+' + IT Phase 2.2 '+fmt(B?B.cap:0,2)+' + Fac '+fmt(DESIGN_FAC[1],0)+' + Fac '+fmt(DESIGN_FAC[2],0)+' kW · PUE (Capacity) Phase 1 = '+fmt(pue1,3)+' · Phase 2 = '+fmt(pue2,3)+'</div>';
+  const tb='<div class="card scroll" style="margin-top:12px"><table class="ctb capx"><tr><th rowspan="2">Site</th><th rowspan="2">Service</th><th class="gk" colspan="6">Power Consumption (kW)</th><th class="ga" colspan="5">Rack</th><th rowspan="2">Remark</th></tr>'+
+    '<tr><th class="gk">Capacity<br>(kW)</th><th class="gk">Usage<br>(kW)</th><th class="gk">Committed<br>(kW)</th><th class="gk">Reserve<br>(kW)</th><th class="gk">Available<br>(kW)</th><th class="gk">Load Headroom<br>(kW) ไฟเหลือถึงเพดาน</th>'+
+    '<th class="ga">Capacity<br>(Amount)</th><th class="ga">Usage<br>(Amount)</th><th class="ga">Usage กั้นกรง<br>(Amount)</th><th class="ga">slot available<br>พื้นที่จริง</th><th class="ga">rack available<br>เพิ่มได้จริง</th></tr>'+rows+'</table>'+
+    '<div class="mut" style="margin-top:8px">Capacity = จำนวน Rack × kW/Rack · Usage (kW) = ผลรวม kW รายตู้จากข้อมูลไฟล่าสุด · Committed = Usage (Amount) × kW/Rack · Reserve = Committed − Usage · Available = Capacity − Committed · Load Headroom = Capacity − Usage · slot available = Capacity − Usage − กั้นกรง · rack available = MIN(slot, ⌊Available ÷ kW/Rack⌋) · ถ้า Load Headroom &lt; 0 = ขยายไม่ได้ · Co-location: Rack ที่ยังว่างนับเป็น Usage ทั้งหมด (พื้นที่เต็ม) · Red line: Available = Capacity ตามแบบ − Capacity รวม + Available รวม</div></div>';
+  return '<h3>Capacity (Version ใหม่)</h3>'+head+tb;
 }
 
 // ───── UI v2: กราฟสรุป ─────
@@ -522,7 +598,7 @@ function vSum(){
       <div class="tiles tiles3"><div class="tile"><b>${fmt(fac,2)}</b><span>Fac Load (kW)</span></div><div class="tile"><b>${fmt(itBrk(x.n),2)}</b><span>IT Load (kW · Breaker)</span></div><div class="tile"><b${rem!=null&&rem<0?' style="color:#B71C1C"':''}>${fmt(rem,2)}</b><span>IT Load คงเหลือ (kW)</span></div></div>
       ${x.lp?`<div class="mut" style="margin-top:8px">พลังงานช่วงนั้น: Total ${fmt(x.lp.dT,0)} kWh · IT ${fmt(x.lp.dI,0)} kWh · Fac ${fmt(x.lp.dT-x.lp.dI,0)} kWh</div>`:''}</div>`});
   h+='</div>';
-  h+='<h3>Capacity & จำนวน Rack (อ้างอิง Design)</h3>'+capCharts()+capTable();
+  h+='<h3>Capacity & จำนวน Rack (อ้างอิง Excel Capacity)</h3>'+capCharts()+capTable();
   // กราฟ
   const N=S.sel,series=ph.map(x=>({n:'Phase '+x.n,c:COL[x.n],pts:x.P.filter(p=>!p.bad&&dayDiff(p.date,today)<=N).map(p=>({d:p.date,y:p.pue,multi:p.days>1?p.days:0}))}));
   h+=`<h3>แนวโน้ม PUE</h3><div class="card"><div class="seg">${[30,60,90,180,400].map(d=>`<button class="${N===d?'on':''}" data-act="range" data-v="${d}">${d===400?'ทั้งหมด':d+' วัน'}</button>`).join('')}</div>${chart(series)}</div>`;
@@ -733,11 +809,11 @@ function paint(){
   if(S.err)h+=`<div class="err">${esc(S.err)}</div>`;
   if(S.msg)h+=`<div class="${S.msg.ok?'okb':'err'}">${esc(S.msg.t)}</div>`;
   if(D){const INP=[['up','อัปโหลดไฟล์ MDB','ค่าอ่านรายวัน 07:00 (CSV)'],['of','กรอก Office kWh','มิเตอร์ MDB-UT'],['fu','กรอกน้ำมัน Generator','ระดับน้ำมัน Gen / ถัง']],inp=INP.find(x=>x[0]===S.tab);
-    h+=`<div class="tabs"><button class="${S.tab==='sum'?'on':''}" data-act="tab" data-v="sum">สรุป</button><button class="${S.tab==='gn'?'on':''}" data-act="tab" data-v="gn">น้ำมัน Gen</button><button class="${S.tab==='wt'?'on':''}" data-act="tab" data-v="wt">น้ำหนัก Rack</button>`
+    h+=`<div class="tabs"><button class="${S.tab==='sum'?'on':''}" data-act="tab" data-v="sum">สรุป</button><button class="${S.tab==='cap'?'on':''}" data-act="tab" data-v="cap">Capacity</button><button class="${S.tab==='gn'?'on':''}" data-act="tab" data-v="gn">น้ำมัน Gen</button><button class="${S.tab==='wt'?'on':''}" data-act="tab" data-v="wt">น้ำหนัก Rack</button>`
       +(canEdit()?`<button class="plus ${inp||S.menu?'on':''}" data-act="menu" aria-label="เพิ่มข้อมูล" title="เพิ่มข้อมูล"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`
         +(S.menu?`<div class="menu"><div class="mh">เพิ่มข้อมูล</div>${INP.map(([k,n,s])=>`<button data-act="tab" data-v="${k}"><b>${n}</b><span>${s}</span></button>`).join('')}</div>`:''):'')+`</div>`;
     if(inp)h+=`<div class="inpbar"><span><i>＋</i> ${inp[1]}</span><button data-act="tab" data-v="sum">✕ ปิด</button></div>`;
-    h+=S.tab==='up'?vUp():S.tab==='of'?vOffice():S.tab==='fu'?vFuel():S.tab==='wt'?'':S.tab==='gn'?vGen():vSum();
+    h+=S.tab==='up'?vUp():S.tab==='of'?vOffice():S.tab==='fu'?vFuel():S.tab==='wt'?'':S.tab==='gn'?vGen():S.tab==='cap'?vCap():vSum();
   }else if(S.busy)h+='<div class="card">กำลังโหลด…</div>';
   app.innerHTML=h;app.className=S.fresh?'fresh':'';
   fitCap();
