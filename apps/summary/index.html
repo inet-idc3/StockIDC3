@@ -432,7 +432,14 @@ function capData(){
       if(k==='path'&&(st==='use'||st==='off'||st==='cage')){const cn=String(r.c||'').trim();
         if(cn&&!/^pa(t|tc)?h\b/i.test(cn)&&cn!=='(ไม่ระบุ)'&&cn!=='Rack ว่าง'&&cn.indexOf('พื้นที่')!==0&&cn[0]!=='('){o.cust[cn]=(o.cust[cn]||0)+1}}
       const w=c.kw[r.id];if(w)o.kw+=Number(w.kw)||0});});
-  return{G,skip,fb,noSv,allNo,stale,have:{1:!!C[1],2:!!C[2]}};
+  // ค่าจริง: Usage (kW) รวมต้องเท่ากับ Breaker รวมของไซต์ (site) — ตู้ที่ไม่มีอุปกรณ์แต่ยัง ON Breaker ไม่มีค่ารายตู้ จึงเติมส่วนต่างเข้า Free Space
+  // (จำนวน Rack ไม่เปลี่ยน — ตู้เหล่านั้นยังนับเป็นว่าง) · ส่วนต่าง < 0.005 kW ถือเป็นเศษปัดเศษ ไม่ปรับ
+  const res={1:0,2:0},RES_TG={1:'p1',2:'p22'},RES_GS={1:['p1'],2:['p21','p22']};
+  [1,2].forEach(n=>{const c=C[n];if(!c||allNo[n]||c.site==null)return;
+    let cnt=0;RES_GS[n].forEach(g=>SVC.forEach(x=>{const o=G[g][x[0]];if(o)cnt+=o.kw}));
+    const d=Math.round((c.site-cnt)*100)/100;
+    if(Math.abs(d)>=0.005){const g=RES_TG[n],o=(G[g].free=G[g].free||{n:0,use:0,cage:0,kw:0,cust:{}});o.kw+=d;o.res=d;res[n]=d}});
+  return{G,skip,fb,noSv,allNo,stale,res,have:{1:!!C[1],2:!!C[2]}};
 }
 function pathCust(o){
   const k=Object.keys(o.cust||{});if(!k.length)return '';
@@ -464,7 +471,7 @@ function capTable(){
   return '<div class="card scroll"><table class="ctb"><tr><th rowspan="2">Site</th><th rowspan="2">Service</th><th class="gk" colspan="5">กำลังไฟ (kW)</th><th class="ga" colspan="6">จำนวน Rack</th></tr>'+
     '<tr><th class="gk">Capacity (kW)</th><th class="gk">Capacity (%)</th><th class="gk">Usage (kW)</th><th class="gk">Usage (%)</th><th class="gk">Available (kW)</th>'+
     '<th class="ga">Capacity (Rack)</th><th class="ga">Capacity (%)</th><th class="ga">Usage (Rack)</th><th class="ga">Usage กั้นกรง</th><th class="ga">Usage (%)</th><th class="ga">Available (Rack)</th></tr>'+rows+'</table>'+
-    '<div class="mut" style="margin-top:8px">Usage (Rack) = Rack ที่ใช้งาน/วางเครื่อง · กั้นกรง = Rack ที่ลูกค้าเช่ากั้นกรง · Available = Capacity − Usage − กั้นกรง · Usage (kW) = ผลรวม kW รายตู้จากข้อมูลไฟล่าสุด · Service = ค่าจริงจาก RackCB · สถานะนับจากอุปกรณ์ที่ลงทะเบียนจริง · Phase 2.1 = Network/Telecom + แถว 7–12 ทุก Zone · Phase 2.2 = ที่เหลือ (แถว 1–6) · Path Network: (ถ้าเป็น Rack ลูกค้า จะระบุชื่อลูกค้าในวงเล็บ)</div></div>'+
+    '<div class="mut" style="margin-top:8px">Usage (Rack) = Rack ที่ใช้งาน/วางเครื่อง · กั้นกรง = Rack ที่ลูกค้าเช่ากั้นกรง · Available = Capacity − Usage − กั้นกรง · Usage (kW) = ผลรวม kW รายตู้จากข้อมูลไฟล่าสุด · Service = ค่าจริงจาก RackCB · สถานะนับจากอุปกรณ์ที่ลงทะเบียนจริง · Phase 2.1 = Network/Telecom + แถว 7–12 ทุก Zone · Phase 2.2 = ที่เหลือ (แถว 1–6) · Path Network: (ถ้าเป็น Rack ลูกค้า จะระบุชื่อลูกค้าในวงเล็บ)'+([1,2].filter(n=>D.res&&D.res[n]).map(n=>'<br>Phase '+n+': Usage (kW) รวม = Breaker รวมของไซต์ · รวม '+fmt(D.res[n],2)+' kW ของ Breaker ที่ ON แต่ไม่มีอุปกรณ์/ไม่มีค่ารายตู้ ไว้ในแถว Free Space (Rack ยังนับเป็นว่าง)').join(''))+'</div></div>'+
     '<h3>Fac Load (อ้างอิง Excel Capacity)</h3><div class="card scroll" style="display:inline-block;max-width:100%"><table class="ftb"><tr><th>Facility</th><th>Design (kW)</th><th>Usage (kW)</th><th>Available (kW)</th><th>Usage (%)</th></tr>'+
     frow('Phase 1',1,DESIGN_FAC[1])+frow('Phase 2 (2.1 + 2.2)',2,DESIGN_FAC[2])+'</table></div>';
 }
@@ -489,6 +496,7 @@ function capCalc(){
       else if(o.n>0&&L<=0&&G<rt)rm='Rack เต็ม ('+(o.use+o.cage)+'/'+o.n+')';
       else if(M!=null&&M<L)rm='ไฟจำกัด — ขยายได้ '+M+' (slot ว่าง '+L+')';
       else if(L>0&&Math.floor(G/rt+1e-9)>L)rm='slot บีบ — ขยายได้ '+M+' (ไฟเหลือเพิ่มได้อีก '+Math.floor(G/rt+1e-9)+')';
+      if(o.res)rm='รวม '+fmt(o.res,2)+' kW ของ Breaker ที่ ON แต่ไม่มีอุปกรณ์ (ให้ Usage รวม = ค่าจริงของไซต์)'+(rm?' · '+rm:'');
       return{k,name:x[1],rt,n:o.n,cap,D:o.kw,E,F,G,H,I:o.n,J:use,K:cage,L,M,rm,cust:o.cust}});
     const sum=f=>rows.reduce((a,r)=>a+(f(r)||0),0),T={};
     ['cap','D','E','F','G','H','I','J','K','L','M'].forEach(c=>T[c]=sum(r=>r[c]));
