@@ -137,6 +137,7 @@ function lay(s){// ย้ายเลข Rack ไปไว้บนสุด เ
  const T=[];const h=s.replace(/(<g class="rk"[^>]*>)(<rect[^>]*\/>)(<text[^>]*>[^<]*<\/text>)<\/g>/g,(m,g,r,t)=>{const sel=/var\(--sel\)/.test(r);T.push(t.replace('<text','<text stroke="'+(sel?'var(--sel)':'var(--rack)')+'"').replace('fill="#fff"',sel?'fill="var(--onsel)"':'fill="#fff"'));return g+r+'</g>'});
  return h+'<g class="rn">'+T.join('')+'</g>'}
 function calc1(){
+ const TD=-199;// เลื่อนห้อง Net/Tele ขึ้นให้อยู่กึ่งกลางแปลน (แก้เฉพาะตำแหน่งที่วาด ไม่เกี่ยวกับการคำนวณ)
  const P=+$('pi').value||0.6,X=i=>OX+CELLS[i-1]*CW,W2=X(ROWS)+OX,YUc=OY-34,XV=68,Yr=k=>OY+(k-0.5)*RW*S,Ye=e=>e==='M'?OY:OY+RACKS*RW*S,mid=OY+RACKS*RW*S/2-9;
  const A=parse($('a').value),B=parse($('b').value);let s='';$('map').setAttribute('viewBox','0 0 '+W2+' 870');
  const yt0=OY-414,yb=Ye('C')+14,L0=X(1)-14,R0=X(ROWS)+14,AM='#eab308',GR='#9ca3af',y1=l=>l===0?OY-72:OY-72-(l-0.5)*18,
@@ -147,7 +148,7 @@ function calc1(){
  d2=`M${L0} ${OY-14}L${L0} ${yb-16}Q${L0} ${yb} ${L0+16} ${yb}L${R0-16} ${yb}Q${R0} ${yb} ${R0} ${yb-16}L${R0} ${OY-14}Z`;
  // พื้นหลังโซน + แผงฝั่ง Net/Tele
  s+=`<path d="${d1}Z" fill="var(--card2)" fill-opacity=".5"/><path d="${d2}" fill="var(--card2)" fill-opacity=".5"/>`;
- [9,W2-35].forEach(x=>{s+=`<rect x="${x}" y="${OY-18}" width="26" height="376" rx="9" fill="var(--card2)" fill-opacity=".5" stroke="var(--bd)" stroke-width=".8"/>`});
+ [9,W2-35].forEach(x=>{s+=`<rect x="${x}" y="${OY-18+TD}" width="26" height="376" rx="9" fill="var(--card2)" fill-opacity=".5" stroke="var(--bd)" stroke-width=".8"/>`});
  // ช่องรางใต้แต่ละแถว
  for(let i=1;i<=ROWS;i++){const ln=(y,h)=>`<rect x="${X(i)-11}" y="${y}" width="22" height="${h}" rx="6" fill="var(--tray)" fill-opacity=".1" stroke="var(--tray)" stroke-opacity=".28" stroke-width=".8"/>`;s+=ln(OY-6,Ye('C')-OY+12)+ln(OY-406,342)}
  // รางหลัก / รางเชื่อมแถว / วงรางเหลือง
@@ -155,7 +156,7 @@ function calc1(){
  s+=RP(d1,AM,2.4,.8)+RP(d2,AM,2.4,.8)+`<line x1="${X(8)+6}" y1="${yt0}" x2="${X(8)+6}" y2="${OY-14}" stroke="${AM}" stroke-width="2" opacity=".75" stroke-dasharray="3 5" stroke-linecap="round"/>`;
  // รางป้อนฝั่งซ้าย/ขวา
  ['A','B'].forEach(q=>{const L=q==='A',m=x=>L?x:W2-x,xa=m(52),xb=L?80:W2-80,xv=m(XV),xl=L?X(1):X(ROWS),yx=L?X(1)-14:X(ROWS)+14;
-  s+=RL([[m(37),OY+352],[m(37),YUc],[xa,YUc]],GR,3,.85)+RL([[m(44),OY+352],[m(44),OY-14],[xa,OY-14]],AM,3,.85)+RL([[xa,YUc],[xv,YUc],[xv,OY],[xb,OY]],'var(--tray)',3,.85)+RL([[xa,OY-14],[xb,OY-14]],'#f59e0b',3,.85)+RL([[xb,OY],[xl,OY]],GR,3,.85)+RL([[xb,OY-14],[yx,OY-14]],AM,3,.85)});
+  s+=RL([[m(37),OY+TD],[m(37),OY+352+TD]],GR,3,.85)+RL([[m(37),YUc],[xa,YUc]],GR,3,.85)+RL([[m(44),OY+TD],[m(44),OY+352+TD]],AM,3,.85)+RL([[m(44),OY-14],[xa,OY-14]],AM,3,.85)+RL([[xa,YUc],[xv,YUc],[xv,OY],[xb,OY]],'var(--tray)',3,.85)+RL([[xa,OY-14],[xb,OY-14]],'#f59e0b',3,.85)+RL([[xb,OY],[xl,OY]],GR,3,.85)+RL([[xb,OY-14],[yx,OY-14]],AM,3,.85)});
  // Rack
  for(let i=1;i<=ROWS;i++){const hp=y=>`<rect x="${X(i)-11}" y="${y-7}" width="22" height="14" rx="7" fill="var(--card)" stroke="var(--bd)" stroke-width=".6"/><text x="${X(i)}" y="${y+3}" font-size="8" font-weight="600" text-anchor="middle" fill="var(--mut)">R${i}</text>`;
   s+=hp(OY-27)+hp(yt0-11);
@@ -168,7 +169,7 @@ function calc1(){
  {const zp=(x,y,t,w,c)=>`<rect x="${x}" y="${y-10}" width="${w}" height="20" rx="10" fill="var(--card)" stroke="var(--bd)" stroke-width=".8"/><circle cx="${x+12}" cy="${y}" r="3" fill="${c}"/><text x="${x+w/2+6}" y="${y+3.7}" font-size="10.5" font-weight="600" text-anchor="middle" fill="var(--tx)">${t}</text>`;
   s+=zp(L0,yt0-34,'Zone 01',78,'var(--lime2)')+zp(L0,yb+18,'Zone 02',78,'var(--lime2)')+zp((L0+R0)/2-42,yb+18,'CRAH-B',84,'#38bdf8')}
  // Net / Tele
- [['N','A',10,OY,14],['T','A',9,OY+190,14],['N','B',10,OY,W2-30],['T','B',9,OY+190,W2-30]].forEach(([k,n,c,y0,x])=>{s+=`<text x="${x+8}" y="${k==='N'?y0-6:y0-2}" font-size="7.5" font-weight="600" text-anchor="middle" fill="var(--mut)">${k==='N'?'Net':'Tele'}-${n}</text>`;
+ [['N','A',10,OY+TD,14],['T','A',9,OY+190+TD,14],['N','B',10,OY+TD,W2-30],['T','B',9,OY+190+TD,W2-30]].forEach(([k,n,c,y0,x])=>{s+=`<text x="${x+8}" y="${k==='N'?y0-6:y0-2}" font-size="7.5" font-weight="600" text-anchor="middle" fill="var(--mut)">${k==='N'?'Net':'Tele'}-${n}</text>`;
   for(let r=1;r<=c;r++){const on=[A,B].some(o=>o.tele===k+n&&o.rk===r),yy=y0+(k==='N'?c-r:r-1)*RW*S;
    s+=(on?ring(x+8,yy+8,16):'')+`<g class="rk" data-t="${k+n}" data-n="${r}"><rect x="${x}" y="${yy}" width="16" height="${RW*S-1}" rx="3.5" fill="${on?'var(--sel)':'var(--rack)'}" stroke="var(--bd)" stroke-width=".5"/><text x="${x+8}" y="${yy+12}" font-size="8" text-anchor="middle" fill="${on?'#fff':'var(--mut)'}">${pad(r)}</text></g>`}});
  const out=(h)=>{$('map').innerHTML=lay(s);bind();$('rtn').textContent='';$('tot').textContent='–';$('rec').textContent='';$('route').textContent='';$('bd').innerHTML='';$('wn').textContent=h||''};
@@ -180,7 +181,7 @@ function calc1(){
   Wz={fib:false,xA:XS(fib,false,true),xB:XS(fib,false,false),fA:+$('fA').value||0,fB:+$('fB').value||0,cA:+$('cA').value||0,cB:+$('cB').value||0,eA:ent('eA','M1'),eB:ent('eB','M'+ROWS)},
   g=z1g(P),yt=OY-414,y1=l=>l===0?OY-72:OY-72-(l-0.5)*18,
   xy=n=>{if(n[0]==='B'){const[r,l]=n.slice(1).split('_').map(Number);return[X(r),y1(l)]}return[X(+n.slice(1)),yt]},
-  ey=o=>o.rk?(o.tele[0]==='N'?OY+(10-o.rk+0.5)*RW*S:OY+190+(o.rk-0.5)*RW*S):OY+99,rk1=o=>[X(o.r),y1(o.k)];
+  ey=o=>o.rk?(o.tele[0]==='N'?OY+TD+(10-o.rk+0.5)*RW*S:OY+190+TD+(o.rk-0.5)*RW*S):OY+99+TD,rk1=o=>[X(o.r),y1(o.k)];
   let ds=0,z1=0,pts=[],via='ราง Zone 01';
   if(ZA&&ZB){
    if(A.r===B.r){z1=(Math.abs(A.k-B.k)+1)*RW;pts=[rk1(A),rk1(B)]}
@@ -212,7 +213,7 @@ function calc1(){
 
  const trv=$('tr').value,fb2=$('t').value==='fib',e=trv==='black'?'M':trv==='yellow'?'C':(fb2?'C':'M'),run=o=>o.tele?(o.rk?(e==='C'?fd(o):(o.tele[0]==='N'?(o.rk===10?1:(o.tele[1]==='B'&&o.rk>=8?11-o.rk:12-o.rk)):22+o.rk))*RW:0):(e==='M'?o.k*RW:(RACKS-o.k+1.5)*RW),nd=(o,sd)=>o.tele?'N'+o.tele[1]:e==='C'?sd:e+o.r,W={fib:e==='C',ex:e==='C'?[A,B].flatMap((o,i)=>o.tele?[]:[[i?'RD':'RS','C'+o.r,(RACKS-o.k+1.5)*RW]]):[],xA:XS(fb2,e==='C',true),xB:XS(fb2,e==='C',false),fA:+$('fA').value||0,fB:+$('fB').value||0,cA:+$('cA').value||0,cB:+$('cB').value||0,eA:ent('eA','M1'),eB:ent('eB','M'+ROWS)},pt=n=>n[0]==='Y'?[[n[1]==='L'?X(1)-14:X(ROWS)+14,Ye('C')]]:n[0]==='N'?[[n[1]==='A'?37:W2-37,YUc],[n[1]==='A'?XV:W2-XV,YUc],[n[1]==='A'?XV:W2-XV,OY]]:[[X(+n.slice(1)),Ye(n[0])]];
  const R=dijk(nd(A,'RS'),nd(B,'RD'),P,W);
- const st=o=>o.tele?(o.rk?(y=>[[o.tele[1]==='A'?30:W2-30,y],[o.tele[1]==='A'?37:W2-37,y]])(o.tele[0]==='N'?OY+(10-o.rk+0.5)*RW*S:OY+190+(o.rk-0.5)*RW*S):[]):[[X(o.r),Yr(o.k)]],YT=OY-14,YB=Ye('C')+14,leg=o=>{if(!o.tele)return[[X(o.r),Yr(o.k)],[X(o.r),YB]];const L=o.tele[1]==='A',xr=L?30:W2-30,xv=L?44:W2-44,xl=L?X(1)-14:X(ROWS)+14,y=o.rk?(o.tele[0]==='N'?OY+(10-o.rk+0.5)*RW*S:OY+190+(o.rk-0.5)*RW*S):OY+99;return[[xr,y],[xv,y],[xv,YT],[xl,YT],[xl,YB]]},yp=pa=>pa.flatMap((n,i)=>{if(n==='NA'||n==='NB'){const o=i?B:A,L=o.tele[1]==='A',y=o.rk?(o.tele[0]==='N'?OY+(10-o.rk+0.5)*RW*S:OY+190+(o.rk-0.5)*RW*S):OY+99,q=[[L?30:W2-30,y],[L?44:W2-44,y],[L?44:W2-44,YT]];return i?q.reverse():q}if(n==='RS')return[[X(A.r),Yr(A.k)]];if(n==='RD')return[[X(B.r),Yr(B.k)]];if(n==='TL')return[[X(1)-14,YT]];if(n==='TR')return[[X(ROWS)+14,YT]];if(n==='YL')return[[X(1)-14,YB]];if(n==='YR')return[[X(ROWS)+14,YB]];return[[X(+n.slice(1)),n[0]==='T'?YT:YB]]}),pts=(A.tele&&B.tele&&A.tele[1]===B.tele[1]&&A.rk>0&&B.rk>0)?[leg(A)[0],leg(B)[0]]:(!A.tele&&!B.tele&&A.r===B.r)?[[X(A.r),Yr(A.k)],[X(B.r),Yr(B.k)]]:e==='C'?yp(R.path):[...st(A),...R.path.flatMap((n,i)=>{const q=pt(n);return n[0]==='N'&&i>0?q.slice().reverse():q}),...st(B)];
+ const st=o=>o.tele?(o.rk?(y=>[[o.tele[1]==='A'?30:W2-30,y],[o.tele[1]==='A'?37:W2-37,y]])(o.tele[0]==='N'?OY+TD+(10-o.rk+0.5)*RW*S:OY+190+TD+(o.rk-0.5)*RW*S):[]):[[X(o.r),Yr(o.k)]],YT=OY-14,YB=Ye('C')+14,leg=o=>{if(!o.tele)return[[X(o.r),Yr(o.k)],[X(o.r),YB]];const L=o.tele[1]==='A',xr=L?30:W2-30,xv=L?44:W2-44,xl=L?X(1)-14:X(ROWS)+14,y=o.rk?(o.tele[0]==='N'?OY+TD+(10-o.rk+0.5)*RW*S:OY+190+TD+(o.rk-0.5)*RW*S):OY+99+TD;return[[xr,y],[xv,y],[xv,YT],[xl,YT],[xl,YB]]},yp=pa=>pa.flatMap((n,i)=>{if(n==='NA'||n==='NB'){const o=i?B:A,L=o.tele[1]==='A',y=o.rk?(o.tele[0]==='N'?OY+TD+(10-o.rk+0.5)*RW*S:OY+190+TD+(o.rk-0.5)*RW*S):OY+99+TD,q=[[L?30:W2-30,y],[L?44:W2-44,y],[L?44:W2-44,YT]];return i?q.reverse():q}if(n==='RS')return[[X(A.r),Yr(A.k)]];if(n==='RD')return[[X(B.r),Yr(B.k)]];if(n==='TL')return[[X(1)-14,YT]];if(n==='TR')return[[X(ROWS)+14,YT]];if(n==='YL')return[[X(1)-14,YB]];if(n==='YR')return[[X(ROWS)+14,YB]];return[[X(+n.slice(1)),n[0]==='T'?YT:YB]]}),pts=(A.tele&&B.tele&&A.tele[1]===B.tele[1]&&A.rk>0&&B.rk>0)?[leg(A)[0],leg(B)[0]]:(!A.tele&&!B.tele&&A.r===B.r)?[[X(A.r),Yr(A.k)],[X(B.r),Yr(B.k)]]:e==='C'?yp(R.path):[...st(A),...R.path.flatMap((n,i)=>{const q=pt(n);return n[0]==='N'&&i>0?q.slice().reverse():q}),...st(B)];
  s+=rt(pts);
  const ir=(+$('ir').value||0)/2,sl=0.01;
  const same=(!A.tele&&!B.tele&&A.r===B.r)||(A.tele&&B.tele&&A.tele[1]===B.tele[1]&&A.rk>0&&B.rk>0),rA=same?Math.abs(run(A)-run(B))+RW:(e==='C'&&!A.tele?0:run(A)),rB=same?0:(e==='C'&&!B.tele?0:run(B)),vert=e==='C'?0:2*RW,inr=2*ir,base=rA+rB+(same?0:R.len)+vert+inr,slack=same?0:base*sl,tot=base+slack,f=v=>v.toFixed(same?2:1)+' m';
@@ -258,26 +259,27 @@ function calc(){
  const P=+$('pi').value||0.6,A=parse($('a').value),B=parse($('b').value),g=build(P),h=CS-2;let s='';
  $('map').setAttribute('viewBox','0 0 517 900');
  const seg=[];TCOL.forEach(c=>{seg.push([c,-19,c,0],[c,4,c,23])});
- seg.push([3,0,61,0],[3,4,61,4],[3,0,3,6],[61,0,61,6],[0,6,3,6],[61,6,65,6],[0,6,0,27],[65,6,65,27]);
+ const DY=15;// เลื่อนห้อง Net/Tele ขึ้นกึ่งกลางแปลน (เฉพาะการวาด — กราฟคำนวณใช้พิกัดเดิม)
+ seg.push([3,0,61,0],[3,4,61,4],[3,6-DY,3,4],[61,6-DY,61,4],[0,6-DY,3,6-DY],[61,6-DY,65,6-DY],[0,6-DY,0,27-DY],[65,6-DY,65,27-DY]);
  const ln=(o,st,w,op)=>seg.map(([a,b,c,d])=>{const v=a===c,h2=CS/2,f=v?[X(a),Y(b)-h2,X(c),Y(d)+h2]:[X(a)-h2,Y(b),X(c)+h2,Y(d)];return`<line x1="${f[0]+o}" y1="${f[1]+o}" x2="${f[2]+o}" y2="${f[3]+o}" stroke="${st}" stroke-width="${w}" opacity="${op}" stroke-linecap="round"/>`}).join('');
  const pn=(x,y,w,h,r)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="var(--card2)" fill-opacity=".55" stroke="var(--bd)" stroke-width=".8"/>`,
  pz=(x,y,w,h,a,b)=>`<path d="M${x} ${y+a}Q${x} ${y} ${x+a} ${y}L${x+w-a} ${y}Q${x+w} ${y} ${x+w} ${y+a}L${x+w} ${y+h-b}Q${x+w} ${y+h} ${x+w-b} ${y+h}L${x+b} ${y+h}Q${x} ${y+h} ${x} ${y+h-b}Z" fill="var(--card2)" fill-opacity=".55" stroke="var(--bd)" stroke-width=".8"/>`,
  px0=X(3),px1=X(61),pw=px1-px0,xm=(px0+px1)/2;
  s+=pz(px0,Y(-20)-13,pw,Y(0)-Y(-20)+13,16,0)+pz(px0,Y(4),pw,Y(24)-Y(4)+13,0,16);
- [[1,7,17],[1,19,27],[64,7,17],[64,19,27]].forEach(([cx,a,b])=>{s+=pn(X(cx)-17,Y(a)-10,34,Y(b)-Y(a)+21,10)});
+ [[1,7-DY,17-DY],[1,19-DY,27-DY],[64,7-DY,17-DY],[64,19-DY,27-DY]].forEach(([cx,a,b])=>{s+=pn(X(cx)-17,Y(a)-10,34,Y(b)-Y(a)+21,10)});
  s+=ln(0,'var(--tray)',7,.14)+ln(0,'var(--tray)',1.6,.7);
  const rk=(n,cx,cy,lab,att)=>{const sel=[A,B].some(o=>o.node===n);return(sel?`<rect x="${X(cx)-12}" y="${Y(cy)-11}" width="24" height="22" rx="6" fill="none" stroke="var(--sel)" stroke-width="1.5" opacity=".55"/>`:'')+`<g class="rk" ${att}><rect x="${X(cx)-10}" y="${Y(cy)-8}" width="20" height="16" rx="4" fill="${sel?'var(--sel)':'var(--rack)'}" stroke="var(--bd)" stroke-width=".5"/><text x="${X(cx)}" y="${Y(cy)+3.5}" font-size="9.5" text-anchor="middle" fill="${sel?'#fff':'var(--tx)'}">${lab}</text></g>`};
  TCOL.forEach((c,j)=>{const i=j+1,cx=c+(i%2?-1:1);
   {const hp=y=>`<rect x="${X(cx)-11}" y="${y-7}" width="22" height="14" rx="7" fill="var(--card)" stroke="var(--bd)" stroke-width=".6"/><text x="${X(cx)}" y="${y+3}" font-size="8" font-weight="600" text-anchor="middle" fill="var(--mut)">R${i}</text>`;s+=hp(Y(-20))+hp(Y(24))}
   for(let k=1;k<=NK;k++){s+=rk('Z1_'+i+'_'+k,cx,-k,k,`data-z="1" data-r="${i}" data-k="${k}"`)+rk('Z2_'+i+'_'+k,cx,4+k,k,`data-z="2" data-r="${i}" data-k="${k}"`)}});
- [['A',1],['B',64]].forEach(([sd,cx])=>{for(let n=1;n<=10;n++)s+=rk('N'+sd+n,cx,7+n,n,`data-t="N${sd}" data-n="${n}"`);for(let n=1;n<=8;n++)s+=rk('T'+sd+n,cx,19+n,n,`data-t="T${sd}" data-n="${n}"`);
-  s+=`<text x="${X(cx)}" y="${Y(7)+3}" font-size="9" font-weight="600" text-anchor="middle" fill="var(--mut)">Net-${sd}</text><text x="${X(cx)}" y="${Y(19)+3}" font-size="9" font-weight="600" text-anchor="middle" fill="var(--mut)">Tele-${sd}</text>`});
+ [['A',1],['B',64]].forEach(([sd,cx])=>{for(let n=1;n<=10;n++)s+=rk('N'+sd+n,cx,7+n-DY,n,`data-t="N${sd}" data-n="${n}"`);for(let n=1;n<=8;n++)s+=rk('T'+sd+n,cx,19+n-DY,n,`data-t="T${sd}" data-n="${n}"`);
+  s+=`<text x="${X(cx)}" y="${Y(7-DY)+3}" font-size="9" font-weight="600" text-anchor="middle" fill="var(--mut)">Net-${sd}</text><text x="${X(cx)}" y="${Y(19-DY)+3}" font-size="9" font-weight="600" text-anchor="middle" fill="var(--mut)">Tele-${sd}</text>`});
  {const zp=(y,t,up)=>`<rect x="${xm-42}" y="${y-10}" width="84" height="20" rx="10" fill="var(--card)" stroke="var(--bd)" stroke-width=".8"/><path d="M${xm-30} ${y+(up?2:-2)}l4 ${up?-4:4}l4 ${up?4:-4}" fill="none" stroke="var(--lime2)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="${xm+8}" y="${y+3.7}" font-size="10.5" font-weight="600" text-anchor="middle" fill="var(--tx)">${t}</text>`;s+=zp(Y(2)-12,'Zone 01',1)+zp(Y(2)+12,'Zone 02',0)}
  const out=h=>{$('map').innerHTML=lay(s);bind();$('tot').textContent='–';$('rec').textContent='';$('route').textContent='';$('bd').innerHTML='';$('wn').textContent=h||''};
  if(A.e||B.e)return out(A.e||B.e);
  if(A.node===B.node)return out('เลือกตำแหน่งต้นทางและปลายทางต่างกัน');
  const R=route(g,A.node,B.node),ir=+$('ir').value||0,sl=0.01,same=(A.z&&B.z&&A.z===B.z&&A.r===B.r)||(A.tele&&B.tele&&A.tele===B.tele&&A.rk>0&&B.rk>0),rl=R.len+(same?P:0),base=rl+ir,sk=same?0:base*sl,tot=base+sk,f=v=>v.toFixed(same?2:1)+' m',fib=$('t').value==='fib';
- {const pp=R.path.map(n=>[X(g.N[n][0]),Y(g.N[n][1])]),a0=pp[0],a1=pp[pp.length-1];
+ {const sh=n=>/^(LS|RS|LK|RK|[NT][AB]\d+)$/.test(n)?DY:0,pth=R.path.filter((n,i,a)=>!((n==='BL'||n==='BR')&&/^T[LR]$/.test(a[i-1]||'')&&/^[LR]K$/.test(a[i+1]||''))),pp=pth.map(n=>[X(g.N[n][0]),Y(g.N[n][1]-sh(n))]),a0=pp[0],a1=pp[pp.length-1];
   s+=rt(pp)+`<circle cx="${a0[0]}" cy="${a0[1]}" r="4.5" fill="var(--bg)" stroke="var(--path)" stroke-width="2"/><circle cx="${a1[0]}" cy="${a1[1]}" r="4.5" fill="var(--path)" stroke="var(--bg)" stroke-width="1.5"/>`}
  out();const std=STD.find(v=>v>=+tot.toFixed(same?2:1)),lb=o=>o.tele?(o.tele[0]==='T'?'Tele-':'Net-')+o.tele[1]+(o.rk?'-'+pad(o.rk):''):`${pad(o.z)}-${pad(o.r)}-${pad(o.k)}`;
  $('tot').textContent=f(tot);$('rec').textContent=std?`แนะนำสายสำเร็จรูป ${std} m`:'เกินสายมาตรฐาน — สั่งตัดตามสั่ง';
