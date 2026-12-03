@@ -334,20 +334,22 @@ function sheetFuel(wb, C) {
 /* ───────────────────────── 4/5) น้ำหนัก + U ───────────────────────── */
 function weightModel(ph, C) {
   const { S } = C, WD = root.WEIGHT_DATA || {}, PD = WD.phases && WD.phases[ph], R = (S.cap && S.cap[ph] && S.cap[ph].R) || [];
-  const U = {}, N = {}, nets = {};
+  const U = {}, N = {}, nets = {}, W = {}, WN = {};
+  const wt = r => Math.round((Array.isArray(r.dv) ? r.dv.reduce((a, v) => a + (Number(v[6]) || 0), 0) : 0) * 100) / 100;
   R.forEach(r => {
     if (r.zone === NTZ) {
       const s = (r.id + ' ' + r.name).toUpperCase(), g = /TEL/.test(s) ? 'Telecom' : 'Network', q = /(?:NET|TEL)[A-Z]*[-_ ]?([AB12])(?![A-Z])/.exec(s);
       if (!q) return; const n = r.n || +((/(\d+)\D*$/.exec(r.id) || [])[1]);
-      N[g + ((q[1] === 'A' || q[1] === '1') ? 1 : 2) + '|' + n] = r.u || 0; (nets[g + ((q[1] === 'A' || q[1] === '1') ? 1 : 2)] = nets[g + ((q[1] === 'A' || q[1] === '1') ? 1 : 2)] || []).push(n); return;
+      N[g + ((q[1] === 'A' || q[1] === '1') ? 1 : 2) + '|' + n] = r.u || 0; WN[g + ((q[1] === 'A' || q[1] === '1') ? 1 : 2) + '|' + n] = wt(r); (nets[g + ((q[1] === 'A' || q[1] === '1') ? 1 : 2)] = nets[g + ((q[1] === 'A' || q[1] === '1') ? 1 : 2)] || []).push(n); return;
     }
-    const rw = rowNo(r); if (rw != null) U[zkey(r.zone) + '|' + rw + '|' + r.n] = r.u || 0;
+    const rw = rowNo(r); if (rw != null) { U[zkey(r.zone) + '|' + rw + '|' + r.n] = r.u || 0; W[zkey(r.zone) + '|' + rw + '|' + r.n] = wt(r); }
   });
+  const live = R.length > 0 && R.some(r => Array.isArray(r.dv));   // มีข้อมูลสด → ใช้ val รวมแทนตัวเลขใน weight-data.js
   let zones, extra, hasW = !!PD;
   if (PD) {
     zones = PD.zones.map(z => { const full = Array.from({ length: 12 }, (_, i) => i + 1);
-      return { name: z.name, rows: full, racks: z.racks.map(rk => [rk[0], full.map(n => { const i = z.rows.indexOf(n); return i < 0 ? 0 : rk[1][i]; })]) }; });
-    extra = (PD.extra || []).map(e => ({ name: e.name, w: e.v }));
+      return { name: z.name, rows: full, racks: z.racks.map(rk => [rk[0], full.map(n => { if (live) return W[zkey(z.name) + '|' + n + '|' + (rk[0] === 'Patch' ? 1 : rk[0])] || 0; const i = z.rows.indexOf(n); return i < 0 ? 0 : rk[1][i]; })]) }; });
+    extra = (PD.extra || []).map(e => ({ name: e.name, w: (live && Object.keys(WN).length) ? e.v.map((_, i) => WN[zkey(e.name) + '|' + (i + 1)] || 0) : e.v }));
   } else {
     const by = {}; R.forEach(r => { if (r.zone === NTZ) return; const rw = rowNo(r); if (rw == null) return; (by[r.zone] = by[r.zone] || []).push({ rw, n: r.n }); });
     zones = Object.keys(by).sort(natural).map(zn => { const rows = [...new Set(by[zn].map(x => x.rw))].sort((a, b) => a - b), ns = [...new Set(by[zn].map(x => x.n))].sort((a, b) => a - b);
