@@ -88,16 +88,23 @@ function powerOf(r) {
     if (!d || d.empty || !d.racks) return null;
     const o = d.racks[r.id], lim = Object.assign({ warn: 80, crit: 100 }, d.limits || {});
     if (!o) return { none: true, ts: d.ts || '', lim };
-    const src = (o.src || []).map(s => ({ id: s.id, fam: s.phase || '', a: s.a == null ? null : +s.a, kw: +s.kw || 0 }))
-      .concat((o.miss || []).map(id => ({ id, fam: (/-\d([AB])\d-/.exec(id) || [])[1] || '', a: null, kw: 0 })))
+    const src = (o.src || []).map(s => ({ id: s.id, fam: s.phase || '', a: s.a == null ? null : +s.a, kw: +s.kw || 0, k: s.k == null ? 1 : +s.k }))
+      .concat((o.miss || []).map(id => ({ id, fam: (/-\d([AB])\d-/.exec(id) || [])[1] || '', a: null, kw: 0, k: 1 })))
       .sort((x, y) => x.fam < y.fam ? -1 : x.fam > y.fam ? 1 : natural(x.id, y.id));
-    return { kw: +o.kw || 0, a: +o.a || 0, A: +o.A || 0, B: +o.B || 0, cap: +o.cap || 0, pct: o.pct == null ? null : +o.pct, src, ts: d.ts || '', lim };
+    // Quota = Σ (14.4 A × สัดส่วนที่ Rack ใช้ต่อ Source) → 2 Source = 28.8 A (ไม่ใช่ kW) · kW = A × 230 V
+    const L = +lim.limit || 14.4, capA = src.reduce((t, x) => t + L * x.k, 0);
+    const eff = 230, a = +o.a || 0;
+    return { kw: +o.kw || 0, a, A: +o.A || 0, B: +o.B || 0, L, capA, capKw: capA * eff / 1000, cap: capA, eff,
+      pct: capA > 0 ? a / capA * 100 : null, own: src.every(x => x.k === 1), src, ts: d.ts || '', lim };
   } catch (_) { return null; }
 }
 const ensurePower = () => {            // โหลดข้อมูลไฟฟ้าก่อน Export (ถ้ายังไม่เคยเปิดหน้า ⚡) · รอไม่เกิน 8 วินาที
   const rp = window.RackPower; if (!rp || !rp.ensure) return Promise.resolve();
   return Promise.race([Promise.resolve(rp.ensure()).catch(() => null), new Promise(ok => setTimeout(ok, 8000))]);
 };
+const qTxt = p => 'Quota ' + nf(p.capKw) + ' kW (' + nf(p.capA, 1) + ' A' + (p.own ? ' = ' + p.src.length + ' Source × ' + nf(p.L, 1) + ' A' : '') + ')';
+const sPct = (p, x) => x.a == null ? null : x.a / p.L * 100;                 // % ของ Design (14.4 A) ต่อ Source
+const sLv = (p, v) => v == null ? 'na' : v >= p.lim.crit ? 'rd' : v >= p.lim.warn ? 'yl' : 'gr';
 const pwLv = p => p.pct == null ? 'na' : p.pct >= p.lim.crit ? 'rd' : p.pct >= p.lim.warn ? 'yl' : 'gr';
 const PWX = { rd: { bg: 'FDE2E4', fg: 'B42318', c: '#E5484D' }, yl: { bg: 'FFF3C4', fg: '8A6100', c: '#E0A800' }, gr: { bg: 'D9F5E8', fg: '0B6B47', c: '#14906B' }, na: { bg: 'EEF2FB', fg: '4A5875', c: '#6B7A99' } };
 
@@ -165,7 +172,7 @@ function sheetFace(wb, m, nm) {
   { const p = m.pwr;   // แถวไฟฟ้า
     if (p && !p.none) {
       const L = PWX[pwLv(p)];
-      blk(ws, 6, 1, 6, N, '⚡ ไฟฟ้าที่ใช้ ' + nf(p.kw) + ' kW · ' + nf(p.a, 1) + ' A' + (p.cap ? '   |   Quota ' + nf(p.cap, 1) + ' kW (' + nf(p.pct, 0) + '%)' : '') +
+      blk(ws, 6, 1, 6, N, '⚡ ไฟฟ้าที่ใช้ ' + nf(p.kw) + ' kW · ' + nf(p.a, 1) + ' A' + (p.capA ? '   |   ' + qTxt(p) + ' · ใช้ ' + nf(p.pct, 0) + '%' : '') +
         '   |   ฝั่ง A ' + nf(p.A) + ' / ฝั่ง B ' + nf(p.B) + ' kW   |   ' + p.src.length + ' Source' + (p.ts ? '   |   ข้อมูล ' + tsTxt(p.ts) : ''), { bg: L.bg, fg: L.fg, sz: 10, b: 1, ind: 1, s: true });
       ws.getRow(6).height = 22;
     } else {
@@ -210,6 +217,25 @@ function sheetFace(wb, m, nm) {
   const lgd = (c1, c2, t, k) => blk(ws, LG, c1, LG, c2, t, { bg: DEV[k].base, sz: 9, fg: DEV[k].fg, b: 1, h: 'center', s: true, bd: k === 'O' ? xbox(DEV.O.line, 'dashed') : xbox(DEV[k].line) });
   lgd(2, 4, '● Dual', 'D'); lgd(5, 5, '● Single', 'S'); lgd(6, 6, 'ไม่ ON', 'O'); blk(ws, LG, 7, LG, 10, 'ว่าง', { bg: EMP, sz: 8, fg: '8E9BC0', h: 'center', bd: xbox(GRID) });
   let nr = LG + 2;
+  if (m.pwr && !m.pwr.none && m.pwr.src.length) {   // ไฟฟ้าแยกตาม Source (หน้าแรก)
+    const p = m.pwr, BDs = xbox('C9D2E6'), H = { bg: '1F3A8A', fg: 'FFFFFF', b: 1, h: 'center', sz: 9, bd: BDs };
+    blk(ws, nr, 2, nr, 9, '⚡ การใช้ไฟฟ้าแยกตาม Source · Quota ' + nf(p.L, 1) + ' A ต่อ Source', { bg: 'DCE6FF', fg: '1F3A8A', b: 1, sz: 10, ind: 1 }); ws.getRow(nr).height = 22; nr++;
+    blk(ws, nr, 2, nr, 4, 'Source (รหัสเบรกเกอร์)', H); blk(ws, nr, 5, nr, 5, 'กระแส (A) · % ของ ' + nf(p.L, 1) + ' A', H); blk(ws, nr, 6, nr, 6, 'ฝั่ง', H); blk(ws, nr, 7, nr, 9, 'กำลัง (kW)', H); ws.getRow(nr).height = 20; nr++;
+    p.src.forEach((x, i) => {
+      const pc = sPct(p, x), lv = PWX[sLv(p, pc)], z = i % 2 ? 'F7F9FD' : 'FFFFFF'; ws.getRow(nr).height = 19;
+      blk(ws, nr, 2, nr, 4, srcShort(x.id) + '   ' + x.id + (x.k < 1 ? '  (ใช้ร่วม — ' + nf(x.k * 100, 0) + '%)' : ''), { bg: z, bd: BDs, b: 1, sz: 9, ind: 1, s: true });
+      blk(ws, nr, 5, nr, 5, pc == null ? 'ไม่มีค่าในไฟล์' : nf(x.a, 1) + ' A · ' + nf(pc, 0) + '%', { bg: pc == null ? 'FFF3C4' : lv.bg, fg: pc == null ? '8A6100' : lv.fg, bd: BDs, b: 1, sz: 9, h: 'center' });
+      blk(ws, nr, 6, nr, 6, x.fam ? 'ฝั่ง ' + x.fam : '-', { bg: z, bd: BDs, sz: 9, h: 'center' });
+      blk(ws, nr, 7, nr, 9, pc == null ? '–' : x.kw, { bg: z, bd: BDs, sz: 9, b: 1, h: 'center' }); if (pc != null) ws.getCell(nr, 7).numFmt = '#,##0.00';
+      nr++;
+    });
+    ws.getRow(nr).height = 21;
+    blk(ws, nr, 2, nr, 4, 'รวมทั้ง Rack · ' + qTxt(p), { bg: PWX[pwLv(p)].bg, fg: PWX[pwLv(p)].fg, bd: BDs, b: 1, sz: 9, ind: 1, s: true });
+    blk(ws, nr, 5, nr, 5, nf(p.a, 1) + ' A · ' + (p.pct == null ? '–' : nf(p.pct, 0) + '%'), { bg: PWX[pwLv(p)].bg, fg: PWX[pwLv(p)].fg, bd: BDs, b: 1, sz: 9, h: 'center' });
+    blk(ws, nr, 6, nr, 6, 'A ' + nf(p.A) + ' / B ' + nf(p.B), { bg: PWX[pwLv(p)].bg, fg: PWX[pwLv(p)].fg, bd: BDs, sz: 8, h: 'center', s: true });
+    blk(ws, nr, 7, nr, 9, p.kw, { bg: PWX[pwLv(p)].bg, fg: PWX[pwLv(p)].fg, bd: BDs, b: 1, sz: 9, h: 'center' }); ws.getCell(nr, 7).numFmt = '#,##0.00';
+    nr += 2;
+  }
   const note = (t, fg, bg) => { blk(ws, nr, 1, nr, N, t, { bg, sz: 9, fg, w: true, ind: 1, v: 'top' }); ws.getRow(nr).height = Math.max(18, 14 * Math.ceil(t.length / 78) + 6); nr++; };
   if (m.note) note('หมายเหตุ: ' + m.note, '4A5875', 'EEF2FB');
   if (m.overlap) note('⚠ พบเครื่องที่ช่อง U ซ้อนทับกัน ' + m.overlap + ' รายการ — ภาพแสดงเฉพาะส่วนที่ไม่ซ้อน (ดูตำแหน่งจริงในชีต "รายการเครื่อง")', '8A6100', 'FFF3C4');
@@ -238,7 +264,7 @@ function sheetList(wb, m, nm) {
   if (m.pwr && !m.pwr.none) {
     const p = m.pwr, L = PWX[pwLv(p)];
     kv('กำลังไฟที่ใช้', nf(p.kw) + ' kW  (' + nf(p.a, 1) + ' A)', { bg: L.bg, fg: L.fg, b: 1 });
-    kv('Quota', p.cap ? nf(p.cap, 1) + ' kW' : '-'); if (p.cap) kv('ใช้ไป % ของ Quota', nf(p.pct, 0) + ' %', { fg: L.fg, b: 1 });
+    kv('Quota', p.capA ? qTxt(p).replace(/^Quota /, '') : '-'); if (p.capA) kv('ใช้ไป % ของ Quota', nf(p.pct, 0) + ' %', { fg: L.fg, b: 1 });
     kv('kW ฝั่ง A / ฝั่ง B', nf(p.A) + ' / ' + nf(p.B)); if (p.ts) kv('ข้อมูลไฟฟ้า ณ', tsTxt(p.ts));
   } else kv('กำลังไฟที่ใช้', m.pwr ? 'ไม่พบข้อมูล Rack นี้ในไฟล์ล่าสุด' : 'ยังไม่มีข้อมูลไฟฟ้า', { fg: '8A6100' });
   if (m.note) { blk(ws, row, 1, row, 3, 'หมายเหตุ', { bg: 'EEF2FB', b: 1, bd: BD, ind: 1, sz: 10, v: 'top' }); blk(ws, row, 4, row, N, m.note, { bd: BD, ind: 1, sz: 10, w: true, v: 'top' }); ws.getRow(row).height = Math.max(21, 15 * Math.ceil(m.note.length / 85) + 6); row++; }
@@ -296,7 +322,7 @@ function powerRows(ws, m, row, BD, HDR, N) {
   ws.getRow(row).height = 22;
   blk(ws, row, 1, row, 5, 'รวมทั้ง Rack (ฝั่ง A ' + nf(p.A) + ' kW · ฝั่ง B ' + nf(p.B) + ' kW)', { bg: 'EEF2FB', bd: BD, b: 1, ind: 1 });
   num(6, p.a, { bg: 'EEF2FB', bd: BD, h: 'center', b: 1 }); num(7, p.kw, { bg: 'EEF2FB', bd: BD, h: 'center', b: 1 });
-  blk(ws, row, 8, row, 8, p.cap ? 'Quota ' + nf(p.cap, 1) + ' kW · ใช้ ' + nf(p.pct, 0) + '%' : 'ยังไม่ได้ตั้ง Quota', { bg: PWX[pwLv(p)].bg, fg: PWX[pwLv(p)].fg, bd: BD, ind: 1, b: 1, sz: 9 });
+  blk(ws, row, 8, row, 8, p.capA ? qTxt(p) + ' · ใช้ ' + nf(p.pct, 0) + '%' : 'ไม่มี Source', { bg: PWX[pwLv(p)].bg, fg: PWX[pwLv(p)].fg, bd: BD, ind: 1, b: 1, sz: 9 });
   return row + 2;
 }
 
@@ -311,8 +337,8 @@ function sheetSource(wb, ms) {
   const ts = has.map(m => m.pwr.ts).filter(Boolean).sort().pop();
   blk(ws, 1, 1, 1, N, 'การใช้ไฟฟ้าแยกตาม Source (เบรกเกอร์) · ' + has.length + ' Rack', { bg: '0A1230', sz: 16, fg: 'FFFFFF', b: 1, ind: 1 }); ws.getRow(1).height = 34;
   blk(ws, 2, 1, 2, N, has[0].brand + ' · สร้างเมื่อ ' + has[0].when + (ts ? ' · ข้อมูลไฟฟ้า ณ ' + tsTxt(ts) : ''), { bg: '12306B', sz: 9, fg: 'A9B8DD', ind: 1 }); ws.getRow(2).height = 20;
-  blk(ws, 3, 1, 3, N, '1 แถว = 1 Source ของ 1 Rack · ใช้ตัวกรองหัวตารางเลือกดูเฉพาะ Rack / ฝั่ง / Source ได้ · % ของ Rack = kW ของ Source ÷ kW รวมของ Rack', { sz: 9, fg: '6B7A99', ind: 1 }); ws.getRow(3).height = 18;
-  const hr = 4; ['#', 'Rack', 'ลูกค้า', 'โซน / แถว', 'Source', 'รหัสเบรกเกอร์', 'ฝั่ง', 'กระแส (A)', 'กำลัง (kW)', '% ของ Rack', 'หมายเหตุ']
+  blk(ws, 3, 1, 3, N, '1 แถว = 1 Source ของ 1 Rack · ใช้ตัวกรองหัวตารางเลือกดูเฉพาะ Rack / ฝั่ง / Source ได้ · % ของ ' + nf(has[0].pwr.L, 1) + ' A = กระแสของ Source ÷ Quota ต่อ Source (ไม่ใช่ kW) · Quota ของ Rack = Σ (' + nf(has[0].pwr.L, 1) + ' A × สัดส่วนที่ Rack ใช้)', { sz: 9, fg: '6B7A99', ind: 1 }); ws.getRow(3).height = 18;
+  const hr = 4; ['#', 'Rack', 'ลูกค้า', 'โซน / แถว', 'Source', 'รหัสเบรกเกอร์', 'ฝั่ง', 'กระแส (A)', 'กำลัง (kW)', '% ของ ' + nf(has[0].pwr.L, 1) + ' A', 'หมายเหตุ']
     .forEach((t, i) => blk(ws, hr, i + 1, hr, i + 1, t, HDR)); ws.getRow(hr).height = 26;
   let row = hr + 1, n = 0, tA = 0, tK = 0;
   const num = (c, v, o, f) => { const x = blk(ws, row, c, row, c, v, o); if (typeof v === 'number') x.numFmt = f || '#,##0.00'; };
@@ -329,14 +355,14 @@ function sheetSource(wb, ms) {
       blk(ws, row, 7, row, 7, sr.fam ? 'ฝั่ง ' + sr.fam : '-', { bg: z, bd: BD, h: 'center' });
       num(8, miss ? '–' : sr.a, { bg: z, bd: BD, h: 'center' }, '#,##0.0');
       num(9, miss ? '–' : sr.kw, { bg: z, bd: BD, h: 'center', b: 1 });
-      num(10, miss || !p.kw ? '–' : sr.kw / p.kw, { bg: z, bd: BD, h: 'center' }, '0%');
+      num(10, miss ? '–' : sr.a / p.L, { bg: z, bd: BD, h: 'center', b: 1 }, '0%');
       blk(ws, row, 11, row, 11, miss ? 'ไม่มีค่าในไฟล์' : dead ? '0 A — ตรวจว่า feed ขาดหรือไม่' : '', { bg: miss || dead ? 'FFF3C4' : z, bd: BD, ind: 1, fg: '8A6100', sz: 9 });
-      if (!miss) { tA += sr.a; tK += sr.kw; } row++;
+      if (!miss) { tA += sr.a * sr.k; tK += sr.kw * sr.k; } row++;
     });
   });
   ws.autoFilter = { from: { row: hr, column: 1 }, to: { row: row - 1, column: N } };
   ws.getRow(row).height = 24;
-  blk(ws, row, 1, row, 7, 'รวมทุก Source ที่แสดง', { bg: 'EEF2FB', bd: BD, b: 1, ind: 1 });
+  blk(ws, row, 1, row, 7, 'รวมทุก Rack (คิดตามสัดส่วนที่แต่ละ Rack ใช้)', { bg: 'EEF2FB', bd: BD, b: 1, ind: 1 });
   num(8, tA, { bg: 'EEF2FB', bd: BD, h: 'center', b: 1 }, '#,##0.0'); num(9, tK, { bg: 'EEF2FB', bd: BD, h: 'center', b: 1 });
   blk(ws, row, 10, row, 11, '', { bg: 'EEF2FB', bd: BD });
 }
@@ -352,7 +378,7 @@ function sheetSummary(wb, ms) {
   blk(ws, 1, 1, 1, 14, 'สรุป Face Rack ' + ms.length + ' Rack', { bg: '0A1230', sz: 16, fg: 'FFFFFF', b: 1, ind: 1 }); ws.getRow(1).height = 34;
   const BD = xbox('C9D2E6');
   ['#', 'Rack', 'ลูกค้า', 'โซน / แถว', 'เครื่อง', 'U ใช้', 'U ว่าง', 'S/N', 'สถานะ', 'กำลังไฟ (kW)', '% Quota', 'ฝั่ง A (kW)', 'ฝั่ง B (kW)', 'จำนวน Source'].forEach((h, i) => blk(ws, 3, i + 1, 3, i + 1, h, { bg: '1F3A8A', fg: 'FFFFFF', b: 1, h: 'center', bd: BD, sz: 10 }));
-  ms.forEach((m, i) => [i + 1, m.r.name, m.cust, m.zr, m.devs.length, m.used, m.free, m.nSn, m.stLabel, m.pwr && !m.pwr.none ? Math.round(m.pwr.kw * 100) / 100 : '–', m.pwr && !m.pwr.none && m.pwr.cap ? Math.round(m.pwr.pct) + '%' : '–',
+  ms.forEach((m, i) => [i + 1, m.r.name, m.cust, m.zr, m.devs.length, m.used, m.free, m.nSn, m.stLabel, m.pwr && !m.pwr.none ? Math.round(m.pwr.kw * 100) / 100 : '–', m.pwr && !m.pwr.none && m.pwr.capA ? Math.round(m.pwr.pct) + '%' : '–',
     m.pwr && !m.pwr.none ? Math.round(m.pwr.A * 100) / 100 : '–', m.pwr && !m.pwr.none ? Math.round(m.pwr.B * 100) / 100 : '–', m.pwr && !m.pwr.none ? m.pwr.src.length : '–'].forEach((v, c) =>
     blk(ws, 4 + i, c + 1, 4 + i, c + 1, v, { bd: BD, sz: 10, h: c === 1 || c === 2 || c === 3 || c === 8 ? 'left' : 'center', bg: i % 2 ? 'F6F8FD' : 'FFFFFF' })));
 }
@@ -572,8 +598,10 @@ function pageMain(c, m, pg, pgs) {
   tx(c, 'U' + NU, RX + 14, cy + 68, { f: fnt(500, 8.5, LA), c: '#8593B0' }); tx(c, 'U1', RX + RW - 14, cy + 68, { f: fnt(500, 8.5, LA), c: '#8593B0', a: 'right' });
   tx(c, 'ใช้ ' + m.used + ' U · ว่าง ' + m.free + ' U', RX + RW / 2, cy + 68, { f: fnt(500, 9.5), c: '#6B7A99', a: 'center' });
   cy += 98;
-  // กำลังไฟฟ้าที่ใช้ (kW / A / Quota)
-  { const p = m.pwr, ok = p && !p.none, ph = ok ? 112 : 58, L = ok ? PWX[pwLv(p)] : null;
+  // กำลังไฟฟ้าที่ใช้ (kW / A / Quota) + แยกตาม Source
+  { const p = m.pwr, ok = p && !p.none, L = ok ? PWX[pwLv(p)] : null;
+    const SN = ok ? Math.min(SRC_P1, p.src.length) : 0, more = ok ? p.src.length - SN : 0;
+    const ph = ok ? 112 + (SN ? 30 + SN * 21 : 0) + (more ? 20 : 0) : 58;
     card(c, RX, cy, RW, ph); secTitle(c, 'กำลังไฟฟ้าที่ใช้', RX + 14, cy + 22);
     if (!ok) tx(c, p ? 'ไม่พบข้อมูลไฟฟ้าของ Rack นี้ในไฟล์ล่าสุด' : 'ยังไม่มีข้อมูลไฟฟ้า', RX + 14, cy + 44, { f: fnt(400, 10.5), c: '#8593B0' });
     else {
@@ -581,13 +609,29 @@ function pageMain(c, m, pg, pgs) {
       const big = nf(p.kw, 2), bf = fnt(800, 26, LA); tx(c, big, RX + 14, cy + 52, { f: bf, c: L.c }); tx(c, 'kW', RX + 18 + tw(c, big, bf), cy + 56, { f: fnt(500, 11), c: '#6B7A99' });
       tx(c, nf(p.a, 1) + ' A', RX + RW - 14, cy + 54, { f: fnt(700, 14, LA), c: '#4A5875', a: 'right' });
       rr(c, RX + 14, cy + 66, RW - 28, 10, 5); c.fillStyle = '#E8EDF7'; c.fill();
-      if (p.cap > 0) { c.save(); rr(c, RX + 14, cy + 66, RW - 28, 10, 5); c.clip(); c.fillStyle = L.c; c.fillRect(RX + 14, cy + 66, Math.min(p.kw / p.cap, 1) * (RW - 28), 10); c.restore(); }
-      tx(c, p.cap > 0 ? 'Quota ' + nf(p.cap, 1) + ' kW · ใช้ ' + nf(p.pct, 0) + '%' : 'ยังไม่ได้ตั้ง Quota', RX + 14, cy + 92, { f: fnt(600, 10), c: p.cap > 0 ? L.c : '#8593B0' });
-      tx(c, 'A ' + nf(p.A) + ' · B ' + nf(p.B) + ' kW · ' + p.src.length + ' Source', RX + RW - 14, cy + 92, { f: fnt(500, 9.5), c: '#6B7A99', a: 'right' });
+      if (p.capA > 0) { c.save(); rr(c, RX + 14, cy + 66, RW - 28, 10, 5); c.clip(); c.fillStyle = L.c; c.fillRect(RX + 14, cy + 66, Math.min(p.a / p.capA, 1) * (RW - 28), 10); c.restore(); }
+      tx(c, p.capA > 0 ? 'Quota ' + nf(p.capKw) + ' kW · ' + nf(p.capA, 1) + ' A · ใช้ ' + nf(p.pct, 0) + '%' : 'ไม่มี Source', RX + 14, cy + 92, { f: fnt(600, 10), c: p.capA > 0 ? L.c : '#8593B0' });
+      if (SN) {
+        let yy = cy + 106; c.strokeStyle = '#EDF1F9'; c.lineWidth = 1; c.beginPath(); c.moveTo(RX + 14, yy); c.lineTo(RX + RW - 14, yy); c.stroke();
+        tx(c, 'แยกตาม Source · Quota ' + nf(p.L, 1) + ' A', RX + 14, yy + 14, { f: fnt(600, 9.5), c: '#6B7A99' });
+        tx(c, 'A ' + nf(p.A) + ' · B ' + nf(p.B) + ' kW', RX + RW - 14, yy + 14, { f: fnt(500, 9.5, LA), c: '#6B7A99', a: 'right' });
+        p.src.slice(0, SN).forEach((x, i) => {
+          const y2 = yy + 34 + i * 21, pc = sPct(p, x), lv = PWX[sLv(p, pc)];
+          tx(c, srcShort(x.id) + (x.k < 1 ? '*' : ''), RX + 14, y2, { f: fnt(700, 10, LA), c: '#0A1230' });
+          tx(c, x.a == null ? '–' : nf(x.a, 1) + ' A', RX + 126, y2, { f: fnt(500, 10, LA), c: '#2B3A5C', a: 'right' });
+          tx(c, x.a == null ? '–' : nf(x.kw) + ' kW', RX + 184, y2, { f: fnt(700, 10, LA), c: '#0A1230', a: 'right' });
+          if (pc == null) { tx(c, 'ไม่มีในไฟล์', RX + RW - 14, y2, { f: fnt(500, 9), c: '#8A6100', a: 'right' }); return; }
+          const bx = RX + 194; rr(c, bx, y2 - 4, 40, 8, 4); c.fillStyle = '#E8EDF7'; c.fill();
+          c.save(); rr(c, bx, y2 - 4, 40, 8, 4); c.clip(); c.fillStyle = lv.c; c.fillRect(bx, y2 - 4, Math.min(pc / 100, 1) * 40, 8); c.restore();
+          tx(c, nf(pc, 0) + '%', RX + RW - 14, y2, { f: fnt(700, 9.5, LA), c: '#' + lv.fg, a: 'right' });
+        });
+        if (more) tx(c, 'และอีก ' + more + ' Source — ดูครบหน้าถัดไป', RX + 14, yy + 34 + SN * 21 + 2, { f: fnt(500, 9.5), c: '#6B7A99' });
+        else if (p.src.some(x => x.k < 1)) tx(c, '* ใช้ร่วมกับ Rack อื่น — Quota คิดตามสัดส่วนที่ Rack นี้ใช้', RX + 14, yy + 34 + SN * 21 - 8, { f: fnt(400, 8.5), c: '#8593B0' });
+      }
     }
     cy += ph + 12; }
   // แหล่งไฟ UPS
-  const fr = m.feedIds.slice(0, m.pwr && !m.pwr.none ? 6 : 8), extraRow = m.noSrc ? 1 : 0, uh = 24 + 28 + (fr.length + extraRow || 1) * 22;
+  const fr = m.feedIds.slice(0, m.pwr && !m.pwr.none ? 4 : 8), extraRow = m.noSrc ? 1 : 0, uh = 24 + 28 + (fr.length + extraRow || 1) * 22;
   card(c, RX, cy, RW, uh); secTitle(c, 'แหล่งไฟ UPS ที่เสียบ', RX + 14, cy + 22);
   if (!fr.length && !m.noSrc) tx(c, m.devs.length ? 'ไม่มีข้อมูล UPS ของเครื่องใน Rack นี้' : 'ยังไม่มีเครื่องใน Rack นี้', RX + 14, cy + 52, { f: fnt(400, 10.5), c: '#8593B0' });
   const mx = Math.max(1, ...fr.map(u => m.feed[u].S + m.feed[u].D));
@@ -691,9 +735,9 @@ function pageTable(c, m, rows, from, pg, pgs, first) {
 }
 
 /* หน้า "การใช้ไฟฟ้าแยกตาม Source" ท้ายรายงานของแต่ละ Rack (แสดงเมื่อมีข้อมูลไฟฟ้า) */
-const SRC_RH = 24, SRC_COLS = [['#', 34, 'c'], ['Source', 92, 'c'], ['รหัสเบรกเกอร์', 190, 'l'], ['ฝั่ง', 60, 'c'], ['กระแส (A)', 96, 'c'], ['กำลัง (kW)', 96, 'c'], ['% ของ Rack', 154, 'l']];
+const SRC_P1 = 8, SRC_RH = 24, SRC_COLS = [['#', 34, 'c'], ['Source', 92, 'c'], ['รหัสเบรกเกอร์', 190, 'l'], ['ฝั่ง', 60, 'c'], ['กระแส (A)', 96, 'c'], ['กำลัง (kW)', 96, 'c'], ['% ของ 14.4 A', 154, 'l']];
 const SRC_PER = Math.floor((TBL_MAXY - (TBL_Y0 + TBL_HH + 6) - 70) / SRC_RH);
-const srcChunks = m => { const a = m.pwr && !m.pwr.none ? m.pwr.src : [], out = []; for (let i = 0; i < a.length; i += SRC_PER) out.push(a.slice(i, i + SRC_PER)); return out; };
+const srcChunks = m => { const a = m.pwr && !m.pwr.none && m.pwr.src.length > SRC_P1 ? m.pwr.src : [], out = []; for (let i = 0; i < a.length; i += SRC_PER) out.push(a.slice(i, i + SRC_PER)); return out; };
 function pageSource(c, m, rows, from, pg, pgs, last) {
   const p = m.pwr, L = PWX[pwLv(p)];
   pageFrame(c, m, pg, pgs); headerBand(c, m, 112, true);
@@ -706,8 +750,7 @@ function pageSource(c, m, rows, from, pg, pgs, last) {
   y += HH + 4;
   const nrow = rows.length + (last ? 1 : 0);
   card(c, x0, y - 2, 722, nrow * SRC_RH + 4, { r: 8 });
-  const mxKw = Math.max(0.001, ...p.src.map(s => s.kw || 0));
-  rows.forEach((sr, i) => {
+    rows.forEach((sr, i) => {
     const yy = y + i * SRC_RH, mid = yy + SRC_RH / 2, miss = sr.a == null, dead = !miss && sr.a < 0.05;
     if (i % 2) { c.fillStyle = '#F6F8FD'; c.fillRect(x0 + 1, yy, 720, SRC_RH); }
     let x = x0; const cell = (w, fn) => { fn(x, w); x += w; };
@@ -719,9 +762,9 @@ function pageSource(c, m, rows, from, pg, pgs, last) {
     cell(96, (xx, w) => tx(c, miss ? '–' : nf(sr.kw), xx + w / 2, mid, { f: fnt(700, 10.5, LA), c: miss || dead ? '#8A6100' : '#0A1230', a: 'center' }));
     cell(154, (xx, w) => {
       if (miss) { tx(c, 'ไม่มีค่าในไฟล์', xx + 10, mid, { f: fnt(500, 9.5), c: '#8A6100' }); return; }
-      const bw = 80; rr(c, xx + 10, mid - 4, bw, 8, 4); c.fillStyle = '#E8EDF7'; c.fill();
-      c.save(); rr(c, xx + 10, mid - 4, bw, 8, 4); c.clip(); c.fillStyle = L.c; c.fillRect(xx + 10, mid - 4, bw * (sr.kw || 0) / mxKw, 8); c.restore();
-      tx(c, (p.kw ? nf(sr.kw / p.kw * 100, 0) : '0') + '%' + (dead ? ' · 0 A' : ''), xx + 98, mid, { f: fnt(600, 9.5, LA), c: dead ? '#8A6100' : '#4A5875' });
+      const bw = 80, pc = sPct(p, sr), lv = PWX[sLv(p, pc)]; rr(c, xx + 10, mid - 4, bw, 8, 4); c.fillStyle = '#E8EDF7'; c.fill();
+      c.save(); rr(c, xx + 10, mid - 4, bw, 8, 4); c.clip(); c.fillStyle = lv.c; c.fillRect(xx + 10, mid - 4, bw * Math.min(pc / 100, 1), 8); c.restore();
+      tx(c, nf(pc, 0) + '%' + (dead ? ' · 0 A' : ''), xx + 98, mid, { f: fnt(600, 9.5, LA), c: dead ? '#8A6100' : '#' + lv.fg });
     });
   });
   if (last) {
@@ -730,7 +773,7 @@ function pageSource(c, m, rows, from, pg, pgs, last) {
     tx(c, 'รวมทั้ง Rack (ฝั่ง A ' + nf(p.A) + ' · ฝั่ง B ' + nf(p.B) + ' kW)', x0 + 12, mid, { f: fnt(700, 10.5), c: '#0A1230' });
     tx(c, nf(p.a, 1), x0 + 34 + 92 + 190 + 60 + 48, mid, { f: fnt(700, 10.5, LA), c: '#0A1230', a: 'center' });
     tx(c, nf(p.kw), x0 + 34 + 92 + 190 + 60 + 96 + 48, mid, { f: fnt(800, 11, LA), c: L.c, a: 'center' });
-    if (p.cap > 0) tx(c, 'Quota ' + nf(p.cap, 1) + ' kW · ' + nf(p.pct, 0) + '%', x0 + 34 + 92 + 190 + 60 + 96 + 96 + 10, mid, { f: fnt(600, 9.5), c: L.c });
+    if (p.capA > 0) tx(c, 'Quota ' + nf(p.capKw) + ' kW · ' + nf(p.pct, 0) + '%', x0 + 34 + 92 + 190 + 60 + 96 + 96 + 10, mid, { f: fnt(600, 9.5), c: L.c });
   }
 }
 
