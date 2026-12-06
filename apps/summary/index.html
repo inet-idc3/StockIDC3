@@ -38,9 +38,9 @@ button.on{background:linear-gradient(160deg,rgba(255,200,87,.2),rgba(255,200,87,
 .fresh .card{animation:fadeUp .4s ease both}
 @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px}
 .two .card{margin:0}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin-top:10px}
 .tiles3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tile{background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
 .tile b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
@@ -156,6 +156,60 @@ td.ph::before,td.ph::after{display:none}
 .inpbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 4px;padding:8px 8px 8px 14px;border-radius:14px;border:1px solid rgba(255,200,87,.4);background:linear-gradient(90deg,rgba(255,200,87,.14),rgba(255,200,87,.03))}
 .inpbar i{font-style:normal;color:var(--of);font-weight:700}.inpbar span{font-weight:600}.inpbar button{padding:4px 11px;font-size:12.5px}
 .tabs{z-index:50}
+
+/* ===== Mobile layout fix (โทรศัพท์) ===== */
+html,body{overflow-x:hidden;max-width:100%}
+.cl{gap:8px;flex-wrap:wrap}.cl span{min-width:0}
+.pue-row>div:first-child{min-width:0;flex:1 1 140px}
+@media(max-width:640px){
+  #app{padding:12px 10px calc(28px + env(safe-area-inset-bottom,0px))}
+  h2{font-size:20px}
+  h3{margin:22px 0 10px;font-size:15px}
+  .card{padding:12px;border-radius:18px;margin:8px 0}
+  .card.pc,.card.fc,.card.oc{overflow:hidden}
+  /* หัวหน้า: ปุ่มเต็มความกว้าง */
+  .top{flex-direction:column;align-items:stretch;gap:8px}
+  .top>.row{width:100%;flex-wrap:nowrap}.top>.row button{flex:1;padding:8px 6px;white-space:nowrap}
+  /* แท็บ + เมนู + */
+  .tabs{width:100%;gap:3px;padding:3px}
+  .tabs button{padding:7px 10px;font-size:13px;flex:1 1 auto}
+  .tabs .plus{flex:0 0 34px}
+  .menu{left:0;right:0;min-width:0;width:auto}
+  .seg{max-width:100%}.seg button{padding:5px 9px}
+  /* การ์ด Phase: PUE + วงแหวน */
+  .pue-row{flex-wrap:nowrap;align-items:center;gap:8px}
+  .card.pc .pue-side{flex:0 0 auto}
+  .card.pc .pue-side svg.ring{width:80px;height:80px}
+  .big{font-size:32px}
+  /* ช่องตัวเลข */
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tile.hero{grid-column:1/-1}
+  .tile b{font-size:18px}.tile span{font-size:11.5px;line-height:1.3}
+  .tiles3{grid-template-columns:1fr}
+  .tiles3 .tile{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px}
+  .tiles3 .tile b{font-size:17px;white-space:nowrap}
+  /* ตาราง */
+  table{font-size:12px}th,td{padding:6px 7px}
+  th{font-size:11px}
+  .ftb th,.ftb td{padding:6px 9px}
+  .ctb{font-size:12px;min-width:900px}
+  .ctb td.rm{min-width:150px}
+  /* กราฟ: เลื่อนซ้าย-ขวาในกรอบ ไม่ล้นหน้า */
+  .scroll{max-width:100%}
+  .scroll>svg{min-width:620px!important}
+  .lg{gap:6px 12px}
+  .cr{padding:10px 0}
+  /* ฟอร์ม: 16px กัน iOS ซูมแล้วเลย์เอาต์เพี้ยน */
+  input[type=text],input[type=number],input[type=date]{font-size:16px;min-width:0}
+  .drop{padding:20px 12px}
+  .inpbar{padding:8px 8px 8px 12px}
+  #wt{padding:0 10px 28px!important;margin-top:-18px!important}
+}
+@media(max-width:380px){
+  .kpi b{font-size:19px}.big{font-size:28px}
+  .card.pc .pue-side svg.ring{width:68px;height:68px}
+  .tabs button{padding:7px 8px;font-size:12.5px}
+}
 </style>
 </head>
 <body>
