@@ -110,7 +110,6 @@ function build(h) {
 
   /* ── Three.js ── */
   const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'low-power' });
-  rd.toneMapping = THREE.ACESFilmicToneMapping; rd.toneMappingExposure = 1.06; rd.outputEncoding = THREE.sRGBEncoding;
   rd.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 2));
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x050a18); sc.fog = new THREE.Fog(0x050a18, 280, 760);
   const cam = new THREE.PerspectiveCamera(40, 1, .5, 1100);

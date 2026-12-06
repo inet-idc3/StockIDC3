@@ -750,9 +750,9 @@ window.H3Site = function (THREE, cfg) {
 
   /* ช่วงเวลา: day | dusk | night  (hs/hg/hi = แสงฟ้า/พื้น · sun/si/sd = แสงอาทิตย์/จันทร์ · glass = สีกระจก/หน้าต่าง · pool/halo = แสงเสาไฟ) */
   const TOD = {
-    day: { top: 0x3f78c8, mid: 0x80b2e8, hor: 0xd9e5ef, fog: 0xc9d9e6, fn: 240, ff: 900, hs: 0xe2eeff, hg: 0x9a9582, hi: .6, sun: 0xfff0d8, si: .78, sd: [-.45, .72, .5], glass: 0x58788f, gc: 0xbfd0e2, go: 0, lampC: 0x8a8f96, pool: 0, halo: 0, stars: 0, cloud: .95, cloudC: 0xffffff, mtn: 0x8da6c6, sunVis: 1 },
-    dusk: { top: 0x0b1736, mid: 0x2e4a7d, hor: 0xc88d74, fog: 0x566482, fn: 165, ff: 860, hs: 0xb6c8f2, hg: 0x33384d, hi: .82, sun: 0xffcfa3, si: .52, sd: [-.55, .38, .55], glass: 0xf5d49a, gc: 0x222c40, go: .9, lampC: 0xffe2b0, pool: .55, halo: .85, stars: .4, cloud: .42, cloudC: 0x9b8da6, mtn: 0x364769, sunVis: 0 },
-    night: { top: 0x02050f, mid: 0x071229, hor: 0x16253f, fog: 0x0b1429, fn: 120, ff: 780, hs: 0xb4ccff, hg: 0x101830, hi: .8, sun: 0xcfe0ff, si: .5, sd: [-.4, .8, .5], glass: 0xe6c48c, gc: 0x141c2c, go: 1, lampC: 0xffe2b0, pool: .55, halo: .9, stars: 1, cloud: 0, cloudC: 0x3a4a6a, mtn: 0x0d1830, sunVis: 0 }
+    day: { top: 0x3f78c8, mid: 0x80b2e8, hor: 0xd9e5ef, fog: 0xc9d9e6, fn: 340, ff: 1050, hs: 0xe2eeff, hg: 0x9a9582, hi: .6, sun: 0xfff0d8, si: .78, sd: [-.45, .72, .5], glass: 0x58788f, gc: 0xbfd0e2, go: 0, lampC: 0x8a8f96, pool: 0, halo: 0, stars: 0, cloud: .95, cloudC: 0xffffff, mtn: 0x8da6c6, sunVis: 1 },
+    dusk: { top: 0x0b1736, mid: 0x2e4a7d, hor: 0xc88d74, fog: 0x566482, fn: 280, ff: 980, hs: 0xb6c8f2, hg: 0x33384d, hi: .82, sun: 0xffcfa3, si: .52, sd: [-.55, .38, .55], glass: 0xf5d49a, gc: 0x222c40, go: .9, lampC: 0xffe2b0, pool: .55, halo: .85, stars: .4, cloud: .42, cloudC: 0x9b8da6, mtn: 0x364769, sunVis: 0 },
+    night: { top: 0x02050f, mid: 0x071229, hor: 0x16253f, fog: 0x0b1429, fn: 240, ff: 900, hs: 0xb4ccff, hg: 0x101830, hi: .8, sun: 0xcfe0ff, si: .5, sd: [-.4, .8, .5], glass: 0xe6c48c, gc: 0x141c2c, go: 1, lampC: 0xffe2b0, pool: .55, halo: .9, stars: 1, cloud: 0, cloudC: 0x3a4a6a, mtn: 0x0d1830, sunVis: 0 }
   };
   let envRT = null; const pmrem = HQ ? new THREE.PMREMGenerator(cfg.renderer) : null, css = h => '#' + new THREE.Color(h).getHexString();
   const setEnv = (T, d) => {                                                      // แผนที่สะท้อน: ท้องฟ้าไล่สี + ดวงอาทิตย์ (ให้กระจก/หลังคาโลหะสะท้อนฟ้า)
