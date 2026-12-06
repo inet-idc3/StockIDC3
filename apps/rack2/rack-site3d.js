@@ -736,11 +736,13 @@ window.H3Site2 = function (THREE, cfg) {
   skyGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(skyGeo.attributes.position.count * 3), 3));
   const skyM = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }), skyMesh = new THREE.Mesh(skyGeo, skyM); skyMesh.renderOrder = -10; skyMesh.frustumCulled = false; sky.add(skyMesh); mats.push(skyM);
   const ridge = (Rr, amp, seed, y0, order) => {
-    const N = 200, P = [], I = [], s = Math.sin;
+    const N = 200, P = [], C = [], I = [], s = Math.sin;
     for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, h = amp * Math.pow(Math.max(0, .5 + .28 * s(a * 3 + seed) + .2 * s(a * 8 + seed * 2.3) + .12 * s(a * 21 + seed * 1.7) + .08 * s(a * 47 + seed)), 1.5);
-      P.push(Math.cos(a) * Rr, y0, Math.sin(a) * Rr, Math.cos(a) * Rr, h, Math.sin(a) * Rr); if (i < N) { const k = i * 2; I.push(k, k + 1, k + 3, k, k + 3, k + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
-    const m = new THREE.MeshBasicMaterial({ color: 0x8da6c6, side: THREE.DoubleSide, fog: false, depthWrite: false }), me = new THREE.Mesh(g, m); me.renderOrder = order; me.frustumCulled = false; sky.add(me); mats.push(m); return m;
+      P.push(Math.cos(a) * Rr, y0, Math.sin(a) * Rr, Math.cos(a) * Rr, h, Math.sin(a) * Rr);
+      C.push(1.15, 1.15, 1.15, .72, .76, .84);
+      if (i < N) { const k = i * 2; I.push(k, k + 1, k + 3, k, k + 3, k + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+    const m = new THREE.MeshBasicMaterial({ color: 0x8da6c6, vertexColors: true, side: THREE.DoubleSide, fog: false, depthWrite: false }), me = new THREE.Mesh(g, m); me.renderOrder = order; me.frustumCulled = false; sky.add(me); mats.push(m); return m;
   };
   const farM = ridge(900, 85, 1.3, -40, -9), nearM = ridge(820, 42, 4.1, -40, -8);
   const sp = []; for (let i = 0; i < 380; i++) { const a = R_() * 6.283, e = Math.asin(.05 + .95 * R_()); sp.push(Math.cos(a) * Math.cos(e) * 900, Math.sin(e) * 900, Math.sin(a) * Math.cos(e) * 900); }
@@ -756,7 +758,7 @@ window.H3Site2 = function (THREE, cfg) {
   /* ช่วงเวลา: day | dusk | night  (hs/hg/hi = แสงฟ้า/พื้น · sun/si/sd = แสงอาทิตย์/จันทร์ · glass = สีกระจก/หน้าต่าง · pool/halo = แสงเสาไฟ) */
   const TOD = {
     day: { top: 0x3f78c8, mid: 0x80b2e8, hor: 0xd9e5ef, fog: 0xc9d9e6, fn: 240, ff: 900, hs: 0xe2eeff, hg: 0x9a9582, hi: .6, sun: 0xfff0d8, si: .78, sd: [-.45, .72, .5], glass: 0x58788f, gc: 0xbfd0e2, go: 0, lampC: 0x8a8f96, pool: 0, halo: 0, stars: 0, cloud: .95, cloudC: 0xffffff, mtn: 0x8da6c6, sunVis: 1 },
-    dusk: { top: 0x0d1d42, mid: 0x2b4f8c, hor: 0x7f97bb, fog: 0x445a82, fn: 150, ff: 820, hs: 0xa4bcf0, hg: 0x2e3550, hi: .85, sun: 0xaabfff, si: .42, sd: [-.45, .6, .55], glass: 0xf0cf98, gc: 0x222c40, go: .85, lampC: 0xffe2b0, pool: .5, halo: .8, stars: .45, cloud: .35, cloudC: 0x6e82a8, mtn: 0x2f4468, sunVis: 0 },
+    dusk: { top: 0x0b1736, mid: 0x2e4a7d, hor: 0xc88d74, fog: 0x566482, fn: 165, ff: 860, hs: 0xb6c8f2, hg: 0x33384d, hi: .82, sun: 0xffcfa3, si: .52, sd: [-.55, .38, .55], glass: 0xf5d49a, gc: 0x222c40, go: .9, lampC: 0xffe2b0, pool: .55, halo: .85, stars: .4, cloud: .42, cloudC: 0x9b8da6, mtn: 0x364769, sunVis: 0 },
     night: { top: 0x02050f, mid: 0x071229, hor: 0x16253f, fog: 0x0b1429, fn: 120, ff: 780, hs: 0xb4ccff, hg: 0x101830, hi: .8, sun: 0xcfe0ff, si: .5, sd: [-.4, .8, .5], glass: 0xe6c48c, gc: 0x141c2c, go: 1, lampC: 0xffe2b0, pool: .55, halo: .9, stars: 1, cloud: 0, cloudC: 0x3a4a6a, mtn: 0x0d1830, sunVis: 0 }
   };
   let envRT = null; const pmrem = HQ ? new THREE.PMREMGenerator(cfg.renderer) : null, css = h => '#' + new THREE.Color(h).getHexString();

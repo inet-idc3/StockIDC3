@@ -110,12 +110,18 @@ function build(h) {
 
   /* ── Three.js ── */
   const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'low-power' });
+  rd.toneMapping = THREE.ACESFilmicToneMapping; rd.toneMappingExposure = 1.06; rd.outputEncoding = THREE.sRGBEncoding;
   rd.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 2));
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x050a18); sc.fog = new THREE.Fog(0x050a18, 280, 760);
   const cam = new THREE.PerspectiveCamera(40, 1, .5, 1100);
   const hemi = new THREE.HemisphereLight(0xbcd2ff, 0x101830, .95), dl = new THREE.DirectionalLight(0xffffff, .8); sc.add(hemi); dl.position.set(-20, 40, 25); sc.add(dl);
-  const floorTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#0a1226'; g.fillRect(0, 0, 64, 64); g.strokeStyle = 'rgba(95,160,255,.28)'; g.strokeRect(.5, .5, 63, 63); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(56, 46); return t; })();
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(56, 46), new THREE.MeshBasicMaterial({ map: floorTex })); floor.rotation.x = -Math.PI / 2; floor.position.z = 2; sc.add(floor);
+  const floorTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#0e172a'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#111c33'; g.fillRect(2, 2, 60, 60); g.fillRect(66, 66, 60, 60); g.strokeStyle = 'rgba(148,163,184,.22)'; g.lineWidth = 1.5; g.strokeRect(.5, .5, 63, 63); g.strokeRect(64.5, .5, 63, 63); g.strokeRect(.5, 64.5, 63, 63); g.strokeRect(64.5, 64.5, 63, 63); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(46, 38); return t; })();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(56, 46), new THREE.MeshLambertMaterial({ map: floorTex })); floor.rotation.x = -Math.PI / 2; floor.position.z = 2; floor.receiveShadow = true; sc.add(floor);
+  const aisG = new THREE.PlaneGeometry(1.1, 13.8); aisG.rotateX(-Math.PI / 2);
+  const aisM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .075, depthWrite: false });
+  const aisIm = new THREE.InstancedMesh(aisG, aisM, 24), atm = new THREE.Object3D(); let ai = 0;
+  for (let r0 = 1; r0 <= NR; r0++) { const xc = (r0 - RC) * CX + CX * .5; if (r0 < NR) { const cold = r0 % 2 === 1; atm.position.set(xc, .025, -8.8); atm.updateMatrix(); aisIm.setMatrixAt(ai, atm.matrix); aisIm.setColorAt(ai++, new THREE.Color().set(cold ? 0x38bdf8 : 0xf97316)); atm.position.set(xc, .025, 8.8); atm.updateMatrix(); aisIm.setMatrixAt(ai, atm.matrix); aisIm.setColorAt(ai++, new THREE.Color().set(cold ? 0x38bdf8 : 0xf97316)); } }
+  aisIm.count = ai; sc.add(aisIm);
 
   /* ห้องตามแปลน: [ชื่อ,x0,x1,z0,z1,สี] */
   const ROOMS = [['ELECTRICAL', -27, -20.2, -19.5, -11 - DN / 2, 0xffb347], ['PRE-INSTALL', -27, -20.2, -11 - DN / 2, -4 - DN, 0x8aa0c8], ['NETWORK-1', -27, -20.2, -4 - DN, 4, 0x3f8cff], ['TELECOM-1', -27, -20.2, 4, 12 + DT, 0x5fe0ff], ['CORRIDOR', -27, -20.2, 12 + DT, 19.5, 0x6b7da8],
@@ -130,19 +136,24 @@ function build(h) {
   });
   const ol = new THREE.BufferGeometry(); ol.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); ol.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3));
   sc.add(new THREE.LineSegments(ol, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .75 })));
-  const crah = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 2.4, 1), new THREE.MeshLambertMaterial({ color: 0x2a5a8a }), 16), tm = new THREE.Object3D();
+  const crahTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#1e3a5f'; g.fillRect(0, 0, 64, 64); g.strokeStyle = 'rgba(148,210,255,.35)'; g.lineWidth = 2; g.strokeRect(3, 3, 58, 58); g.fillStyle = '#0f172a'; g.beginPath(); g.arc(32, 32, 18, 0, 6.28); g.fill(); g.strokeStyle = '#38bdf8'; g.lineWidth = 1.5; g.beginPath(); g.arc(32, 32, 18, 0, 6.28); g.stroke(); return new THREE.CanvasTexture(c); })();
+  const crah = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 2.4, 1), new THREE.MeshLambertMaterial({ color: 0x60a5fa, map: crahTex }), 16), tm = new THREE.Object3D();
   [-18, 18].forEach((z, a) => { for (let i = 0; i < 8; i++) { tm.position.set(a ? (i - 3.5) * 4.6 : -16.5 + i * 3.6, 1.2, z); tm.updateMatrix(); crah.setMatrixAt(a * 8 + i, tm.matrix); } }); sc.add(crah);
   /* ผนังกั้นห้อง: แผ่นโปร่งแสงสูง 2.6 ม. ย้อมสีตามห้อง (InstancedMesh ตัวเดียว) + เส้นขอบบน/ล่าง */
   const wls = [...wl.values()], walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .26, depthWrite: false }), wls.length);
   wls.forEach(([a, b, d, e, c], i) => { const hz = b == e; tm.position.set((a + d) / 2, WH / 2, (b + e) / 2); tm.scale.set(hz ? Math.abs(d - a) : .22, WH, hz ? .22 : Math.abs(e - b)); tm.updateMatrix(); walls.setMatrixAt(i, tm.matrix); walls.setColorAt(i, cl3.set(c)); });
   tm.scale.set(1, 1, 1); sc.add(walls);
 
-  /* Rack: InstancedMesh ตัวเดียว + กรอบเรืองแสงรวมเป็นเส้นเดียว */
-  const bg = new THREE.BoxGeometry(.9, RH, .7), body = new THREE.InstancedMesh(bg, new THREE.MeshLambertMaterial({ color: 0xffffff }), N); sc.add(body);
+  /* Rack: InstancedMesh พร้อมลายหน้ากากตู้ + แถบไฟ Status ด้านบน + รางสาย Overhead Cable Tray */
+  const rackTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#d8e2f0'; g.fillRect(0, 0, 64, 128); g.strokeStyle = 'rgba(15,23,42,.55)'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 124); for (let y = 10; y < 118; y += 5) { g.fillStyle = y % 10 === 0 ? 'rgba(15,23,42,.42)' : 'rgba(15,23,42,.22)'; g.fillRect(8, y, 48, 3); } return new THREE.CanvasTexture(c); })();
+  const bg = new THREE.BoxGeometry(.9, RH, .7), body = new THREE.InstancedMesh(bg, new THREE.MeshLambertMaterial({ color: 0xffffff, map: rackTex }), N); body.castShadow = true; body.receiveShadow = true; sc.add(body);
+  const beacon = new THREE.InstancedMesh(new THREE.BoxGeometry(.76, .08, .56), new THREE.MeshBasicMaterial({ color: 0xffffff }), N); sc.add(beacon);
+  const tray = new THREE.InstancedMesh(new THREE.BoxGeometry(.42, .08, 31), new THREE.MeshLambertMaterial({ color: 0x334155 }), Math.max(1, NR));
+  for (let r0 = 1; r0 <= NR; r0++) { tm.position.set((r0 - RC) * CX, RH + .38, 0); tm.scale.set(1, 1, 1); tm.updateMatrix(); tray.setMatrixAt(r0 - 1, tm.matrix); } sc.add(tray);
   const ea = new THREE.EdgesGeometry(bg).attributes.position.array, ep = new Float32Array(N * ea.length);
   P.forEach(([x, z], i) => { for (let k = 0; k < ea.length; k += 3) { const o = i * ea.length + k; ep[o] = ea[k] + x; ep[o + 1] = ea[k + 1] + RH / 2; ep[o + 2] = ea[k + 2] + z; } });
   const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(ep, 3));
-  const edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x7fc4ff, transparent: true, opacity: .35 })); sc.add(edges);
+  const edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x94b8ff, transparent: true, opacity: .16 })); sc.add(edges);
   const RN2 = RK.map((r, i) => [r, i]).filter(([r]) => imp(r) == 'risk' || imp(r) == 'single'), rg = new THREE.CircleGeometry(.78, 20); rg.rotateX(-Math.PI / 2);
   const rings = new THREE.InstancedMesh(rg, new THREE.MeshBasicMaterial({ transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, RN2.length));
   RN2.forEach(([r, i], k) => { tm.position.set(P[i][0], .04, P[i][1]); tm.scale.set(1, 1, 1); tm.updateMatrix(); rings.setMatrixAt(k, tm.matrix); rings.setColorAt(k, cl3.set(COL[imp(r)])); }); rings.count = RN2.length; sc.add(rings);
@@ -174,7 +185,7 @@ function build(h) {
   tag('IDC3 · DATA HALL PHASE 2', '#ff6a5a', 24).position.set(14, 5.4, 27);
 
   /* ── Lens ── */
-  let lens = 'power', foc = '', pick = -1; try { lens = localStorage.getItem(LK) || 'power'; } catch (_) { }
+  let lens = 'power', foc = '', pick = -1, shellMode = 'auto'; try { lens = localStorage.getItem(LK) || 'power'; } catch (_) { }
   const LENS = [['power', 'Power'], ['cust', 'Customer'], ['ups', 'UPS'], ['dens', 'Density']];
   const base = r => {
     const k = imp(r);
@@ -209,9 +220,13 @@ function build(h) {
   };
   const dim = new THREE.Color(), DIMC = new THREE.Color(0x56688f);
   function paint() {
-    RK.forEach((r, i) => { const [c, on, sy] = base(r); SY[i] = sy; dim.set(c); if (!on) dim.lerp(DIMC, .85);   /* เดิม ×0.12 = ดำสนิทกลืนพื้นหลัง → ใช้เทาน้ำเงินจางแทน เห็นตำแหน่ง Rack ที่ไม่ตรงเงื่อนไข */ body.setColorAt(i, dim);
-      tm.position.set(P[i][0], RH * sy / 2, P[i][1]); tm.scale.set(1, sy, 1); tm.updateMatrix(); body.setMatrixAt(i, tm.matrix); });
-    body.instanceColor.needsUpdate = body.instanceMatrix.needsUpdate = true; tm.scale.set(1, 1, 1);
+    RK.forEach((r, i) => { const [c, on, sy] = base(r); SY[i] = sy; dim.set(c); if (!on) dim.lerp(DIMC, .85);
+      body.setColorAt(i, dim); beacon.setColorAt(i, dim);
+      tm.position.set(P[i][0], RH * sy / 2, P[i][1]); tm.scale.set(1, sy, 1); tm.updateMatrix(); body.setMatrixAt(i, tm.matrix);
+      tm.position.set(P[i][0], RH * sy + .05, P[i][1]); tm.scale.set(1, 1, 1); tm.updateMatrix(); beacon.setMatrixAt(i, tm.matrix); });
+    body.instanceColor.needsUpdate = body.instanceMatrix.needsUpdate = true;
+    beacon.instanceColor.needsUpdate = beacon.instanceMatrix.needsUpdate = true;
+    tm.scale.set(1, 1, 1);
     edges.visible = lens != 'dens'; rings.visible = lens == 'power'; req();
   }
   const bt = (k, t, on, c) => `<button data-k="${ES(k)}" class="${on ? 'on' : ''}">${c ? `<i style="background:${c}"></i>` : ''}${ES(t)}</button>`;
@@ -237,6 +252,7 @@ function build(h) {
   card.onclick = e => { const a = e.target.dataset.a; if (a == 'open') location.hash = '#rack/' + enc(RK[pick].id); if (a == 'zoom') go({ tx: P[pick][0], tz: P[pick][1], d: 9, el: .5 }); };
   st.querySelector('.h3-ct').onclick = e => {
     const k = e.target.closest('button')?.dataset.k; if (k == null) return;
+    if (k == 'S') { shellMode = shellMode == 'auto' ? 'on' : shellMode == 'on' ? 'off' : 'auto'; const sb = rView.querySelector('[data-k=S]'); if (sb) { sb.classList.toggle('on', shellMode != 'auto'); sb.textContent = shellMode == 'on' ? '🏢 ปิดหลังคา' : shellMode == 'off' ? '🏢 เปิดหลังคา' : '🏢 เปลือกอาคาร'; } req(); return; }
     if (k[0] == 'T') { tod = k.slice(1); SITE && SITE.setTime(tod); try { localStorage.setItem(TK, tod); } catch (_) { } rView.querySelectorAll('[data-k^=T]').forEach(b => b.classList.toggle('on', b.dataset.k == 'T' + tod)); req(); return; }
     if (k[0] == 'D') { dm = k.slice(1); try { localStorage.setItem(LK + 'D', dm); } catch (_) { } ui(); paint(); return; }
     if (k[0] == 'K') { const i = +k.slice(1); select(i); go({ tx: P[i][0], tz: P[i][1], d: 9, el: .5 }); ui(); return; }
@@ -248,7 +264,7 @@ function build(h) {
   const asp = () => cv.clientWidth / Math.max(1, cv.clientHeight), fit = () => asp() < 1 ? 105 : 66;
   const SO = SITE ? SITE.offset : [0, 0], VW = { site: () => ({ az: 1, el: .7, d: 330, tx: -12 + SO[0], tz: -40 + SO[1] }), iso: () => ({ az: .55, el: .62, d: fit(), tx: 0, tz: 2 }), top: () => ({ az: Math.PI / 2, el: 1.5, d: fit() * .95, tx: 0, tz: 2 }), z1: () => ({ az: 0, el: .5, d: 20, tx: 0, tz: -9 }), z2: () => ({ az: Math.PI, el: .5, d: 20, tx: 0, tz: 10 }), nl: () => ({ az: -1.2, el: .55, d: 20, tx: -23.6, tz: 0 }), nr: () => ({ az: 1.2, el: .55, d: 20, tx: 23.6, tz: 0 }) };
   rView.innerHTML = [['iso', 'ภาพรวม'], ['top', 'มุมบน'], ['site', 'ทั้งไซต์'], ['z1', 'Zone 1'], ['z2', 'Zone 2'], ['nl', 'Net/Tele ซ้าย'], ['nr', 'Net/Tele ขวา']].map(([k, t]) => bt('V' + k, t)).join('')
-    + (SITE ? '<span style="flex:none;width:1px;margin:2px 3px;background:rgba(150,190,255,.3)"></span>' + [['day', '☀ กลางวัน'], ['dusk', '◐ ค่ำ'], ['night', '☾ กลางคืน']].map(([k, t]) => bt('T' + k, t, tod == k)).join('') : '');
+    + (SITE ? '<span style="flex:none;width:1px;margin:2px 3px;background:rgba(150,190,255,.3)"></span>' + [['day', '☀ กลางวัน'], ['dusk', '◐ ค่ำ'], ['night', '☾ กลางคืน']].map(([k, t]) => bt('T' + k, t, tod == k)).join('') + '<span style="flex:none;width:1px;margin:2px 3px;background:rgba(150,190,255,.3)"></span>' + bt('S', '🏢 เปลือกอาคาร', false) : '');
   const v = VW.iso(), iv = { a: 0, e: 0 }, cl = x => Math.min(1.52, Math.max(.12, x)), REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf = 0, tw = null, alive = true, drag = 0;
   const go = to => { to = Object.assign({}, to); if (REDUCE) { Object.assign(v, to); return req(); } tw = { t0: performance.now(), from: Object.assign({}, v), to }; req(); };
@@ -258,7 +274,7 @@ function build(h) {
     if (tw) { const k = Math.min(1, (performance.now() - tw.t0) / 450), e = 1 - Math.pow(1 - k, 3); for (const p in tw.to) v[p] = tw.from[p] + (tw.to[p] - tw.from[p]) * e; if (k >= 1) tw = null; }
     else if (!drag && moving()) { v.az += iv.a; v.el = cl(v.el + iv.e); iv.a *= .92; iv.e *= .92; }
     cam.position.set(v.tx + v.d * Math.cos(v.el) * Math.sin(v.az), v.d * Math.sin(v.el), v.tz + v.d * Math.cos(v.el) * Math.cos(v.az)); cam.lookAt(v.tx, 0, v.tz);
-    cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); SITE && SITE.update(v.d, 'auto', cam); labels(); rd.render(sc, cam);
+    cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); SITE && SITE.update(v.d, shellMode, cam); labels(); rd.render(sc, cam);
     hud.innerHTML = `<b>IDC3 · PHASE 2 · HALL</b><br>RACK ${N} · D+S ${RN2.filter(([r]) => imp(r) == 'risk').length} · SINGLE ${RN2.filter(([r]) => imp(r) == 'single').length}<br>AZ ${((v.az * 57.3 % 360 + 360) % 360 | 0)}° · EL ${v.el * 57.3 | 0}°${v.d < 34 ? '' : '<br>ซูมเข้า → เห็นเลข RACK'}`;
     if (moving()) req();
   }
