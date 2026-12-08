@@ -138,9 +138,9 @@ const css = `
 .r3-gs{right:14px;top:12px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
 .r3-gi{display:flex;flex-direction:column;align-items:center;gap:4px}
 .r3-gi>span{font:600 9.5px/1 "IBM Plex Sans Thai",sans-serif;letter-spacing:.3px;color:#94a3b8}
-.r3-gi>span.gk-ok{color:#34d399}.r3-gi>span.gk-wn{color:#fbbf24}.r3-gi>span.gk-bd{color:#fb7185}
+.r3-gi>span.gk-ok{color:#34d399}.r3-gi>span.gk-wn{color:#fbbf24}.r3-gi>span.gk-bd,.r3-gi>span.gk-bl{color:#fb7185}
 .r3-g{--gc:#38bdf8;position:relative;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--gc) calc(var(--p)*1%),rgba(255,255,255,.1) 0);box-shadow:0 0 18px -6px var(--gc)}
-.r3-g.gk-ok{--gc:#10b981}.r3-g.gk-wn{--gc:#f59e0b}.r3-g.gk-bd{--gc:#f43f5e}.r3-g.gk-z{--gc:#64748b}
+.r3-g.gk-ok{--gc:#10b981}.r3-g.gk-wn{--gc:#f59e0b}.r3-g.gk-bd{--gc:#f43f5e}.r3-g.gk-bl{--gc:#ef4444;animation:r3b 1s ease-in-out infinite}.r3-g.gk-z{--gc:#64748b}
 .r3-g::before{content:"";position:absolute;inset:6px;border-radius:50%;background:#090e1a}
 .r3-g b{position:relative;font:700 14.5px/1 "Plus Jakarta Sans",sans-serif;color:#f1f5f9}
 .r3-g small{position:relative;display:block;margin-top:-4px;font-size:8.5px;color:#94a3b8;text-align:center}
@@ -267,8 +267,10 @@ function enhance() {
   cur = r;
   const used = window.RackSlots ? RackSlots.usedU(r) : r.dv.reduce((a, v) => a + (Math.min(NU, v[0] || NU) - Math.max(1, v[1] || 1) + 1), 0), pct = Math.min(100, Math.round(used / NU * 100));
   const pm = window.PowerMap && PowerMap.rackPower ? PowerMap.rackPower(r) : null, f1 = (x, d) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const pcl = !pm ? '' : 'gk-' + (pm.lv === 'rd' ? 'bd' : pm.lv === 'yl' ? 'wn' : pm.lv === 'z' ? 'z' : 'ok');
-  const pwGauge = !pm ? '' : '<div class="r3-gi" title="กำลังไฟ ' + f1(pm.kw, 2) + ' / ' + f1(pm.capKw, 2) + ' kW (' + f1(pm.a, 1) + ' / ' + f1(pm.capA, 1) + ' A) · ' + pm.n + ' Source × ' + f1(pm.L, 1) + ' A"><div class="r3-g ' + pcl + '" style="--p:' + Math.min(100, pm.pct).toFixed(1) + '"><div><b>' + Math.round(pm.pct) + '%</b><small>' + f1(pm.kw, 2) + ' kW</small></div></div><span class="' + pcl + '">กำลังไฟ</span></div>';
+  const pcl = !pm ? '' : 'gk-' + (pm.lv === 'bl' ? 'bl' : pm.lv === 'rd' ? 'bd' : pm.lv === 'yl' ? 'wn' : pm.lv === 'z' ? 'z' : 'ok');
+  const capKw = pm ? (pm.capKw != null ? pm.capKw : pm.cap || 0) : 0, pctKw = pm && pm.pct != null ? pm.pct : 0;
+  const capA = pm ? (pm.capA || 0) : 0;
+  const pwGauge = !pm ? '' : '<div class="r3-gi" title="กำลังไฟ ' + f1(pm.kw, 2) + ' kW (' + f1(pm.a, 1) + ' / ' + f1(capA, 1) + ' A) · ' + pm.n + ' Source × 14.4 A · Design ' + f1(capKw, 1) + ' kW"><div class="r3-g ' + pcl + '" style="--p:' + Math.min(100, pctKw).toFixed(1) + '"><div><b>' + Math.round(pctKw) + '%</b><small>' + f1(pm.kw, 2) + ' kW</small></div></div><span class="' + pcl + '">กำลังไฟ</span></div>';
   const bar = document.createElement('div'); bar.className = 'r3-bar';
   bar.innerHTML = '<span class="sub">มุมมอง Rack 3D · ลากเพื่อหมุน · แตะเครื่องเพื่อดูรายละเอียด</span><div class="r3-seg" role="tablist"><button data-m="2d">2D</button><button data-m="3d">3D</button></div>';
   rk.parentNode.insertBefore(bar, rk);

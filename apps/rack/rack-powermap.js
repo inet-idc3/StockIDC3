@@ -24,8 +24,12 @@ function parseRpp(s) {
   while ((m = b.exec(s))) out.add('RPP' + m[1] + '-' + m[2].toUpperCase() + m[3] + '-' + String(+m[4]).padStart(2, '0'));
   return [...out];
 }
-const pct = a => a == null ? null : a / P.lim.limit * 100;
-const lvl = a => a == null ? 'na' : a < 0.05 ? 'z' : pct(a) >= P.lim.crit ? 'rd' : pct(a) >= P.lim.warn ? 'yl' : 'gr';
+/* เกณฑ์ Design ใหม่: 1 Rack 2 Source = 4.0 kW (2.0 kW/Source) · ≤4 เขียว · >4–5.5 เหลือง · >5.5–6.6 แดง · >6.6 แดงกระพริบ (4/6 Source เทียบตามสัดส่วน) */
+const DES_A = 14.4, DES_KW = 2.0, YL_KW = 2.75, RD_KW = 3.3;
+const pct = a => a == null ? null : a / (P.lim.limit || DES_A) * 100;
+const ampPct = (a, nSrc) => (a == null || !(nSrc > 0)) ? null : a / ((P.lim.limit || DES_A) * nSrc) * 100;
+const kwLv = (kw, nSrc) => { if (kw == null || !(nSrc > 0)) return 'na'; if (kw > +(RD_KW * nSrc).toFixed(4) + 1e-9) return 'bl'; if (kw > +(YL_KW * nSrc).toFixed(4) + 1e-9) return 'rd'; if (kw > +(DES_KW * nSrc).toFixed(4) + 1e-9) return 'yl'; return 'gr'; };
+const lvl = (a, kw) => a == null ? 'na' : a < 0.05 ? 'z' : kwLv(kw == null ? kwOf(a) : kw, 1);
 
 function build(RR, d) {
   const cur = {}; (d.breakers || []).forEach(b => { cur[b.id] = b; });
@@ -40,16 +44,17 @@ function build(RR, d) {
     const gl = [...gh].filter(i => !ids.has(i)).sort(), rl = parseRpp(r.rpp), cl0 = rl.length ? rl : (window.RACK_CB && window.RACK_CB[r.id]) || [];
     P.map[r.id] = { ids: [...ids].sort(), gids: gl, lids: cl0.filter(i => !ids.has(i) && gl.indexOf(i) < 0) }; ids.forEach(i => (P.bySrc[i] = P.bySrc[i] || []).push(r.id)); });
   RR.forEach(r => { const p = P.map[r.id];
-    p.src = p.ids.map(id => { const b = cur[id], n = P.bySrc[id].length, a = b ? b.a : (unk.has(id) ? null : 0);
-      return { id, fam: id.split('-')[1][0], a, kw: b ? b.kw : 0, n, k: 1 / n, lv: lvl(a) }; })
+    p.src = p.ids.map(id => { const b = cur[id], n = P.bySrc[id].length, a = b ? b.a : (unk.has(id) ? null : 0), kw = b ? b.kw : 0;
+      return { id, fam: id.split('-')[1][0], a, kw, n, k: 1 / n, lv: lvl(a, kw) }; })
       .concat(p.gids.map(id => ({ id, fam: id.split('-')[1][0], a: 0, kw: 0, n: (P.bySrc[id] || []).length, k: 0, lv: 'z', ghost: true })))
-      .concat(p.lids.map(id => { const b = cur[id], a = b ? b.a : (unk.has(id) ? null : 0); return { id, fam: id.split('-')[1][0], a, kw: b ? b.kw : 0, n: (P.bySrc[id] || []).length, k: 0, lv: lvl(a), ghost: true, lay: true }; }));
+      .concat(p.lids.map(id => { const b = cur[id], a = b ? b.a : (unk.has(id) ? null : 0), kw = b ? b.kw : 0; return { id, fam: id.split('-')[1][0], a, kw, n: (P.bySrc[id] || []).length, k: 0, lv: lvl(a, kw), ghost: true, lay: true }; }));
     const lv0 = p.src.filter(s => !s.ghost);
     p.a = lv0.reduce((t, s) => t + (s.a || 0) * s.k, 0); p.kw = lv0.reduce((t, s) => t + (s.kw || 0) * s.k, 0);
+    p.nSrc = lv0.reduce((t, s) => t + (s.k || 1), 0); p.capA = (P.lim.limit || DES_A) * p.nSrc; p.capKw = DES_KW * p.nSrc; p.pct = ampPct(p.a, p.nSrc);
     p.max = lv0.reduce((m, s) => Math.max(m, s.a || 0), 0);
     p.zero = p.src.length > 0 && lv0.every(s => s.a == null || s.a < 0.05);
     if (r.st === 'off') p.src.forEach(s => { s.lv = 'z'; });
-    p.lv = !p.src.length ? 'nm' : p.zero ? 'z' : lvl(p.max); });
+    p.lv = !p.src.length ? 'nm' : p.zero ? 'z' : !p.nSrc ? 'na' : kwLv(p.kw, p.nSrc); });
 }
 /* เรียกที่ต้นทุกการวาด: เตรียมข้อมูล (โหลดจาก ⚡ ไฟฟ้า ถ้ายังไม่มี แล้ววาดใหม่ 1 ครั้ง) */
 function prep() {
@@ -60,7 +65,7 @@ function prep() {
   return false;
 }
 const on = () => P.mode && P.ok;
-const hit = r => { const p = P.map[r.id]; return !p || P.f === 'all' || (r.st === 'use' && (P.f === 'zero' ? p.zero : pct(p.max) >= P.lim.warn)); };
+const hit = r => { const p = P.map[r.id]; return !p || P.f === 'all' || (r.st === 'use' && (P.f === 'zero' ? p.zero : (p.lv === 'yl' || p.lv === 'rd' || p.lv === 'bl'))); };
 
 const CSS = `
 .pwr-bar{margin:0 0 6px}.pwr-bar .seg{margin-bottom:8px}
@@ -90,7 +95,8 @@ main:has(.pwr-bar.on) .pv.mi,main:has(.pwr-bar.on) .pv.mi + p.sub{display:none}
 .pwr-s.z i,.pwr-s.z b{color:#fff}
 .pwr-r.zero .pwr-s:not(.none),.pwr-r.off .pwr-s:not(.none){background:#6f7a93!important;color:#fff!important;background-image:none}
 .pwr-r.off .pwr-c{border-style:dashed}
-.pwr-s.yl{box-shadow:0 0 0 2px #ffe14d inset}.pwr-s.rd{box-shadow:0 0 0 2px #fff inset,0 0 0 3px #000}
+@keyframes pwrBlink{0%,100%{opacity:1;box-shadow:0 0 0 2px #fff,0 0 10px 2px var(--rd)}50%{opacity:.45;box-shadow:0 0 0 1px #fff,0 0 2px 0 var(--rd)}}
+.pwr-s.yl{box-shadow:0 0 0 2px #ffe14d inset}.pwr-s.rd{box-shadow:0 0 0 2px #fff inset,0 0 0 3px #000}.pwr-s.bl{box-shadow:0 0 0 2px #fff inset,0 0 0 3px #000;animation:pwrBlink 1s ease-in-out infinite}
 .pwr-s.na{background:#6b7694}.pwr-s.none i{white-space:normal;line-height:1.15}.pwr-s.none{background:transparent;border:1px dashed var(--line);color:var(--mut);cursor:default;opacity:1;background-image:none}
 .pwr-s u{position:absolute;right:3px;top:1px;font-size:8px;text-decoration:none;background:#0006;border-radius:4px;padding:0 4px;color:#fff}
 .pwr-s .lv{position:absolute;left:0;right:0;bottom:0;height:2px;background:#0004}.pwr-s .lv em{display:block;height:100%;background:#fff}
@@ -100,7 +106,7 @@ main:has(.pwr-bar.on) .pv.mi,main:has(.pwr-bar.on) .pv.mi + p.sub{display:none}
 .pwr-card.zero,.pwr-rb.zero{box-shadow:inset 3px 0 0 #6f7a93}
 .pwr-h{display:flex;justify-content:space-between;align-items:center;gap:8px}.pwr-h b{font-size:15px}
 .pwr-tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
-.pwr-tag.rd{background:var(--rd);color:#fff}.pwr-tag.gy{background:var(--dualbg);color:var(--dual)}.pwr-tag.gr{background:var(--grbg);color:var(--gr)}.pwr-tag.yl{background:var(--yl);color:#3b2d06}
+.pwr-tag.rd{background:var(--rd);color:#fff}.pwr-tag.bl{background:var(--rd);color:#fff;animation:pwrBlink 1s ease-in-out infinite}.pwr-tag.gy{background:var(--dualbg);color:var(--dual)}.pwr-tag.gr{background:var(--grbg);color:var(--gr)}.pwr-tag.yl{background:var(--yl);color:#3b2d06}
 .pwr-warn{margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--card2);border:1px solid var(--line);font-size:13px}
 .pwr-sl{display:grid;grid-template-columns:8px 1fr 48px 120px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);cursor:pointer;font-size:13.5px}
 .pwr-sl i{height:24px;border-radius:3px}.pwr-sl .id{font-weight:600}.pwr-sl .id small{color:var(--mut);font-weight:400;margin-left:4px}
@@ -111,7 +117,7 @@ main:has(.pwr-bar.on) .pv.mi,main:has(.pwr-bar.on) .pv.mi + p.sub{display:none}
 .pwx-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:12px}.pwx-h b{font-size:14.5px;font-weight:600}
 .pwx-top{display:flex;align-items:center;gap:16px}
 .pwx-ring{--c:var(--gr);position:relative;flex:0 0 88px;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--emp,rgba(128,128,128,.18)) 0)}
-.pwx-ring.yl{--c:var(--yl)}.pwx-ring.rd{--c:var(--rd)}.pwx-ring.z{--c:var(--mut)}
+.pwx-ring.yl{--c:var(--yl)}.pwx-ring.rd{--c:var(--rd)}.pwx-ring.bl{--c:var(--rd);animation:pwrBlink 1s ease-in-out infinite}.pwx-ring.z{--c:var(--mut)}
 .pwx-ring::before{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--cardsolid)}
 .pwx-ring b{position:relative;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.pwx-ring b small{font-size:12px;color:var(--mut);margin-left:1px}
 .pwx-cap{font-size:13px;color:var(--mut);line-height:1.5}.pwx-cap b{color:var(--ink);font-size:16px}.pwx-cap small{display:block;font-size:11.5px}
@@ -121,7 +127,7 @@ main:has(.pwr-bar.on) .pv.mi,main:has(.pwr-bar.on) .pv.mi + p.sub{display:none}
 .pwx-sh .id{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pwx-sh .id small{margin-left:6px;font-weight:400;color:var(--mut);font-size:11px}
 .pwx-sh .v{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}.pwx-sh .v b{color:var(--ink);font-size:13.5px}.pwx-sh .v em{font-style:normal;margin-left:8px}
 .pwx-bar{height:5px;margin-top:6px;border-radius:3px;background:var(--emp,rgba(128,128,128,.18));overflow:hidden}
-.pwx-bar em{display:block;height:100%;min-width:2px;border-radius:3px;background:var(--gr)}.pwx-bar em.yl{background:var(--yl)}.pwx-bar em.rd{background:var(--rd)}.pwx-bar em.z{background:var(--mut);opacity:.5}
+.pwx-bar em{display:block;height:100%;min-width:2px;border-radius:3px;background:var(--gr)}.pwx-bar em.yl{background:var(--yl)}.pwx-bar em.rd{background:var(--rd)}.pwx-bar em.bl{background:var(--rd);animation:pwrBlink 1s ease-in-out infinite}.pwx-bar em.z{background:var(--mut);opacity:.5}
 .pwx-f{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:11.5px;color:var(--mut)}.pwx-f .pwr-lk{margin:0}
 
 /* ════ ผังห้อง · โหมดไฟฟ้า ════
@@ -147,6 +153,8 @@ main:has(.pwr-bar.on) .fc.pm-gr{background:var(--gr);color:#fff}
 main:has(.pwr-bar.on) .fc.pm-yl{background:var(--yl);color:#3b2d06;--pw-chip:rgba(0,0,0,.18)}
 html[data-skin=soft] main:has(.pwr-bar.on) .fc.pm-yl,html[data-skin=space] main:has(.pwr-bar.on) .fc.pm-yl{color:#fff;--pw-chip:rgba(0,0,0,.24)}
 main:has(.pwr-bar.on) .fc.pm-rd{background:var(--rd);color:#fff;box-shadow:0 0 0 1.5px #fff,0 0 0 3px var(--rd);z-index:1;position:relative}
+main:has(.pwr-bar.on) .fc.pm-bl{background:var(--rd);color:#fff;z-index:2;position:relative;animation:pwrBlink 1s ease-in-out infinite}
+.pm-bl-dot{animation:pwrBlink 1s ease-in-out infinite}
 main:has(.pwr-bar.on) .fc.pm-z{background:#6f7a93;color:#fff}
 main:has(.pwr-bar.on) .fc:is(.pm-na,.pm-nm){background:var(--dualbg);color:var(--dual);border-color:var(--line);--pw-chip:rgba(128,128,128,.14)}
 /* ช่องที่ไม่ใช่ Rack ใช้ไฟ — ทรงเดียวกัน แค่จางลง */
@@ -157,7 +165,7 @@ main:has(.pwr-bar.on) .fc.off .pm-k{font-size:9.5px;letter-spacing:.04em}
 main:has(.pwr-bar.on) .fc.p{outline:none}
 main:has(.pwr-bar.on) .fc.pwr-d{opacity:.2}
 `;
-const FC = { A: '#c4372b', B: '#2368c4', C: '#f0c419', D: '#1c9c52' }, LC = { gr: 'var(--gr)', yl: 'var(--yl)', rd: 'var(--rd)', z: '#5a6685', na: '#5a6685' };
+const FC = { A: '#c4372b', B: '#2368c4', C: '#f0c419', D: '#1c9c52' }, LC = { gr: 'var(--gr)', yl: 'var(--yl)', rd: 'var(--rd)', bl: 'var(--rd)', z: '#5a6685', na: '#5a6685' };
 const label = r => r.zone === 'Network-Telecom' ? r.name : 'Rack ' + String(r.n).padStart(2, '0');
 /* กลุ่ม: Network-Telecom · Cloud · ที่เหลือ (SCG / BAAC / KTC / Co-location) = Co-location */
 const grpOf = r => r.zone === 'Network-Telecom' ? 'nt' : r.g === 'Cloud' ? 'cl' : 'co';
@@ -165,7 +173,7 @@ function stats(rs) {
   const u = rs.filter(r => r.st === 'use' && P.map[r.id]);
   return { a: rs.reduce((t, r) => t + (P.map[r.id] ? P.map[r.id].a : 0), 0), kw: rs.reduce((t, r) => t + (P.map[r.id] ? P.map[r.id].kw : 0), 0),
     grp: ['co', 'cl', 'nt'].reduce((o, k) => { const l = rs.filter(r => P.map[r.id] && grpOf(r) === k); o[k] = { kw: l.reduce((t, r) => t + P.map[r.id].kw, 0), a: l.reduce((t, r) => t + P.map[r.id].a, 0) }; return o; }, {}),
-    zero: u.filter(r => P.map[r.id].zero).length, hot: u.filter(r => pct(P.map[r.id].max) >= P.lim.warn).length };
+    zero: u.filter(r => P.map[r.id].zero).length, hot: u.filter(r => ['yl', 'rd', 'bl'].includes(P.map[r.id].lv)).length };
 }
 
 /* ── ปุ่มสลับโหมด + KPI + legend + ตัวกรอง (แทรกที่ต้น hseg) ── */
@@ -176,10 +184,10 @@ function modeBar(c) {
   if (on()) {
     h += '<div class="kpi pwr-kpi">' + [['กำลังรวม', s.kw, s.a], ['Co-location', s.grp.co.kw, s.grp.co.a], ['Cloud', s.grp.cl.kw, s.grp.cl.a], ['Network / Telecom', s.grp.nt.kw, s.grp.nt.a]]
       .map(k => '<div class="tb"><b>' + fmt(k[1], 1) + '</b><span class="sub">kW ' + k[0] + ' · ' + fmt(k[2], 1) + ' A</span></div>').join('') + '</div>' +
-      '<div class="leg pwr-leg"><span><i style="background:var(--gr)"></i>ปกติ</span><span><i style="background:var(--yl)"></i>≥' + P.lim.warn + '% ของ ' + P.lim.limit + ' A (' + fmt(kwOf(P.lim.limit)) + ' kW)</span><span><i style="background:var(--rd);box-shadow:0 0 0 2px #fff inset"></i>เกิน</span><span><i class="z"></i>0 A</span>' +
+      '<div class="leg pwr-leg"><span><i style="background:var(--gr)"></i>≤4 kW (ปกติ)</span><span><i style="background:var(--yl)"></i>&gt;4–5.5 kW</span><span><i style="background:var(--rd);box-shadow:0 0 0 2px #fff inset"></i>&gt;5.5–6.6 kW (≤45%)</span><span><i class="pm-bl-dot" style="background:var(--rd)"></i>&gt;6.6 kW (กระพริบ)</span><span><i class="z"></i>0 A</span>' +
       '<span><i class="fA"></i>Source A</span><span><i class="fB"></i>B</span><span><i class="fC"></i>C</span><span><i class="fD"></i>D</span></div>' +
-      '<div class="seg"><a data-pf="zero" class="' + (P.f === 'zero' ? 'on' : '') + '">เฉพาะ 0 A (' + s.zero + ')</a><a data-pf="hot" class="' + (P.f === 'hot' ? 'on' : '') + '">เฉพาะโหลดสูง (' + s.hot + ')</a></div>' +
-      '<p class="pwr-note">สีตามเบรกเกอร์ที่หนักสุดของ Rack · ' + (c === 'plan' ? 'ในผัง: ช่องซ้าย = เลข Rack · ช่องขวา = กำลังไฟ kW · ตัวเล็กใต้ kW = ป้าย/รหัส · แตะ Rack เพื่อดูรายละเอียด' : 'ตัวเลข = กำลังไฟ kW (ค่าจริงจากระบบ) · กลางแถว = เลข Rack / ลูกค้า / kW รวมของ Rack · แตะ Rack เพื่อดูรายละเอียด · แตะ Source เพื่อดูแนวโน้ม') + '</p>'
+      '<div class="seg"><a data-pf="zero" class="' + (P.f === 'zero' ? 'on' : '') + '">เฉพาะ 0 A (' + s.zero + ')</a><a data-pf="hot" class="' + (P.f === 'hot' ? 'on' : '') + '">เฉพาะเกิน Design (' + s.hot + ')</a></div>' +
+      '<p class="pwr-note">สีตาม kW เทียบ Design (มาตรฐาน 2 Source: ≤4 เขียว · ≤5.5 เหลือง · ≤6.6 แดง · &gt;6.6 แดงกระพริบ · 4/6 Source เทียบตามสัดส่วน) · ' + (c === 'plan' ? 'ในผัง: ช่องซ้าย = เลข Rack · ช่องขวา = กำลังไฟ kW · ตัวเล็กใต้ kW = ป้าย/รหัส · แตะ Rack เพื่อดูรายละเอียด' : 'ตัวเลข = กำลังไฟ kW (ค่าจริงจากระบบ) · กลางแถว = เลข Rack / ลูกค้า / kW รวมของ Rack · แตะ Rack เพื่อดูรายละเอียด · แตะ Source เพื่อดูแนวโน้ม') + '</p>'
   }
   return h + '</div>';
 }
@@ -198,7 +206,7 @@ function cell(r, base) {
     cls = 'pm-' + lv;
     val = !p || lv === 'nm' ? '–' : p.zero ? '0' : fmt(p.kw, p.kw >= 10 ? 1 : 2);
     if (p) { const src = p.src.map(s => s.id + ' ' + fmt(s.kw) + ' kW (' + fmt(s.a) + ' A)').join('\n');
-      tip = ' · ⚡ ' + fmt(p.kw, 2) + ' kW (' + fmt(p.a, 1) + ' A)' + (p.zero ? ' (0 A ทั้ง Rack)' : '') + (src ? '&#10;' + esc(src) : lv === 'nm' ? ' (ยังไม่ระบุ Source)' : ''); }
+      tip = ' · ⚡ ' + fmt(p.kw, 2) + ' kW (' + fmt(p.a, 1) + (p.capA ? ' / ' + fmt(p.capA, 1) + ' A · ' + fmt(p.pct, 0) + '%' : ' A') + ')' + (p.zero ? ' (0 A ทั้ง Rack)' : '') + (src ? '&#10;' + esc(src) : lv === 'nm' ? ' (ยังไม่ระบุ Source)' : ''); }
   } else { cls = m[2].trim(); if (r.st === 'off') val = 'OFF'; }
   const attrs = m[3].replace(/title="([^"]*)"/, (x, t) => 'title="' + t + tip + '"');
   const lb = r.lb ? '<small class="pm-l">' + esc(String(r.lb).replace(/^\((.*)\)$/, '$1')) + '</small>' : '';
@@ -221,26 +229,26 @@ function col(rh, l) {
   }).join('') + '</div>';
 }
 
-/* ── กำลังไฟของ Rack: กำลังรวมสูงสุด = Σ (14.4 A × สัดส่วนที่ Rack ใช้ต่อ Source) → 2 Source = 28.8 A · 3 = 43.2 A · 4 = 57.6 A ── */
+/* ── กำลังไฟของ Rack: Design = 2.0 kW ต่อ 1 Source (2 Source = 4.0 kW · 4 Source = 8.0 kW · 6 Source = 12.0 kW) ── */
 function rackPower(r) {
   if (!r || (!P.ok && !prep())) return null;
   const p = P.map[r.id]; if (!p) return null;
   const src = p.src.filter(s => !s.ghost); if (!src.length) return null;
-  const L = P.lim.limit, capA = src.reduce((t, s) => t + L * s.k, 0), a = p.a, pc = capA ? a / capA * 100 : 0;
-  const lv = a < 0.05 ? 'z' : pc >= P.lim.crit ? 'rd' : pc >= P.lim.warn ? 'yl' : 'gr';
-  return { n: src.length, L, a, kw: p.kw, capA, capKw: kwOf(capA), pct: pc, lv, src, zero: p.zero };
+  const L = P.lim.limit || DES_A, nSrc = src.reduce((t, s) => t + (s.k || 1), 0), capA = L * nSrc, capKw = DES_KW * nSrc, pc = capA ? p.a / capA * 100 : 0;
+  const lv = p.zero ? 'z' : kwLv(p.kw, nSrc);
+  return { n: src.length, nSrc, L, a: p.a, kw: p.kw, capA, capKw, warnKw: YL_KW * nSrc, critKw: RD_KW * nSrc, pct: pc, lv, src, zero: p.zero };
 }
 
-/* ── หน้า Rack: การ์ดกำลังไฟ (โดนัท % ของกำลังรวม + แถบแต่ละ Source) ── */
+/* ── หน้า Rack: การ์ดกำลังไฟ (โดนัท % เทียบ 14.4 A/Source + สีสถานะตาม kW) ── */
 function rackBlock(r) {
   const m = rackPower(r); if (!m) return '';
   const rows = m.src.map(s => '<div class="pwx-s" data-psrc="' + esc(s.id) + '" title="แตะดูแนวโน้ม"><div class="pwx-sh"><i style="background:' + FC[s.fam] + '"></i><span class="id">' + esc(s.id) + (s.n > 1 ? '<small>ใช้ร่วม ' + s.n + ' Rack</small>' : '') + '</span>' +
-    '<span class="v">' + (s.a == null ? 'ไม่มีในไฟล์' : '<b>' + fmt(s.kw) + '</b> kW<em>' + fmt(s.a, 1) + ' A</em>') + '</span></div>' +
+    '<span class="v">' + (s.a == null ? 'ไม่มีในไฟล์' : '<b>' + fmt(s.kw) + '</b> kW<em>' + fmt(s.a, 1) + ' A (' + fmt(pct(s.a), 0) + '%)</em>') + '</span></div>' +
     '<div class="pwx-bar"><em class="' + s.lv + '" style="width:' + (s.a == null ? 0 : Math.min(pct(s.a), 100)) + '%"></em></div></div>').join('');
   return '<div class="pwx"><div class="pwx-h"><b>กำลังไฟฟ้า</b><span class="sub">' + fmt(m.kw) + ' kW · ' + fmt(m.a, 1) + ' A</span></div>' +
     (r.st === 'use' && m.zero ? '<div class="pwr-warn">กระแสของทุก Source ใน Rack นี้เป็น 0 A — ตรวจว่าเครื่องปิดอยู่ ปลั๊กไม่ได้เสียบ หรือเบรกเกอร์ OFF</div>' : '') +
     '<div class="pwx-top"><div class="pwx-ring ' + m.lv + '" style="--p:' + Math.min(m.pct, 100).toFixed(1) + '"><div><b>' + fmt(m.pct, 0) + '<small>%</small></b></div></div>' +
-    '<div class="pwx-cap">ใช้ <b>' + fmt(m.kw) + '</b> จากสูงสุด <b>' + fmt(m.capKw) + '</b> kW<small>' + m.n + ' Source × ' + fmt(m.L, 1) + ' A</small></div></div>' +
+    '<div class="pwx-cap">ใช้ <b>' + fmt(m.a, 1) + '</b> / <b>' + fmt(m.capA, 1) + '</b> A (<b>' + fmt(m.kw) + '</b> kW)<small>' + m.n + ' Source × ' + fmt(m.L, 1) + ' A · Design ' + fmt(m.capKw, 1) + ' / ' + fmt(m.warnKw, 1) + ' / ' + fmt(m.critKw, 1) + ' kW</small></div></div>' +
     '<div class="pwx-sl">' + rows + '</div>' +
     '<div class="pwx-f"><a class="pwr-lk" data-prk="' + esc(r.id) + '">ดูแนวโน้มทั้ง Rack ›</a><span>ข้อมูล ณ ' + esc(P.ts || '–') + '</span></div></div>';
 }
@@ -252,7 +260,7 @@ function searchBlock(rs, q) {
   const l = rs.concat(more).filter(r => P.map[r.id] && (P.map[r.id].src.length || r.st === 'use')).slice(0, 10); if (!l.length) return '';
   return '<h2>⚡ ไฟฟ้า</h2>' + l.map(r => { const p = P.map[r.id], z = r.st === 'use' && p.zero;
     return '<a class="pwr-card ' + (z ? 'zero' : '') + '" href="#rack/' + encodeURIComponent(r.id) + '" onclick="clr()"><div class="pwr-h"><b>' + esc(r.name) + '</b>' +
-      (!p.src.length ? '<span class="pwr-tag gy">ยังไม่ระบุ Source</span>' : z ? '<span class="pwr-tag gy">0 A ทั้ง Rack</span>' : '<span class="pwr-tag gr">' + fmt(p.kw) + ' kW</span>') + '</div><div class="sub">' + esc(r.c) + ' / ' + esc(r.zone) + ' ' + esc(r.row || '') + '</div>' +
+      (!p.src.length ? '<span class="pwr-tag gy">ยังไม่ระบุ Source</span>' : z ? '<span class="pwr-tag gy">0 A ทั้ง Rack</span>' : '<span class="pwr-tag ' + (p.lv || 'gr') + '">' + fmt(p.kw) + ' kW' + (p.pct != null ? ' · ' + fmt(p.pct, 0) + '%' : '') + '</span>') + '</div><div class="sub">' + esc(r.c) + ' / ' + esc(r.zone) + ' ' + esc(r.row || '') + '</div>' +
       p.src.map(s => '<div class="pwr-sl" style="cursor:inherit"><i style="background:' + FC[s.fam] + '"></i><span class="id">' + esc(s.id) + '</span><span></span><b>' + (s.a == null ? '–' : fmt(s.a) + ' A') + '</b></div>').join('') + '</a>'; }).join('');
 }
 

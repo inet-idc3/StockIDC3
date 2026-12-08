@@ -197,14 +197,13 @@ function build(h) {
   let dm = 'kw', PW = null, kwMax = 1; try { dm = localStorage.getItem(LK + 'D') || 'kw'; if (dm == 'pct') dm = 'kw'; } catch (_) { }
   try { PW = (window.RackPower && window.RackPower.cached && window.RackPower.cached()) || null; } catch (_) { }
   const pk = r => (PW && PW.racks && PW.racks[r.id]) || null, f1 = x => (+x || 0).toFixed(1);
-  /* ระดับโหลด (Density): มาตรฐาน Design = 14.4 A ต่อ 1 Source → Rack 2 Source = 28.8 A · มากกว่า 2 Source เพิ่มตามจำนวน Source
-     level = กระแสรวมที่ใช้จริง ÷ (14.4 × จำนวน Source ของ Rack)   (1 = เต็ม Design) */
-  const DES_A = 14.4, nSrc = o => Math.max(2, (o.n || 0) + ((o.miss || []).length)), desA = o => DES_A * nSrc(o), lvl = o => (o.a || 0) / desA(o);
+  /* ระดับโหลด (Density): มาตรฐาน Design = 2.0 kW ต่อ 1 Source → Rack 2 Source = 4.0 kW · สูงสุดยอมรับได้ 6.6 kW (165%) · 4/6 Source เทียบตามสัดส่วน */
+  const DES_KW = 2.0, nSrc = o => { const s = (o.src || []).reduce((a, x) => a + (x.k == null ? 1 : +x.k), 0) + ((o.miss || []).length); return s > 0 ? s : Math.max(2, o.n || 0); }, desKw = o => DES_KW * nSrc(o), lvl = o => (o.kw || 0) / desKw(o);
   const calcMax = () => { kwMax = Math.max(.001, ...RK.map(r => (pk(r) || {}).kw || 0)); }; calcMax();
   const dval = r => {   /* 0..1 หรือ null = ไม่มีข้อมูลไฟของ Rack นี้ */
     if (dm == 'dev' || !PW) return (r.s + r.d) / MX;
     const o = pk(r); if (!o) return null;
-    return Math.min(1, lvl(o));
+    return Math.min(1, lvl(o) / 1.65);
   };
   const pwLine = r => { const o = pk(r); return o ? `<br><small>⚡ ${f1(o.kw)} kW</small>` : ''; };
   const densUI = () => {
@@ -214,7 +213,7 @@ function build(h) {
     const rows = RK.map((r, i) => [r, i, pk(r)]).filter(x => x[2]), key = o => lvl(o);
     rows.sort((a, b) => key(b[2]) - key(a[2]));
     const tot = rows.reduce((s, x) => s + (x[2].kw || 0), 0);
-    return m + `<span class="sub" style="${sp}">รวม ${f1(tot)} kW · ${rows.length} Rack มีข้อมูล · Rack สูงสุด ${f1(kwMax)} kW · สี/ความสูง = กระแสที่ใช้ เทียบ Design 14.4 A ต่อ Source (2 Source = 28.8 A) · น้ำเงิน → แดง = ใกล้เต็ม · เทา = ไม่มีข้อมูล</span>`
+    return m + `<span class="sub" style="${sp}">รวม ${f1(tot)} kW · ${rows.length} Rack มีข้อมูล · Rack สูงสุด ${f1(kwMax)} kW · สี/ความสูง = กำลังไฟ (kW) เทียบ Design 2.0 kW ต่อ Source (2 Source = 4.0 kW · ยอมรับได้ ≤6.6 kW) · น้ำเงิน → แดง = ใกล้เต็ม · เทา = ไม่มีข้อมูล</span>`
       + rows.slice(0, 5).map(([r, i, o]) => bt('K' + i, '🔥 ' + r.name + ' · ' + f1(o.kw) + ' kW', pick == i)).join('');
   };
   const dim = new THREE.Color(), DIMC = new THREE.Color(0x56688f);

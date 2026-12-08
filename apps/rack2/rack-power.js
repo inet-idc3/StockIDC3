@@ -15,6 +15,13 @@ const fmt = (x, d = 1) => x == null || isNaN(x) ? '–' : Number(x).toLocaleStri
 const api = b => window.RackAPI.api(b);
 const canEdit = () => { const m = window.RackAPI.me && window.RackAPI.me(); return !!m && (m.role === 'admin' || m.role === 'editor'); };
 const lim = () => (S.d && S.d.limits) || { warn: 80, crit: 100 };
+const DES_A = 14.4, DES_KW = 2.0, YL_KW = 2.75, RD_KW = 3.3;
+const nSrcOf = o => { if (!o) return 0; const s = (o.src || []).reduce((a, x) => a + (x.k == null ? 1 : +x.k), 0) + (o.miss ? o.miss.length : 0); return s > 0 ? s : (o.n || 0); };
+const rackCapA = o => DES_A * nSrcOf(o);
+const rackCapKw = o => DES_KW * nSrcOf(o);
+const rackPctA = o => { const c = rackCapA(o); return c > 0 ? (o.a || 0) / c * 100 : null; };
+const kwLv = (kw, n) => !(n > 0) ? '' : kw > +(RD_KW * n).toFixed(4) + 1e-9 ? 'bl' : kw > +(YL_KW * n).toFixed(4) + 1e-9 ? 'rd' : kw > +(DES_KW * n).toFixed(4) + 1e-9 ? 'yl' : 'gr';
+const rackLv = o => kwLv(o ? o.kw || 0 : 0, nSrcOf(o));
 const lvlCls = pct => pct == null ? '' : pct >= lim().crit ? 'rd' : pct >= lim().warn ? 'yl' : 'gr';
 const thTs = ts => { const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(ts || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] + ' ' + m[4] + ' น.' : '–'; };
 const rn = id => (S.d && S.d.names && S.d.names[id]) || id;
@@ -39,9 +46,10 @@ header #rpw-btn.over .rpw-dot{display:block;background:var(--rd,#ff6b6b)}
 #rpw .card{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px}
 #rpw .big{font-size:26px;font-weight:700} #rpw .bar{height:7px;border-radius:5px;background:var(--card2);margin-top:8px;overflow:hidden}
 #rpw .bar i{display:block;height:100%;background:var(--dual)}
-#rpw .gr{color:var(--gr)} #rpw .yl{color:var(--yl)} #rpw .rd{color:var(--rd)}
+@keyframes rpwBlink{0%,100%{opacity:1}50%{opacity:.4}}
+#rpw .gr{color:var(--gr)} #rpw .yl{color:var(--yl)} #rpw .rd{color:var(--rd)} #rpw .bl{color:var(--rd);animation:rpwBlink 1s ease-in-out infinite}
 #rpw .pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;border:1px solid var(--line)}
-#rpw .pill.rd{background:var(--rdbg);border-color:var(--rdf)} #rpw .pill.yl{background:var(--ylbg);border-color:var(--ylf)} #rpw .pill.gr{background:var(--grbg);border-color:var(--grf)}
+#rpw .pill.rd{background:var(--rdbg);border-color:var(--rdf)} #rpw .pill.bl{background:var(--rd);color:#fff;border-color:var(--rd);animation:rpwBlink 1s ease-in-out infinite} #rpw .pill.yl{background:var(--ylbg);border-color:var(--ylf)} #rpw .pill.gr{background:var(--grbg);border-color:var(--grf)}
 #rpw table{width:100%;border-collapse:collapse;font-size:13px} #rpw th,#rpw td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 #rpw th:first-child,#rpw td:first-child{text-align:left} #rpw tr.cl{cursor:pointer} #rpw tr.cl:hover{background:var(--card)}
 #rpw .sc{overflow-x:auto} #rpw input[type=search]{width:100%;max-width:320px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:inherit}
@@ -63,7 +71,7 @@ function mount() {
       const d = await window.RackPower.ensure(); if (!d) return;
       const now = new Date(Date.now() + 7 * 36e5), today = now.toISOString().slice(0, 10);   // เวลาไทย (UTC+7) อ่านด้วย getUTC*
       const late = d.empty || (String(d.ts).slice(0, 10) < today && now.getUTCHours() >= 8);
-      const crit = !d.empty && (d.over || []).some(x => x.lvl === 'crit');
+      const crit = !d.empty && Object.values(d.racks || {}).some(o => { const l = rackLv(o); return l === 'rd' || l === 'bl'; });
       b.classList.toggle('over', crit); b.classList.toggle('late', late && !crit);
       b.title = crit ? 'ไฟฟ้า · มีรายการเกินเกณฑ์' : late ? 'ไฟฟ้า · รออัปเดตเช้านี้ (อัปโหลดที่ Power Hub)' : 'ไฟฟ้า';
     } catch (e) { /* ยังไม่ login */ }
@@ -96,7 +104,7 @@ function head() {
     (S.err ? '<div class="err">' + esc(S.err) + '</div>' : '');
 }
 
-const pctPill = pct => pct == null ? '–' : '<span class="pill ' + lvlCls(pct) + '">' + fmt(pct, 0) + '%</span>';
+const pctPill = (pct, lv) => pct == null ? '–' : '<span class="pill ' + (lv || lvlCls(pct)) + '">' + fmt(pct, 0) + '%</span>';
 const bar = pct => '<div class="bar" style="min-width:60px;margin:0"><i style="width:' + Math.min(Math.max(pct || 0, 0), 100) + '%"></i></div>';
 const rackLinks = ids => ids && ids.length ? esc(ids.map(rn).join(', ')) : '<span class="mut">ไม่มี Rack อ้างถึง</span>';
 const side = s => '<span class="pill">' + esc(s || '–') + '</span>';
@@ -104,16 +112,20 @@ const emptyMsg = '<div class="card">ยังไม่มีข้อมูล�
 
 function vSum() {
   const d = S.d; if (!d || d.empty) return emptyMsg + (d && d.reason ? '<div class="err">' + esc(d.reason) + '</div>' : '');
-  const un = d.unassigned, ov = d.over || [], nCrit = ov.filter(x => x.lvl === 'crit').length, use = d.site.cap > 0 ? d.site.use_kw / d.site.cap * 100 : null;
+  const un = d.unassigned;
+  const siteCap = Object.keys(d.racks).reduce((t, id) => t + rackCapA(d.racks[id]), 0);
+  const siteA = Object.keys(d.racks).reduce((t, id) => t + (d.racks[id].a || 0), 0);
+  const ov = Object.keys(d.racks).map(id => { const o = d.racks[id], cap = rackCapKw(o), pct = rackPctA(o), lv = rackLv(o); return { rack_id: id, kw: o.kw, cap, pct, lv, A: o.A, B: o.B }; }).filter(x => x.lv === 'yl' || x.lv === 'rd' || x.lv === 'bl').sort((a, b) => (b.pct || 0) - (a.pct || 0));
+  const nBlink = ov.filter(x => x.lv === 'bl').length, nCrit = ov.filter(x => x.lv === 'rd' || x.lv === 'bl').length, use = siteCap > 0 ? siteA / siteCap * 100 : null;
   const top = Object.keys(d.racks).sort((a, b) => d.racks[b].kw - d.racks[a].kw).slice(0, 5)
-    .map(id => { const o = d.racks[id]; return '<tr class="cl" data-rack="' + esc(id) + '"><td>' + esc(rn(id)) + '</td><td>' + fmt(o.kw, 2) + '</td><td>' + fmt(o.cap, 1) + '</td><td>' + pctPill(o.pct) + '</td><td>' + fmt(o.A, 2) + ' / ' + fmt(o.B, 2) + '</td></tr>'; }).join('');
+    .map(id => { const o = d.racks[id], cap = rackCapKw(o), pct = rackPctA(o), lv = rackLv(o); return '<tr class="cl" data-rack="' + esc(id) + '"><td>' + esc(rn(id)) + '</td><td>' + fmt(o.kw, 2) + '</td><td>' + fmt(cap, 1) + '</td><td>' + pctPill(pct, lv) + '</td><td>' + fmt(o.A, 2) + ' / ' + fmt(o.B, 2) + '</td></tr>'; }).join('');
   const hot = (d.breakers || []).slice(0, 10)
-    .map(b => '<tr class="cl" data-src="' + esc(b.id) + '"><td>' + esc(b.id) + '</td><td>' + side(b.phase) + '</td><td>' + fmt(b.a, 2) + '</td><td>' + fmt(b.kw, 2) + '</td><td>' + pctPill(b.pct) + '</td><td style="text-align:left">' + rackLinks(b.racks) + '</td></tr>').join('');
+    .map(b => { const bp = b.a != null ? b.a / DES_A * 100 : b.pct, blv = kwLv(b.kw || 0, 1); return '<tr class="cl" data-src="' + esc(b.id) + '"><td>' + esc(b.id) + '</td><td>' + side(b.phase) + '</td><td>' + fmt(b.a, 2) + '</td><td>' + fmt(b.kw, 2) + '</td><td>' + pctPill(bp, blv) + '</td><td style="text-align:left">' + rackLinks(b.racks) + '</td></tr>'; }).join('');
   const cv = d.coverage;
   return '<div class="grid">' +
     '<div class="card"><div class="mut">รวมทั้งไซต์ (ทุกเบรกเกอร์ A+B)</div><div class="big">' + fmt(d.site.kw) + ' kW</div><div>' + fmt(d.site.a, 0) + ' A · ' + d.n_sources + ' เบรกเกอร์</div></div>' +
-    '<div class="card"><div class="mut">ใช้ไป เทียบ Quota รวมของ Rack ที่ใช้งาน/วางเครื่อง</div><div class="big ' + lvlCls(use) + '">' + (use == null ? '–' : fmt(use, 0) + '%') + '</div><div class="mut">' + fmt(d.site.use_kw, 0) + ' / ' + fmt(d.site.cap, 0) + ' kW</div><div class="bar"><i style="width:' + Math.min(use || 0, 100) + '%"></i></div></div>' +
-    '<div class="card"><div class="mut">Rack ที่ใช้ไฟเกิน Quota</div><div class="big ' + (nCrit ? 'rd' : ov.length ? 'yl' : 'gr') + '">' + nCrit + ' เกิน · ' + (ov.length - nCrit) + ' ใกล้</div><div class="mut">เตือนที่ ≥' + lim().warn + '% ของ quota_kw</div></div></div>' +
+    '<div class="card"><div class="mut">ใช้ไป เทียบ 14.4 A ต่อ Source (100%)</div><div class="big ' + lvlCls(use) + '">' + (use == null ? '–' : fmt(use, 0) + '%') + '</div><div class="mut">' + fmt(siteA, 0) + ' / ' + fmt(siteCap, 0) + ' A</div><div class="bar"><i style="width:' + Math.min(use || 0, 100) + '%"></i></div></div>' +
+    '<div class="card"><div class="mut">Rack เกิน Design (4 / 5.5 / 6.6 kW ต่อ 2 Src)</div><div class="big ' + (nBlink ? 'bl' : nCrit ? 'rd' : ov.length ? 'yl' : 'gr') + '">' + nCrit + ' แดง · ' + (ov.length - nCrit) + ' เหลือง</div><div class="mut">แดงกระพริบ: ' + nBlink + ' Rack</div></div></div>' +
     overBlk(ov) +
     '<h3>เบรกเกอร์โหลดสูงสุด 10 อันดับ</h3><div class="card sc"><table><tr><th>Source</th><th>ฝั่ง</th><th>A</th><th>kW</th><th>% Quota Rack</th><th style="text-align:left">Rack</th></tr>' + hot + '</table><p class="mut" style="margin:8px 0 0">กดแถวเพื่อดูแนวโน้ม (กระแสของฝั่งนั้น) · ดูครบที่แท็บ "รายเบรกเกอร์"</p></div>' +
     '<h3>Top 5 Rack (kW)</h3><div class="card sc"><table><tr><th>Rack</th><th>kW</th><th>Quota</th><th>% Quota</th><th>kW ฝั่ง A / B</th></tr>' + top + '</table></div>' +
@@ -127,7 +139,7 @@ function vSum() {
 function overBlk(ov) {
   if (!ov.length) return '';
   return '<h3>Rack ที่ใช้เกิน/ใกล้เกิน Quota (' + ov.length + ')</h3><div class="card sc"><table><tr><th>Rack</th><th>kW</th><th>Quota</th><th>% Quota</th><th>kW ฝั่ง A / B</th></tr>' +
-    ov.slice(0, 20).map(x => '<tr class="cl" data-rack="' + esc(x.rack_id) + '"><td>' + esc(rn(x.rack_id)) + (cu(x.rack_id) ? ' <span class="mut">' + esc(cu(x.rack_id)) + '</span>' : '') + '</td><td>' + fmt(x.kw, 2) + '</td><td>' + fmt(x.cap, 1) + '</td><td>' + pctPill(x.pct) + '</td><td>' + fmt(x.A, 2) + ' / ' + fmt(x.B, 2) + '</td></tr>').join('') +
+    ov.slice(0, 20).map(x => '<tr class="cl" data-rack="' + esc(x.rack_id) + '"><td>' + esc(rn(x.rack_id)) + (cu(x.rack_id) ? ' <span class="mut">' + esc(cu(x.rack_id)) + '</span>' : '') + '</td><td>' + fmt(x.kw, 2) + '</td><td>' + fmt(x.cap, 1) + '</td><td>' + pctPill(x.pct, x.lv) + '</td><td>' + fmt(x.A, 2) + ' / ' + fmt(x.B, 2) + '</td></tr>').join('') +
     (ov.length > 20 ? '<tr><td colspan="5" class="mut">… อีก ' + (ov.length - 20) + ' รายการ (ดูครบที่แท็บ "ทุก Rack")</td></tr>' : '') + '</table></div>';
 }
 
@@ -153,12 +165,12 @@ function pueBlk(d) {
 function vBrk() {
   const d = S.d; if (!d || d.empty) return '';
   const q = S.q.trim().toLowerCase();
-  let ls = (d.breakers || []).filter(b => (!q || b.id.toLowerCase().includes(q) || b.racks.some(r => rn(r).toLowerCase().includes(q))) && (!S.onlyHot || (b.pct != null && b.pct >= lim().warn)));
+  let ls = (d.breakers || []).filter(b => { const bp = b.a != null ? b.a / DES_A * 100 : b.pct; return (!q || b.id.toLowerCase().includes(q) || b.racks.some(r => rn(r).toLowerCase().includes(q))) && (!S.onlyHot || (bp != null && bp >= lim().warn)); });
   const n = ls.length; ls = ls.slice(0, 300);
-  const rows = ls.map(b => '<tr class="cl" data-src="' + esc(b.id) + '"><td>' + esc(b.id) + '</td><td>' + side(b.phase) + '</td><td>' + fmt(b.a, 2) + '</td><td>' + fmt(b.kw, 2) + '</td><td>' + pctPill(b.pct) + '</td><td style="min-width:70px">' + bar(b.pct) + '</td><td style="text-align:left">' + rackLinks(b.racks) + '</td></tr>').join('');
+  const rows = ls.map(b => { const bp = b.a != null ? b.a / DES_A * 100 : b.pct, blv = kwLv(b.kw || 0, 1); return '<tr class="cl" data-src="' + esc(b.id) + '"><td>' + esc(b.id) + '</td><td>' + side(b.phase) + '</td><td>' + fmt(b.a, 2) + '</td><td>' + fmt(b.kw, 2) + '</td><td>' + pctPill(bp, blv) + '</td><td style="min-width:70px">' + bar(bp) + '</td><td style="text-align:left">' + rackLinks(b.racks) + '</td></tr>'; }).join('');
   return '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="search" data-q placeholder="ค้นหาเบรกเกอร์ (เช่น EFU9-2B3) หรือ Rack" value="' + esc(S.q) + '">' +
-    '<label class="mut"><input type="checkbox" data-hot ' + (S.onlyHot ? 'checked' : '') + '> เฉพาะ ≥' + lim().warn + '% ของ Quota</label></div>' +
-    '<p class="mut">' + n + ' เบรกเกอร์ที่มีโหลด (แสดงสูงสุด 300) · เรียงจาก kW มาก→น้อย · % = kW ของเบรกเกอร์เทียบ quota_kw ของ Rack · กดแถวเพื่อดูแนวโน้ม</p>' +
+    '<label class="mut"><input type="checkbox" data-hot ' + (S.onlyHot ? 'checked' : '') + '> เฉพาะ ≥' + lim().warn + '% ของ 14.4 A</label></div>' +
+    '<p class="mut">' + n + ' เบรกเกอร์ที่มีโหลด (แสดงสูงสุด 300) · เรียงจาก kW มาก→น้อย · % = กระแสเทียบ 14.4 A ต่อ Source · กดแถวเพื่อดูแนวโน้ม</p>' +
     '<div class="card sc"><table><tr><th>Source</th><th>ฝั่ง</th><th>A</th><th>kW</th><th>% Quota</th><th></th><th style="text-align:left">Rack</th></tr>' + rows + '</table></div>' + (S.hist ? vHist() : '');
 }
 
@@ -166,8 +178,8 @@ function vRacks() {
   const d = S.d; if (!d || d.empty) return '';
   const q = S.q.trim().toLowerCase();
   const ids = Object.keys(d.racks).filter(id => !q || id.toLowerCase().includes(q) || rn(id).toLowerCase().includes(q) || cu(id).toLowerCase().includes(q)).sort((a, b) => d.racks[b].kw - d.racks[a].kw);
-  const rows = ids.slice(0, 500).map(id => { const o = d.racks[id];
-    return '<tr class="cl" data-rack="' + esc(id) + '"><td>' + esc(rn(id)) + '</td><td style="text-align:left">' + esc(cu(id)) + '</td><td>' + fmt(o.kw, 2) + '</td><td>' + fmt(o.A, 2) + '</td><td>' + fmt(o.B, 2) + '</td><td>' + fmt(o.cap, 1) + '</td><td class="' + lvlCls(o.pct) + '">' + (o.pct == null ? '–' : fmt(o.pct, 0) + '%') + '</td><td>' + (o.kwh == null ? '–' : fmt(o.kwh, 1)) + '</td><td>' + o.n + (o.miss.length ? ' <span class="pill yl" title="' + esc(o.miss.join(', ')) + '">ขาด ' + o.miss.length + '</span>' : '') + '</td></tr>'; }).join('');
+  const rows = ids.slice(0, 500).map(id => { const o = d.racks[id], cap = rackCapKw(o), pct = rackPctA(o), lv = rackLv(o);
+    return '<tr class="cl" data-rack="' + esc(id) + '"><td>' + esc(rn(id)) + '</td><td style="text-align:left">' + esc(cu(id)) + '</td><td>' + fmt(o.kw, 2) + '</td><td>' + fmt(o.A, 2) + '</td><td>' + fmt(o.B, 2) + '</td><td>' + fmt(cap, 1) + '</td><td class="' + lv + '">' + (pct == null ? '–' : fmt(pct, 0) + '%') + '</td><td>' + (o.kwh == null ? '–' : fmt(o.kwh, 1)) + '</td><td>' + o.n + (o.miss.length ? ' <span class="pill yl" title="' + esc(o.miss.join(', ')) + '">ขาด ' + o.miss.length + '</span>' : '') + '</td></tr>'; }).join('');
   return '<input type="search" data-q placeholder="ค้นหา Rack หรือลูกค้า" value="' + esc(S.q) + '"><p class="mut">' + ids.length + ' Rack (แสดงสูงสุด 500) · กดที่แถวเพื่อดูรายเบรกเกอร์และแนวโน้ม · kWh = ใช้ไประหว่างไฟล์ล่าสุดกับครั้งก่อน (' + thTs(d.prev_ts) + ')</p>' +
     '<div class="card sc"><table><tr><th>Rack</th><th style="text-align:left">ลูกค้า</th><th>kW รวม</th><th>kW A</th><th>kW B</th><th>Quota</th><th>% Quota</th><th>kWh</th><th>เบรกเกอร์</th></tr>' + rows + '</table></div>' + (S.sel ? vRackBrk() : '') + (S.hist ? vHist() : '');
 }
@@ -175,13 +187,14 @@ function vRacks() {
 function vRackBrk() {
   const o = S.d.racks[S.sel]; if (!o) return '';
   return '<h3>เบรกเกอร์ของ ' + esc(rn(S.sel)) + ' (' + o.src.length + ')</h3><div class="card sc"><table><tr><th>Source</th><th>ฝั่ง</th><th>A</th><th>kW</th><th>% Quota</th></tr>' +
-    o.src.map(b => '<tr class="cl" data-src="' + esc(b.id) + '"><td>' + esc(b.id) + '</td><td>' + side(b.phase) + '</td><td>' + fmt(b.a, 2) + '</td><td>' + fmt(b.kw, 2) + '</td><td>' + pctPill(b.pct) + '</td></tr>').join('') +
+    o.src.map(b => '<tr class="cl" data-src="' + esc(b.id) + '"><td>' + esc(b.id) + '</td><td>' + side(b.phase) + '</td><td>' + fmt(b.a, 2) + '</td><td>' + fmt(b.kw, 2) + '</td><td>' + pctPill(b.a != null ? b.a / DES_A * 100 : b.pct, kwLv(b.kw || 0, 1)) + '</td></tr>').join('') +
     (o.miss.length ? '<tr><td colspan="5" class="mut">ไม่มีค่าในไฟล์: ' + esc(o.miss.join(', ')) + '</td></tr>' : '') + '</table></div>';
 }
 
 function vHist() {
   const h = S.hist, r = h.rows; if (!r.length) return '<div class="card">ยังไม่มีประวัติ (เริ่มสะสมเมื่ออัปโหลดไฟล์รายวัน)</div>';
-  const W = 600, H = 90, u = h.unit || 'kW', cap = u === 'kW' ? h.cap : 0, mx = Math.max.apply(null, r.map(x => x.v).concat([0.001, cap > 0 && Math.max.apply(null, r.map(x => x.v)) >= cap * 0.7 ? cap : 0]));
+  const rkCap = h.rack_id && S.d && S.d.racks && S.d.racks[h.rack_id] ? rackCapKw(S.d.racks[h.rack_id]) : h.cap;
+  const W = 600, H = 90, u = h.unit || 'kW', cap = u === 'kW' ? rkCap : 0, mx = Math.max.apply(null, r.map(x => x.v).concat([0.001, cap > 0 && Math.max.apply(null, r.map(x => x.v)) >= cap * 0.7 ? cap : 0]));
   const y = v => (H - v / mx * (H - 8) - 4).toFixed(1);
   const pts = r.map((x, i) => (r.length < 2 ? W / 2 : i / (r.length - 1) * W).toFixed(1) + ',' + y(x.v)).join(' ');
   const line = cap > 0 && cap <= mx ? '<line x1="0" x2="' + W + '" y1="' + y(cap) + '" y2="' + y(cap) + '" stroke="var(--rd)" stroke-dasharray="4 4"/>' : '';
@@ -292,7 +305,8 @@ window.RackPower = {
   badge(rackId) {
     const o = S.d && S.d.racks && S.d.racks[rackId];
     if (!o) return '';
-    return '<span class="pill ' + lvlCls(o.pct) + '" title="' + esc(o.src.map(b => b.id + ' ' + fmt(b.kw, 2) + ' kW').join(' · ')) + '">⚡ ' + fmt(o.kw, 2) + ' / ' + fmt(o.cap, 1) + ' kW (' + fmt(o.pct, 0) + '%)</span>';
+    const capA = rackCapA(o), pct = rackPctA(o);
+    return '<span class="pill ' + rackLv(o) + '" title="' + esc(o.src.map(b => b.id + ' ' + fmt(b.kw, 2) + ' kW').join(' · ')) + '">⚡ ' + fmt(o.kw, 2) + ' kW · ' + fmt(o.a, 1) + (capA > 0 ? ' / ' + fmt(capA, 1) + ' A (' + fmt(pct, 0) + '%)' : ' A') + '</span>';
   },
   ensure: async () => { if (!S.d) { try { const j = await api({ action: 'get_power' }); if (j.ok) S.d = j; } catch (e) { /* ignore */ } } return S.d; },
 };

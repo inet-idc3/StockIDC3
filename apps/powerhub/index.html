@@ -25,7 +25,8 @@ button.on{background:var(--card2);border-color:var(--p1)}
 .kpi b{display:block;font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums}
 .kpi span{font-size:12px;color:var(--mut)}
 .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;border:1px solid var(--line);white-space:nowrap}
-.pill.gr{background:var(--grbg);border-color:rgba(70,223,177,.5)} .pill.yl{background:var(--ylbg);border-color:rgba(255,200,87,.55)} .pill.rd{background:var(--rdbg);border-color:rgba(255,107,107,.6)}
+@keyframes phBlink{0%,100%{opacity:1}50%{opacity:.4}}
+.pill.gr{background:var(--grbg);border-color:rgba(70,223,177,.5)} .pill.yl{background:var(--ylbg);border-color:rgba(255,200,87,.55)} .pill.rd{background:var(--rdbg);border-color:rgba(255,107,107,.6)} .pill.bl{background:var(--rd);color:#fff;border-color:var(--rd);font-weight:700;animation:phBlink 1s ease-in-out infinite}
 .tag{display:inline-block;border-radius:6px;padding:0 7px;font-size:11.5px;font-weight:700;color:#04121a}
 .tag.p1{background:var(--p1)} .tag.p2{background:var(--p2)}
 table{width:100%;border-collapse:collapse;font-size:13px}
@@ -214,16 +215,16 @@ async function call(n,body,timeout){
 const canEdit=n=>{const m=S.me[n];return !!m&&(m.role==='admin'||m.role==='editor')};
 
 // ───────────── Summary data ─────────────
+const DES_A=14.4,DES_KW=2.0,YL_KW=2.75,RD_KW=3.3;
+const nSrcOf=o=>{if(!o)return 0;const s=(o.src||[]).reduce((t,x)=>t+(x.k==null?1:+x.k),0)+((o.miss||[]).length);return s>0?s:(o.n||0)};
+const kwLv=(kw,ns)=>!(ns>0)?'':kw>+(RD_KW*ns).toFixed(4)+1e-9?'bl':kw>+(YL_KW*ns).toFixed(4)+1e-9?'rd':kw>+(DES_KW*ns).toFixed(4)+1e-9?'yl':'gr';
 function nm(n){
   const d=S.d[n];if(!d||!d.ok)return null;
   if(d.empty)return{n,empty:true};
-  const L=d.limits||{warn:80,crit:100},names=d.names||{};
-  const lv=p=>p==null?'':p>=L.crit?'rd':p>=L.warn?'yl':'gr';
-  const racks=Object.keys(d.racks||{}).map(id=>{const o=d.racks[id],pct=n===1?(o.max?o.max.pct:null):o.pct;
-    return{n,id,name:names[id]||id,kw:o.kw||0,a:o.a||0,kwh:o.kwh,pct,lv:lv(pct)}});
-  const alerts=(d.over||[]).map(x=>n===1
-    ?{n,key:x.source_id,sub:(x.racks||[]).map(r=>names[r]||r).join(', '),val:fmt(x.a,1)+' A · '+fmt(x.kw,2)+' kW',basis:'เทียบ '+fmt(L.limit||14.4,1)+' A ต่อเบรกเกอร์',pct:x.pct,lvl:x.lvl}
-    :{n,key:names[x.rack_id]||x.rack_id,sub:(d.cust&&d.cust[x.rack_id])||'',val:fmt(x.kw,2)+' / '+fmt(x.cap,2)+' kW',basis:'เทียบ quota ของ Rack',pct:x.pct,lvl:x.lvl});
+  const L=d.limits||{limit:14.4,warn:80,crit:100},names=d.names||{},limA=L.limit||DES_A;
+  const racks=Object.keys(d.racks||{}).map(id=>{const o=d.racks[id],ns=nSrcOf(o),cap=DES_KW*ns,capA=limA*ns,pct=capA>0?(o.a||0)/capA*100:null,lv=kwLv(o.kw||0,ns);
+    return{n,id,name:names[id]||id,kw:o.kw||0,a:o.a||0,kwh:o.kwh,nSrc:ns,cap,capA,pct,lv}});
+  const alerts=racks.filter(r=>r.lv==='yl'||r.lv==='rd'||r.lv==='bl').sort((a,b)=>(b.pct||0)-(a.pct||0)).map(r=>({n,key:r.name,sub:(d.cust&&d.cust[r.id])||'',val:fmt(r.kw,2)+' kW · '+fmt(r.a,1)+' / '+fmt(r.capA,1)+' A',basis:'เทียบ '+fmt(r.capA,1)+' A ('+fmt(r.nSrc,r.nSrc%1?1:0)+' Source × '+fmt(limA,1)+' A)',pct:r.pct,lvl:r.lv==='bl'||r.lv==='rd'?'crit':'warn'}));
   const cov=d.coverage||{};
   return{n,d,L,racks,alerts,site:d.site||{},ts:d.ts,age:d.age_h,stale:d.stale,pue:d.pue||[],un:d.unassigned||{},
     mm:(d.mismatch||[]).length,unparsed:(d.unparsed||[]).length,noSrc:(cov.racks_no_source||[]).length,withPower:cov.racks_with_power,on:cov.racks_on};
@@ -353,8 +354,8 @@ function vSum(){
   h+='<h3>Capacity IT Load / Fac Load (อ้างอิง Design)</h3><div class="two" style="gap:12px">'+capBlock(1)+capBlock(2)+'</div>';
 
   const top=have.flatMap(n=>P[n].racks).sort((a,b)=>b.kw-a.kw).slice(0,5),mx=Math.max.apply(null,top.map(r=>r.kw).concat([0.01]));
-  h+='<h3>Rack ใช้ไฟสูงสุด 5 อันดับ</h3><div class="card scroll"><table><tr><th>เฟส</th><th>Rack</th><th class="n">kW</th><th style="width:26%"></th></tr>'+top.map(r=>
-    '<tr><td><span class="tag p'+r.n+'">P'+r.n+'</span></td><td>'+esc(r.name)+'</td><td class="n">'+fmt(r.kw,2)+'</td><td><div class="bar p'+r.n+'"><i style="width:'+(r.kw/mx*100)+'%"></i></div></td></tr>').join('')+'</table></div>';
+  h+='<h3>Rack ใช้ไฟสูงสุด 5 อันดับ</h3><div class="card scroll"><table><tr><th>เฟส</th><th>Rack</th><th class="n">kW / A</th><th class="n">% (14.4 A/Src)</th><th style="width:24%"></th></tr>'+top.map(r=>
+    '<tr><td><span class="tag p'+r.n+'">P'+r.n+'</span></td><td>'+esc(r.name)+'</td><td class="n">'+fmt(r.kw,2)+' kW'+(r.capA?' · '+fmt(r.a,1)+'/'+fmt(r.capA,1)+' A':'')+'</td><td class="n">'+(r.pct==null?'–':'<span class="pill '+r.lv+'">'+fmt(r.pct,0)+'%</span>')+'</td><td><div class="bar p'+r.n+'"><i style="width:'+(r.kw/mx*100)+'%"></i></div></td></tr>').join('')+'</table></div>';
 
   // แนวโน้ม
   h+='<h3>แนวโน้ม kW รายวัน (30 วันล่าสุด)</h3><div class="card">';
