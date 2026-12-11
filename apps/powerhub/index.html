@@ -280,40 +280,6 @@ async function loadSheetCompare(autoSave){
   }
   S.sheetCmp.syncing=false;paint();
 }
-async function manualSaveSheetCompare(){
-  if(!G.m)return;
-  const updates=[];
-  [1,2].forEach(n=>{
-    const d=S.d[n];if(!d||!d.ok||d.empty||!d.ts||!d.racks)return;
-    const dt=String(d.ts).slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(dt))return;
-    updates.push({phase:n,date:dt,ts:d.ts,racks:compactRacks(d)});
-  });
-  if(!updates.length){S.sheetCmp.err='ยังไม่มีข้อมูลวันนี้สำหรับบันทึกลง Google Sheet';return paint()}
-  S.sheetCmp.syncing=true;S.sheetCmp.err='';paint();
-  try{
-    const sj=await call('m',{action:'save_power_compare',phases:updates},60000);
-    if(!sj||!sj.ok)throw new Error((sj&&sj.reason)||'บันทึกลง Google Sheet ไม่สำเร็จ');
-    S.sheetCmp.baseline=sj.baseline||{1:null,2:null};
-    S.sheetCmp.today=sj.today||{1:null,2:null};
-    S.sheetCmp.loaded=true;
-    S.ok='บันทึกข้อมูลเปรียบเทียบลง Google Sheet เรียบร้อย';
-  }catch(e){S.sheetCmp.err=e.message||String(e)}
-  S.sheetCmp.syncing=false;paint();
-}
-async function rollCompareDay(){
-  if(!G.m)return;
-  if(!confirm('ยืนยันจบวัน? ระบบจะลบข้อมูลเมื่อวาน (Baseline) เดิมออก แล้วย้ายข้อมูลวันนี้ขึ้นเป็นฐานเทียบของวันถัดไป'))return;
-  S.sheetCmp.syncing=true;S.sheetCmp.err='';paint();
-  try{
-    const rj=await call('m',{action:'roll_power_compare_day'},60000);
-    if(!rj||!rj.ok)throw new Error((rj&&rj.reason)||'จบวันไม่สำเร็จ');
-    S.sheetCmp.baseline=rj.baseline||{1:null,2:null};
-    S.sheetCmp.today=rj.today||{1:null,2:null};
-    S.sheetCmp.loaded=true;
-    S.ok='จบวันเรียบร้อย: ย้ายข้อมูลวันนี้เป็นฐานเปรียบเทียบสำหรับวันถัดไปแล้ว';
-  }catch(e){S.sheetCmp.err=e.message||String(e)}
-  S.sheetCmp.syncing=false;paint();
-}
 function resolvePrev(n){
   const d=S.d[n];if(!d||!d.ok||d.empty)return null;
   if(d.prev_racks)return{ts:d.prev_ts||'',date:String(d.prev_ts||'').slice(0,10),src:'gas',racks:d.prev_racks};
@@ -420,13 +386,13 @@ async function loadPrevCsvFiles(list){
   S.cmp.busy=false;paint();
 }
 
-async function load(){
+async function load(fromUpload){
   S.busy=true;paint();
   const r=await Promise.allSettled([1,2].map(n=>call(n,{action:'get_power'})));
   [1,2].forEach((n,i)=>{const x=r[i];
     if(x.status==='fulfilled'){S.d[n]=x.value;S.err[n]=x.value.ok?'':(x.value.reason||'โหลดไม่สำเร็จ')}
     else{S.d[n]=null;S.err[n]=x.reason.message}});
-  S.busy=false;paint();loadSheetCompare(true);loadHist();loadMdb();loadRk();
+  S.busy=false;paint();loadSheetCompare(!!fromUpload);loadHist();loadMdb();loadRk();
 }
 async function loadRk(){ // ผัง Rack Phase 2 (zone + เลขแถว ro) เพื่อแยก 2.1 / 2.2
   try{const j=await call(2,{action:'get_data'},60000);
@@ -665,7 +631,7 @@ async function saveAll(only){
   const all=plan().filter(n=>U.dry[n]&&U.dry[n].s);
   if(all.length&&all.every(n=>U.res[n]&&U.res[n].ok)){
     S.ok='บันทึกข้อมูลเรียบร้อย: '+all.map(n=>(n==='m'?'MDB':'Phase '+n)+' ณ '+thTs(U.res[n].ts)).join(' · ');
-    U.p1=null;U.p2={};U.mdb={};U.unk=[];U.dry={};U.res={};S.tab='sum';S.d={1:null,2:null};S.hist={1:null,2:null};S.mdb={1:null,2:null};paint();load();return;
+    U.p1=null;U.p2={};U.mdb={};U.unk=[];U.dry={};U.res={};S.tab='sum';S.d={1:null,2:null};S.hist={1:null,2:null};S.mdb={1:null,2:null};paint();load(true);return;
   }
   paint();
 }
@@ -798,8 +764,8 @@ function vCmp(){
   }
   h+='</div>';
 
-  h+='<div class="card" style="margin-top:12px"><div class="row between" style="gap:8px;flex-wrap:wrap"><div><b>🗄️ จัดการข้อมูลเปรียบเทียบใน Google Sheet</b><div class="mut">เก็บแยก 2 ชุด (Baseline เมื่อวาน + Today วันนี้) พอขึ้นวันใหม่หรือกดจบวัน จะลบ Baseline เก่าแล้วย้าย Today ขึ้นเป็น Baseline อัตโนมัติ</div></div>'+
-    '<div class="row" style="gap:8px"><button data-a="cmpsave" '+(S.sheetCmp.syncing?'disabled':'')+'>'+(S.sheetCmp.syncing?'กำลังซิงค์…':'☁️ บันทึกลง Sheet')+'</button><button class="pri" data-a="cmproll" '+(S.sheetCmp.syncing?'disabled':'')+'>🌙 จบวัน (ย้ายวันนี้เป็นฐาน)</button></div></div>'+
+  h+='<div class="card" style="margin-top:12px"><div class="row between" style="gap:8px;flex-wrap:wrap"><div><b>🔒 ล็อกข้อมูลเปรียบเทียบใน Google Sheet</b><div class="mut">ข้อมูลเมื่อวานและวันนี้จะถูกล็อกไว้จนกว่าจะกด <b>"บันทึก"</b> อัปโหลดไฟล์ใหม่ในเช้าวันถัดไป (ระบบจะตัด Baseline เดิมออกและเลื่อนข้อมูลล่าสุดขึ้นมาเทียบให้อัตโนมัติ)</div></div>'+
+    (S.sheetCmp.syncing?'<span class="pill">กำลังซิงค์ Sheet…</span>':'<span class="pill" style="border-color:var(--gr);color:var(--gr)">Google Sheet</span>')+'</div>'+
     (S.sheetCmp.err?'<div class="err" style="margin-top:8px">'+esc(S.sheetCmp.err)+'</div>':'')+
   '</div>';
 
@@ -853,8 +819,6 @@ document.addEventListener('click',e=>{
   if(a==='save')return saveAll();
   if(a==='retry')return saveAll(t.dataset.n==='m'?'m':Number(t.dataset.n));
   if(a==='reset')return resetUp();
-  if(a==='cmpsave')return manualSaveSheetCompare();
-  if(a==='cmproll')return rollCompareDay();
 });
 document.addEventListener('change',e=>{
   if(e.target.matches('[data-file]')&&e.target.files.length)addFiles(e.target.files);
