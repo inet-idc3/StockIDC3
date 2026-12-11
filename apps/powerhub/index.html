@@ -100,6 +100,12 @@ tr:hover td{background:rgba(255,255,255,.03)}
 .cap .cg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cap .cg div{background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .cap .cg b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.cap .cg span{font-size:11.5px;color:var(--mut)}
 @media(max-width:560px){.hero{grid-template-columns:1fr}.hero .big{font-size:38px}.pk b{font-size:34px}.tile b{font-size:16px}.tile{padding:7px 8px}}
+
+.cmp-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.cmp-ctl select,.cmp-ctl input[type=search]{font:inherit;font-size:13px;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:7px 11px;outline:0}
+.cmp-ctl input[type=search]{flex:1 1 180px;min-width:0}
+.cmp-ctl select:focus,.cmp-ctl input[type=search]:focus{border-color:var(--p1)}
+.diff-up{color:var(--yl);font-weight:700} .diff-crit{color:var(--rd);font-weight:700} .diff-dn{color:#60a5fa;font-weight:700}
 </style>
 </head>
 <body>
@@ -111,7 +117,7 @@ const fmt=(x,d=1)=>x==null||isNaN(x)?'–':Number(x).toLocaleString('en-US',{min
 const thTs=ts=>{const m=/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(ts||'');return m?m[3]+'/'+m[2]+'/'+m[1]+' '+m[4]+' น.':'–'};
 const COL={1:'#09D1C7',2:'#8FA8FF'};
 const G={1:'',2:'',m:''};
-const S={tab:'sum',d:{1:null,2:null},err:{1:'',2:''},hist:{1:null,2:null},mdb:{1:null,2:null},rk:null,cols:null,busy:false,ok:'',me:{1:null,2:null}};
+const S={tab:'sum',d:{1:null,2:null},err:{1:'',2:''},hist:{1:null,2:null},mdb:{1:null,2:null},rk:null,cols:null,busy:false,ok:'',me:{1:null,2:null},prevCsv:{1:null,2:null},cmp:{phase:'all',dir:'all',preset:'norm',q:'',err:'',busy:false}};
 const U={p1:null,p2:{},mdb:{},unk:[],dry:{},res:{},busy:false,err:''};
 const P2TAGS=[['cur|A','กระแส (A) · Source-A'],['cur|B','กระแส (A) · Source-B'],['kw|A','กำลัง (kW) · Source-A'],['kw|B','กำลัง (kW) · Source-B'],['kwh|A','พลังงาน (kWh) · Source-A'],['kwh|B','พลังงาน (kWh) · Source-B']];
 
@@ -229,11 +235,138 @@ function nm(n){
   return{n,d,L,racks,alerts,site:d.site||{},ts:d.ts,age:d.age_h,stale:d.stale,pue:d.pue||[],un:d.unassigned||{},
     mm:(d.mismatch||[]).length,unparsed:(d.unparsed||[]).length,noSrc:(cov.racks_no_source||[]).length,withPower:cov.racks_with_power,on:cov.racks_on};
 }
+
+// ───────────── Compare Today vs Yesterday ─────────────
+const SNAP_KEY='idc3_ph_snap_v1';
+const PRESETS={
+  norm:{label:'ปกติ (±2 A และ ≥25%)',minA:2.0,minPct:25},
+  fine:{label:'ละเอียด (±1 A และ ≥15%)',minA:1.0,minPct:15},
+  crit:{label:'วิกฤต (±4 A และ ≥40%)',minA:4.0,minPct:40},
+  all:{label:'ทั้งหมดที่เปลี่ยน ≥0.5 A',minA:0.5,minPct:0}
+};
+function readSnaps(){try{return JSON.parse(localStorage.getItem(SNAP_KEY)||'{}')||{}}catch(_){return{}}}
+function writeSnaps(m){try{localStorage.setItem(SNAP_KEY,JSON.stringify(m))}catch(_){}}
+function saveSnap(n,d){
+  if(!d||!d.ok||d.empty||!d.ts||!d.racks)return;
+  const dt=String(d.ts).slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(dt))return;
+  const all=readSnaps(),ph=all[n]||(all[n]={}),rk={};
+  Object.keys(d.racks).forEach(id=>{const o=d.racks[id];if(o)rk[id]={a:Math.round((Number(o.a)||0)*100)/100,kw:Math.round((Number(o.kw)||0)*100)/100}});
+  ph[dt]={ts:d.ts,racks:rk};
+  const ks=Object.keys(ph).sort();while(ks.length>10)delete ph[ks.shift()];
+  writeSnaps(all);
+}
+function resolvePrev(n){
+  const d=S.d[n];if(!d||!d.ok||d.empty)return null;
+  if(d.prev_racks)return{ts:d.prev_ts||'',date:String(d.prev_ts||'').slice(0,10),src:'gas',racks:d.prev_racks};
+  if(S.prevCsv[n])return S.prevCsv[n];
+  const all=readSnaps()[n]||{},today=String(d.ts||'').slice(0,10),pDt=String(d.prev_ts||'').slice(0,10);
+  if(pDt&&pDt!==today&&all[pDt])return{ts:all[pDt].ts,date:pDt,src:'cache',racks:all[pDt].racks};
+  const prevKs=Object.keys(all).filter(k=>k<today).sort();
+  if(prevKs.length){const k=prevKs[prevKs.length-1];return{ts:all[k].ts,date:k,src:'cache',racks:all[k].racks}}
+  return null;
+}
+function computeAnomalies(presetKey){
+  const cfg=PRESETS[presetKey]||PRESETS.norm,{minA,minPct}=cfg;
+  const list=[],pairs={};
+  [1,2].forEach(n=>{
+    const d=S.d[n];if(!d||!d.ok||d.empty)return;
+    const prev=resolvePrev(n);
+    pairs[n]={todayTs:d.ts,prevTs:prev?prev.ts:'',prevSrc:prev?prev.src:'',total:Object.keys(d.racks||{}).length};
+    if(!prev||!prev.racks)return;
+    const names=d.names||{},cust=d.cust||{};
+    const ids=new Set([...Object.keys(d.racks||{}),...Object.keys(prev.racks||{})]);
+    ids.forEach(id=>{
+      const t=d.racks[id],p=prev.racks[id];
+      const a1=t?Number(t.a)||0:0,kw1=t?Number(t.kw)||0:0;
+      const a0=p?Number(p.a)||0:0,kw0=p?Number(p.kw)||0:0;
+      const dA=a1-a0,absDA=Math.abs(dA),dKw=kw1-kw0;
+      if(absDA<0.05)return;
+      const pct=a0>=0.5?(dA/a0)*100:(a1>=0.5?100:0);
+      let kind='',sev='',label='';
+      if(a0>=1.0&&a1<0.2){kind='zero';sev='crit';label='เหลือ 0 A (ดับ/โหลดหาย)';}
+      else if(a0<0.2&&a1>=minA){kind='new';sev=a1>=10?'crit':'warn';label='เปิดโหลดใหม่';}
+      else if(dA>=minA&&(pct>=minPct||a0<0.5)){kind='spike';sev=(dA>=minA*2||pct>=50)?'crit':'warn';label='กระแสพุ่งสูง';}
+      else if(dA<=-minA&&Math.abs(pct)>=minPct){kind='drop';sev=(absDA>=minA*2||Math.abs(pct)>=50)?'crit':'warn';label='กระแสลดฮวบ';}
+      if(!kind)return;
+      list.push({n,id,name:names[id]||id,cust:(cust[id]&&cust[id]!=='(ไม่ระบุ)')?cust[id]:'',a0,kw0,a1,kw1,dA,dKw,pct,kind,sev,label});
+    });
+  });
+  list.sort((x,y)=>(x.sev==='crit'?0:1)-(y.sev==='crit'?0:1)||Math.abs(y.dA)-Math.abs(x.dA));
+  return{list,pairs};
+}
+function mapCsvToRacks(n,srcMap,ts){
+  const d=S.d[n];if(!d||!d.ok||d.empty)return null;
+  const rk={};
+  Object.keys(d.racks||{}).forEach(id=>{
+    const o=d.racks[id],srcs=o.src||[];
+    if(!srcs.length)return;
+    let a=0,kw=0,hit=false;
+    srcs.forEach(s=>{
+      const v=srcMap[s.id];
+      if(v){hit=true;const k=s.k==null?1:+s.k;a+=(v.a||0)*k;kw+=(v.kw||0)*k}
+    });
+    if(hit)rk[id]={a:Math.round(a*100)/100,kw:Math.round(kw*100)/100};
+  });
+  const dt=String(ts||'').slice(0,10)||'prev';
+  return{ts:ts||dt,date:dt,src:'csv',racks:rk};
+}
+async function loadPrevCsvFiles(list){
+  S.cmp.busy=true;S.cmp.err='';paint();
+  try{
+    const raw=[];
+    for(const f of Array.from(list)){
+      if(/\.zip$/i.test(f.name)){await loadJSZip();const z=await window.JSZip.loadAsync(f);
+        for(const e of Object.values(z.files))if(!e.dir&&/\.csv$/i.test(e.name))raw.push({name:e.name.split('/').pop(),text:await e.async('string')})}
+      else if(/\.csv$/i.test(f.name))raw.push({name:f.name,text:await f.text()});
+    }
+    if(!raw.length)throw new Error('ไม่พบไฟล์ .csv');
+    let p1Done=false,p2Map={},p2Ts='';
+    for(const f of raw){
+      const lines=heads(f.text);if(lines.length<2)continue;
+      const H=parseCsv(lines[0])[0]||[],V=parseCsv(fixNeg(lines[1]).text)[0]||[];
+      const ti=H.findIndex(h=>/^timestamp$/i.test(h.trim()));
+      const tsRaw=ti>=0?V[ti]:'',pTs=parseTs(tsRaw),tsStr=pTs?(pTs.date+' '+String(Math.floor(pTs.min/60)).padStart(2,'0')+':'+String(pTs.min%60).padStart(2,'0')+':00'):'เมื่อวาน (CSV)';
+      if(/PDU_[A-Z]\d+\.RPP\d-[A-Z]\d+(?:_1PH)?_Ch\d+#/.test(lines[0])){
+        const sm={};
+        H.forEach((h,i)=>{
+          const m=/RPP([12])-([A-D])(\d)(?:_1PH)?_Ch(\d+)#([^#]+)#(A|kW)$/i.exec(h.trim());
+          if(!m)return;
+          const sid='RPP'+m[1]+'-'+m[2].toUpperCase()+m[3]+'-'+String(+m[4]).padStart(2,'0');
+          const val=parseFloat(String(V[i]||'').replace(/,/g,''));if(!isFinite(val))return;
+          sm[sid]=sm[sid]||{a:0,kw:0};
+          if(m[6].toUpperCase()==='A'&&/Current/i.test(m[5]))sm[sid].a=val;
+          else if(m[6].toLowerCase()==='kw'&&/Real Power/i.test(m[5]))sm[sid].kw=val;
+        });
+        const snap=mapCsvToRacks(1,sm,tsStr);
+        if(snap){S.prevCsv[1]=snap;p1Done=true;if(/^\d{4}-\d{2}-\d{2}$/.test(snap.date)){const all=readSnaps();(all[1]=all[1]||{})[snap.date]={ts:snap.ts,racks:snap.racks};writeSnaps(all)}}
+      }else{
+        const sample=String(H[1]||'').trim();
+        const isA=/#Block Demand Current Avg#A$/.test(sample),isKw=/#Real Power#kW$/.test(sample);
+        if(isA||isKw){
+          if(!p2Ts&&pTs)p2Ts=tsStr;
+          H.forEach((h,i)=>{
+            const sid=h.trim().split('#')[0];if(!sid||/^timestamp$/i.test(sid))return;
+            const val=parseFloat(String(V[i]||'').replace(/,/g,''));if(!isFinite(val))return;
+            p2Map[sid]=p2Map[sid]||{a:0,kw:0};
+            if(isA)p2Map[sid].a=val;else p2Map[sid].kw=val;
+          });
+        }
+      }
+    }
+    if(Object.keys(p2Map).length){
+      const snap2=mapCsvToRacks(2,p2Map,p2Ts||'เมื่อวาน (CSV)');
+      if(snap2){S.prevCsv[2]=snap2;if(/^\d{4}-\d{2}-\d{2}$/.test(snap2.date)){const all=readSnaps();(all[2]=all[2]||{})[snap2.date]={ts:snap2.ts,racks:snap2.racks};writeSnaps(all)}}
+    }
+    if(!p1Done&&!Object.keys(p2Map).length)throw new Error('ไม่พบข้อมูลกระแส/kW ของ Phase 1 หรือ Phase 2 ในไฟล์ที่เลือก');
+  }catch(e){S.cmp.err=e.message||String(e)}
+  S.cmp.busy=false;paint();
+}
+
 async function load(){
   S.busy=true;paint();
   const r=await Promise.allSettled([1,2].map(n=>call(n,{action:'get_power'})));
   [1,2].forEach((n,i)=>{const x=r[i];
-    if(x.status==='fulfilled'){S.d[n]=x.value;S.err[n]=x.value.ok?'':(x.value.reason||'โหลดไม่สำเร็จ')}
+    if(x.status==='fulfilled'){S.d[n]=x.value;S.err[n]=x.value.ok?'':(x.value.reason||'โหลดไม่สำเร็จ');if(x.value.ok)saveSnap(n,x.value)}
     else{S.d[n]=null;S.err[n]=x.reason.message}});
   S.busy=false;paint();loadHist();loadMdb();loadRk();
 }
@@ -356,6 +489,20 @@ function vSum(){
   const top=have.flatMap(n=>P[n].racks).sort((a,b)=>b.kw-a.kw).slice(0,5),mx=Math.max.apply(null,top.map(r=>r.kw).concat([0.01]));
   h+='<h3>Rack ใช้ไฟสูงสุด 5 อันดับ</h3><div class="card scroll"><table><tr><th>เฟส</th><th>Rack</th><th class="n">kW / A</th><th class="n">% (14.4 A/Src)</th><th style="width:24%"></th></tr>'+top.map(r=>
     '<tr><td><span class="tag p'+r.n+'">P'+r.n+'</span></td><td>'+esc(r.name)+'</td><td class="n">'+fmt(r.kw,2)+' kW'+(r.capA?' · '+fmt(r.a,1)+'/'+fmt(r.capA,1)+' A':'')+'</td><td class="n">'+(r.pct==null?'–':'<span class="pill '+r.lv+'">'+fmt(r.pct,0)+'%</span>')+'</td><td><div class="bar p'+r.n+'"><i style="width:'+(r.kw/mx*100)+'%"></i></div></td></tr>').join('')+'</table></div>';
+
+  // เปรียบเทียบวันนี้ vs เมื่อวาน
+  const cmp=computeAnomalies(S.cmp.preset),hasAnyPrev=[1,2].some(n=>cmp.pairs[n]&&cmp.pairs[n].prevTs);
+  h+='<h3>⚡ กระแสเปลี่ยนผิดปกติ (วันนี้ vs เมื่อวาน)</h3>';
+  if(!hasAnyPrev){
+    h+='<div class="card"><div class="row between"><div><b>ยังไม่มีข้อมูลเมื่อวานสำหรับเปรียบเทียบ</b><div class="mut">ระบบบันทึกข้อมูลวันนี้ไว้แล้ว — พรุ่งนี้จะเทียบให้อัตโนมัติ หรือโหลดไฟล์ CSV เมื่อวานมาเทียบได้ทันที</div></div><button data-tab="cmp">เทียบไฟล์เมื่อวาน →</button></div></div>';
+  }else if(!cmp.list.length){
+    h+='<div class="okb"><div class="row between"><span>✓ ไม่พบ Rack ที่กระแสเปลี่ยนแปลงผิดปกติ (เกณฑ์ '+esc(PRESETS[S.cmp.preset].label)+')</span><button data-tab="cmp" style="padding:4px 10px;font-size:12.5px">รายละเอียด →</button></div></div>';
+  }else{
+    h+='<div class="card scroll"><div class="row between" style="margin-bottom:8px"><span class="mut">พบ <b>'+cmp.list.length+'</b> Rack ผิดปกติ (เกณฑ์ '+esc(PRESETS[S.cmp.preset].label)+')</span><button data-tab="cmp" style="padding:4px 10px;font-size:12.5px">ดูทั้งหมด / ตั้งค่า →</button></div>'+
+      '<table><tr><th>เฟส</th><th>Rack</th><th class="n">เมื่อวาน</th><th class="n">วันนี้</th><th class="n">ส่วนต่าง</th><th>สถานะ</th></tr>'+
+      cmp.list.slice(0,5).map(r=>'<tr><td><span class="tag p'+r.n+'">P'+r.n+'</span></td><td><b>'+esc(r.name)+'</b>'+(r.cust?'<div class="mut">'+esc(r.cust)+'</div>':'')+'</td><td class="n">'+fmt(r.a0,1)+' A</td><td class="n">'+fmt(r.a1,1)+' A</td><td class="n"><span class="'+(r.sev==='crit'?'diff-crit':r.dA>0?'diff-up':'diff-dn')+'">'+(r.dA>0?'+':'')+fmt(r.dA,1)+' A</span></td><td><span class="pill '+(r.sev==='crit'?'rd':'yl')+'">'+esc(r.label)+'</span></td></tr>').join('')+
+      '</table></div>';
+  }
 
   // แนวโน้ม
   h+='<h3>แนวโน้ม kW รายวัน (30 วันล่าสุด)</h3><div class="card">';
@@ -537,18 +684,81 @@ function vUp(){
   return h;
 }
 
+
+// ───────────── Views: Compare Today vs Yesterday ─────────────
+function vCmp(){
+  const res=computeAnomalies(S.cmp.preset),pairs=res.pairs;
+  const q=S.cmp.q.trim().toLowerCase();
+  const filt=res.list.filter(r=>(S.cmp.phase==='all'||String(r.n)===S.cmp.phase)&&
+    (S.cmp.dir==='all'||(S.cmp.dir==='up'&&(r.kind==='spike'||r.kind==='new'))||(S.cmp.dir==='dn'&&(r.kind==='drop'||r.kind==='zero')))&&
+    (!q||r.name.toLowerCase().includes(q)||r.cust.toLowerCase().includes(q)||r.id.toLowerCase().includes(q)));
+  const nUp=filt.filter(r=>r.kind==='spike'||r.kind==='new').length;
+  const nDn=filt.filter(r=>r.kind==='drop'||r.kind==='zero').length;
+  const nZero=filt.filter(r=>r.kind==='zero').length;
+
+  let h='<div class="two" style="margin-bottom:10px">';
+  [1,2].forEach(n=>{
+    const pr=pairs[n];
+    h+='<div class="card ph" style="--c:'+COL[n]+'"><span class="tag p'+n+'">PHASE '+n+'</span> ';
+    if(!pr)h+='<span class="mut">ยังไม่มีข้อมูลวันนี้</span>';
+    else if(!pr.prevTs)h+='<b>วันนี้ '+thTs(pr.todayTs)+'</b><div class="mut" style="margin-top:4px">ยังไม่มีข้อมูลเมื่อวานในเครื่อง — พรุ่งนี้จะเทียบให้อัตโนมัติ หรือเลือกไฟล์ CSV เมื่อวานด้านล่าง</div>';
+    else h+='<b>เทียบ '+thTs(pr.prevTs)+' → '+thTs(pr.todayTs)+'</b><div class="mut" style="margin-top:4px">แหล่งข้อมูลเมื่อวาน: '+(pr.prevSrc==='gas'?'Server (GAS)':pr.prevSrc==='csv'?'ไฟล์ CSV ที่เลือก':'Snapshot ที่บันทึกในเครื่อง')+' · '+pr.total+' Rack</div>';
+    h+='</div>';
+  });
+  h+='</div>';
+
+  h+='<div class="grid" style="margin-bottom:10px">'+
+    '<div class="card kpi"><b style="color:'+(filt.length?'var(--rd)':'var(--gr)')+'">'+filt.length+'</b><span>Rack ผิดปกติที่พบ</span></div>'+
+    '<div class="card kpi"><b style="color:var(--yl)">'+nUp+'</b><span>กระแสพุ่งสูง / เปิดใหม่ ↑</span></div>'+
+    '<div class="card kpi"><b style="color:#60a5fa">'+nDn+'</b><span>กระแสลดฮวบ / ดับ ↓</span></div>'+
+    '<div class="card kpi"><b style="color:var(--rd)">'+nZero+'</b><span>เหลือ 0 A (โหลดหาย)</span></div>'+
+  '</div>';
+
+  h+='<div class="card"><div class="cmp-ctl">'+
+    '<select data-cmp="preset">'+Object.keys(PRESETS).map(k=>'<option value="'+k+'"'+(S.cmp.preset===k?' selected':'')+'>เกณฑ์: '+esc(PRESETS[k].label)+'</option>').join('')+'</select>'+
+    '<select data-cmp="phase"><option value="all"'+(S.cmp.phase==='all'?' selected':'')+'>ทุกเฟส</option><option value="1"'+(S.cmp.phase==='1'?' selected':'')+'>Phase 1</option><option value="2"'+(S.cmp.phase==='2'?' selected':'')+'>Phase 2</option></select>'+
+    '<select data-cmp="dir"><option value="all"'+(S.cmp.dir==='all'?' selected':'')+'>ทุกทิศทาง (↑/↓)</option><option value="up"'+(S.cmp.dir==='up'?' selected':'')+'>เฉพาะพุ่งสูง ↑</option><option value="dn"'+(S.cmp.dir==='dn'?' selected':'')+'>เฉพาะลดฮวบ/ดับ ↓</option></select>'+
+    '<input type="search" data-cmpq placeholder="ค้นหา Rack หรือชื่อลูกค้า..." value="'+esc(S.cmp.q)+'">'+
+  '</div>';
+
+  if(![1,2].some(n=>pairs[n]&&pairs[n].prevTs)){
+    h+='<div class="mut" style="padding:12px 0">ยังไม่มีข้อมูลของเมื่อวานสำหรับเปรียบเทียบ — ระบบได้บันทึกค่าวันนี้ไว้แล้ว หรือเลือกไฟล์ CSV เมื่อวานด้านล่างเพื่อเทียบทันที</div>';
+  }else if(!filt.length){
+    h+='<div class="okb">✓ ไม่พบ Rack ที่กระแสเปลี่ยนแปลงผิดปกติตามเงื่อนไขที่เลือก</div>';
+  }else{
+    h+='<div class="scroll"><table><tr><th>เฟส</th><th>Rack / ลูกค้า</th><th class="n">เมื่อวาน</th><th class="n">วันนี้</th><th class="n">ส่วนต่าง (ΔA)</th><th class="n">%</th><th>สถานะ</th></tr>'+
+      filt.map(r=>'<tr>'+
+        '<td><span class="tag p'+r.n+'">P'+r.n+'</span></td>'+
+        '<td><b>'+esc(r.name)+'</b>'+(r.cust?'<div class="mut">'+esc(r.cust)+'</div>':'')+'</td>'+
+        '<td class="n">'+fmt(r.a0,1)+' A<div class="mut">'+fmt(r.kw0,2)+' kW</div></td>'+
+        '<td class="n">'+fmt(r.a1,1)+' A<div class="mut">'+fmt(r.kw1,2)+' kW</div></td>'+
+        '<td class="n"><span class="'+(r.sev==='crit'?'diff-crit':r.dA>0?'diff-up':'diff-dn')+'">'+(r.dA>0?'+':'')+fmt(r.dA,1)+' A</span><div class="mut">'+(r.dKw>0?'+':'')+fmt(r.dKw,2)+' kW</div></td>'+
+        '<td class="n">'+(r.a0>=0.5?(r.pct>0?'+':'')+fmt(r.pct,0)+'%':'ใหม่')+'</td>'+
+        '<td><span class="pill '+(r.sev==='crit'?'rd':'yl')+'">'+esc(r.label)+'</span></td>'+
+      '</tr>').join('')+
+    '</table></div>';
+  }
+  h+='</div>';
+
+  h+='<div class="card" style="margin-top:12px"><div class="row between"><div><b>📂 โหลดไฟล์ CSV เมื่อวานมาเทียบทันที (ทางเลือก)</b><div class="mut">รองรับไฟล์ RPP_ALL (Phase 1) และชุดไฟล์กระแส/kW (Phase 2) หรือ .zip — อ่านในเครื่อง ไม่ส่งทับข้อมูลจริง</div></div>'+
+    '<label style="display:inline-block"><input type="file" multiple accept=".csv,.zip,text/csv" data-cmpfile style="display:none"><span class="pill" style="cursor:pointer;padding:6px 14px;border-color:var(--p1);color:var(--p1)">'+(S.cmp.busy?'กำลังอ่าน…':'เลือกไฟล์เมื่อวาน')+'</span></label></div>'+
+    (S.cmp.err?'<div class="err" style="margin-top:8px">'+esc(S.cmp.err)+'</div>':'')+
+  '</div>';
+  return h;
+}
+
 // ───────────── Shell ─────────────
 function head(){
   const P1=nm(1),P2=nm(2),late=[P1,P2].some(P=>P&&!P.empty&&(P.stale||isLate(P)));
   return'<div class="top"><div><h2>⚡ Power <span class="grad">Hub</span> <span class="mut" style="font-weight:400">Phase 1 + 2</span></h2><div class="mut">สรุปไฟฟ้ารวม และอัปโหลดไฟล์ชุดเช้าครั้งเดียวทั้ง 2 เฟส</div></div>'+
     '<button data-a="reload" '+(S.busy?'disabled':'')+'>↻ รีเฟรช</button></div>'+
-    '<div class="tabs"><button data-tab="sum" class="'+(S.tab==='sum'?'on':'')+'">สรุปรวม</button><button data-tab="up" class="'+(S.tab==='up'?'on':'')+'">อัปโหลด'+(late?' <span class="pill yl">รออัปเดต</span>':'')+'</button></div>'+
+    (()=>{const nAn=computeAnomalies(S.cmp.preset).list.length;return '<div class="tabs"><button data-tab="sum" class="'+(S.tab==='sum'?'on':'')+'">สรุปรวม</button><button data-tab="cmp" class="'+(S.tab==='cmp'?'on':'')+'">เปรียบเทียบ'+(nAn?' <span class="pill rd">'+nAn+'</span>':'')+'</button><button data-tab="up" class="'+(S.tab==='up'?'on':'')+'">อัปโหลด'+(late?' <span class="pill yl">รออัปเดต</span>':'')+'</button></div>'})()+
     (S.ok?'<div class="okb">✓ '+esc(S.ok)+'</div>':'');
 }
 function paint(){
   const a=document.getElementById('app');
   const ae=document.activeElement,keep=ae&&ae.matches&&ae.matches('[data-file]');
-  a.innerHTML=head()+(S.tab==='up'?vUp():(S.busy&&!S.d[1]&&!S.d[2]&&!S.err[1]&&!S.err[2]?'<div class="card">กำลังโหลด…</div>':vSum()));
+  a.innerHTML=head()+(S.tab==='up'?vUp():S.tab==='cmp'?vCmp():(S.busy&&!S.d[1]&&!S.d[2]&&!S.err[1]&&!S.err[2]?'<div class="card">กำลังโหลด…</div>':vSum()));
 }
 const tip=document.createElement('div');tip.id='tip';document.body.appendChild(tip);
 let pinned=false,lastPT='mouse';
@@ -581,7 +791,14 @@ document.addEventListener('click',e=>{
   if(a==='retry')return saveAll(t.dataset.n==='m'?'m':Number(t.dataset.n));
   if(a==='reset')return resetUp();
 });
-document.addEventListener('change',e=>{if(e.target.matches('[data-file]')&&e.target.files.length)addFiles(e.target.files)});
+document.addEventListener('change',e=>{
+  if(e.target.matches('[data-file]')&&e.target.files.length)addFiles(e.target.files);
+  if(e.target.matches('[data-cmpfile]')&&e.target.files.length)loadPrevCsvFiles(e.target.files);
+  if(e.target.matches('[data-cmp]')){S.cmp[e.target.dataset.cmp]=e.target.value;paint()}
+});
+document.addEventListener('input',e=>{
+  if(e.target.matches('[data-cmpq]')){S.cmp.q=e.target.value;const pos=e.target.selectionStart;paint();const i=document.querySelector('[data-cmpq]');if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}
+});
 document.addEventListener('dragover',e=>{const z=e.target.closest('[data-drop]');if(z){e.preventDefault();z.classList.add('hov')}});
 document.addEventListener('dragleave',e=>{const z=e.target.closest('[data-drop]');if(z)z.classList.remove('hov')});
 document.addEventListener('drop',e=>{const z=e.target.closest('[data-drop]');if(!z)return;e.preventDefault();z.classList.remove('hov');if(e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
