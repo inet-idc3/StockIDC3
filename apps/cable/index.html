@@ -326,6 +326,24 @@ function setPh(v){PH=v;window.RD.style.display=v===2?'none':'';pick=0;$('a').val
 [1,2].forEach(v=>{const b=document.createElement('button');b.type='button';b.textContent='Phase '+v;b.dataset.v=v;b.onclick=()=>setPh(v);ph.appendChild(b)});
 $('chips').insertBefore(ph,$('chips').firstChild);phs();
 calc();
+window.addEventListener('message', function(e) {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'cable-ai-fill') return;
+  const r = e.data.route || {};
+  if (r.phase === 1 || r.phase === 2) setPh(r.phase);
+  if (r.from) $('a').value = String(r.from).toUpperCase();
+  if (r.to)   $('b').value = String(r.to).toUpperCase();
+  if (r.cable_type === 'utp' || r.cable_type === 'fib') {
+    $('t').value = r.cable_type;
+    document.querySelectorAll('#t + .seg button').forEach(b => b.classList.toggle('on', b.dataset.v === r.cable_type));
+  }
+  if (r.tray && ['auto', 'black', 'yellow'].includes(r.tray)) {
+    $('tr').value = r.tray;
+  }
+  if (r.extra_m !== undefined && r.extra_m !== null && !isNaN(Number(r.extra_m))) {
+    $('ir').value = Number(r.extra_m);
+  }
+  calc();
+});
 </script>
 </body>
 </html>
