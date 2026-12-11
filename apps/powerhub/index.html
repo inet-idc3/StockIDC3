@@ -117,7 +117,7 @@ const fmt=(x,d=1)=>x==null||isNaN(x)?'–':Number(x).toLocaleString('en-US',{min
 const thTs=ts=>{const m=/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(ts||'');return m?m[3]+'/'+m[2]+'/'+m[1]+' '+m[4]+' น.':'–'};
 const COL={1:'#09D1C7',2:'#8FA8FF'};
 const G={1:'',2:'',m:''};
-const S={tab:'sum',d:{1:null,2:null},err:{1:'',2:''},hist:{1:null,2:null},mdb:{1:null,2:null},rk:null,cols:null,busy:false,ok:'',me:{1:null,2:null},prevCsv:{1:null,2:null},cmp:{phase:'all',dir:'all',preset:'norm',q:'',err:'',busy:false}};
+const S={tab:'sum',d:{1:null,2:null},err:{1:'',2:''},hist:{1:null,2:null},mdb:{1:null,2:null},rk:null,cols:null,busy:false,ok:'',me:{1:null,2:null},prevCsv:{1:null,2:null},sheetCmp:{baseline:{1:null,2:null},today:{1:null,2:null},loaded:false,syncing:false,err:''},cmp:{phase:'all',dir:'all',preset:'norm',q:'',err:'',busy:false}};
 const U={p1:null,p2:{},mdb:{},unk:[],dry:{},res:{},busy:false,err:''};
 const P2TAGS=[['cur|A','กระแส (A) · Source-A'],['cur|B','กระแส (A) · Source-B'],['kw|A','กำลัง (kW) · Source-A'],['kw|B','กำลัง (kW) · Source-B'],['kwh|A','พลังงาน (kWh) · Source-A'],['kwh|B','พลังงาน (kWh) · Source-B']];
 
@@ -236,33 +236,91 @@ function nm(n){
     mm:(d.mismatch||[]).length,unparsed:(d.unparsed||[]).length,noSrc:(cov.racks_no_source||[]).length,withPower:cov.racks_with_power,on:cov.racks_on};
 }
 
-// ───────────── Compare Today vs Yesterday ─────────────
-const SNAP_KEY='idc3_ph_snap_v1';
+// ───────────── Compare Today vs Yesterday (Google Sheet) ─────────────
 const PRESETS={
   norm:{label:'ปกติ (±2 A และ ≥25%)',minA:2.0,minPct:25},
   fine:{label:'ละเอียด (±1 A และ ≥15%)',minA:1.0,minPct:15},
   crit:{label:'วิกฤต (±4 A และ ≥40%)',minA:4.0,minPct:40},
   all:{label:'ทั้งหมดที่เปลี่ยน ≥0.5 A',minA:0.5,minPct:0}
 };
-function readSnaps(){try{return JSON.parse(localStorage.getItem(SNAP_KEY)||'{}')||{}}catch(_){return{}}}
-function writeSnaps(m){try{localStorage.setItem(SNAP_KEY,JSON.stringify(m))}catch(_){}}
-function saveSnap(n,d){
-  if(!d||!d.ok||d.empty||!d.ts||!d.racks)return;
-  const dt=String(d.ts).slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(dt))return;
-  const all=readSnaps(),ph=all[n]||(all[n]={}),rk={};
-  Object.keys(d.racks).forEach(id=>{const o=d.racks[id];if(o)rk[id]={a:Math.round((Number(o.a)||0)*100)/100,kw:Math.round((Number(o.kw)||0)*100)/100}});
-  ph[dt]={ts:d.ts,racks:rk};
-  const ks=Object.keys(ph).sort();while(ks.length>10)delete ph[ks.shift()];
-  writeSnaps(all);
+function compactRacks(d){
+  const rk={};
+  Object.keys(d.racks||{}).forEach(id=>{const o=d.racks[id];if(o)rk[id]={a:Math.round((Number(o.a)||0)*100)/100,kw:Math.round((Number(o.kw)||0)*100)/100}});
+  return rk;
+}
+async function loadSheetCompare(autoSave){
+  if(!G.m)return;
+  S.sheetCmp.syncing=true;S.sheetCmp.err='';paint();
+  try{
+    const j=await call('m',{action:'get_power_compare'},45000);
+    if(!j||!j.ok)throw new Error((j&&j.reason)||'โหลดข้อมูลเปรียบเทียบจาก Google Sheet ไม่สำเร็จ');
+    S.sheetCmp.baseline=j.baseline||{1:null,2:null};
+    S.sheetCmp.today=j.today||{1:null,2:null};
+    S.sheetCmp.loaded=true;
+    if(autoSave){
+      const updates=[];
+      [1,2].forEach(n=>{
+        const d=S.d[n];if(!d||!d.ok||d.empty||!d.ts||!d.racks)return;
+        const dt=String(d.ts).slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(dt))return;
+        const curToday=S.sheetCmp.today[n];
+        if(!curToday||curToday.date!==dt||curToday.ts!==d.ts){
+          updates.push({phase:n,date:dt,ts:d.ts,racks:compactRacks(d)});
+        }
+      });
+      if(updates.length){
+        const sj=await call('m',{action:'save_power_compare',phases:updates},60000);
+        if(sj&&sj.ok){
+          S.sheetCmp.baseline=sj.baseline||S.sheetCmp.baseline;
+          S.sheetCmp.today=sj.today||S.sheetCmp.today;
+        }
+      }
+    }
+  }catch(e){
+    S.sheetCmp.err=e.message||String(e);
+  }
+  S.sheetCmp.syncing=false;paint();
+}
+async function manualSaveSheetCompare(){
+  if(!G.m)return;
+  const updates=[];
+  [1,2].forEach(n=>{
+    const d=S.d[n];if(!d||!d.ok||d.empty||!d.ts||!d.racks)return;
+    const dt=String(d.ts).slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(dt))return;
+    updates.push({phase:n,date:dt,ts:d.ts,racks:compactRacks(d)});
+  });
+  if(!updates.length){S.sheetCmp.err='ยังไม่มีข้อมูลวันนี้สำหรับบันทึกลง Google Sheet';return paint()}
+  S.sheetCmp.syncing=true;S.sheetCmp.err='';paint();
+  try{
+    const sj=await call('m',{action:'save_power_compare',phases:updates},60000);
+    if(!sj||!sj.ok)throw new Error((sj&&sj.reason)||'บันทึกลง Google Sheet ไม่สำเร็จ');
+    S.sheetCmp.baseline=sj.baseline||{1:null,2:null};
+    S.sheetCmp.today=sj.today||{1:null,2:null};
+    S.sheetCmp.loaded=true;
+    S.ok='บันทึกข้อมูลเปรียบเทียบลง Google Sheet เรียบร้อย';
+  }catch(e){S.sheetCmp.err=e.message||String(e)}
+  S.sheetCmp.syncing=false;paint();
+}
+async function rollCompareDay(){
+  if(!G.m)return;
+  if(!confirm('ยืนยันจบวัน? ระบบจะลบข้อมูลเมื่อวาน (Baseline) เดิมออก แล้วย้ายข้อมูลวันนี้ขึ้นเป็นฐานเทียบของวันถัดไป'))return;
+  S.sheetCmp.syncing=true;S.sheetCmp.err='';paint();
+  try{
+    const rj=await call('m',{action:'roll_power_compare_day'},60000);
+    if(!rj||!rj.ok)throw new Error((rj&&rj.reason)||'จบวันไม่สำเร็จ');
+    S.sheetCmp.baseline=rj.baseline||{1:null,2:null};
+    S.sheetCmp.today=rj.today||{1:null,2:null};
+    S.sheetCmp.loaded=true;
+    S.ok='จบวันเรียบร้อย: ย้ายข้อมูลวันนี้เป็นฐานเปรียบเทียบสำหรับวันถัดไปแล้ว';
+  }catch(e){S.sheetCmp.err=e.message||String(e)}
+  S.sheetCmp.syncing=false;paint();
 }
 function resolvePrev(n){
   const d=S.d[n];if(!d||!d.ok||d.empty)return null;
   if(d.prev_racks)return{ts:d.prev_ts||'',date:String(d.prev_ts||'').slice(0,10),src:'gas',racks:d.prev_racks};
   if(S.prevCsv[n])return S.prevCsv[n];
-  const all=readSnaps()[n]||{},today=String(d.ts||'').slice(0,10),pDt=String(d.prev_ts||'').slice(0,10);
-  if(pDt&&pDt!==today&&all[pDt])return{ts:all[pDt].ts,date:pDt,src:'cache',racks:all[pDt].racks};
-  const prevKs=Object.keys(all).filter(k=>k<today).sort();
-  if(prevKs.length){const k=prevKs[prevKs.length-1];return{ts:all[k].ts,date:k,src:'cache',racks:all[k].racks}}
+  const base=S.sheetCmp.baseline&&S.sheetCmp.baseline[n];
+  const today=String(d.ts||'').slice(0,10);
+  if(base&&base.racks&&(!base.date||base.date<today))return{ts:base.ts||base.date,date:base.date||'',src:'sheet',racks:base.racks};
   return null;
 }
 function computeAnomalies(presetKey){
@@ -366,9 +424,9 @@ async function load(){
   S.busy=true;paint();
   const r=await Promise.allSettled([1,2].map(n=>call(n,{action:'get_power'})));
   [1,2].forEach((n,i)=>{const x=r[i];
-    if(x.status==='fulfilled'){S.d[n]=x.value;S.err[n]=x.value.ok?'':(x.value.reason||'โหลดไม่สำเร็จ');if(x.value.ok)saveSnap(n,x.value)}
+    if(x.status==='fulfilled'){S.d[n]=x.value;S.err[n]=x.value.ok?'':(x.value.reason||'โหลดไม่สำเร็จ')}
     else{S.d[n]=null;S.err[n]=x.reason.message}});
-  S.busy=false;paint();loadHist();loadMdb();loadRk();
+  S.busy=false;paint();loadSheetCompare(true);loadHist();loadMdb();loadRk();
 }
 async function loadRk(){ // ผัง Rack Phase 2 (zone + เลขแถว ro) เพื่อแยก 2.1 / 2.2
   try{const j=await call(2,{action:'get_data'},60000);
@@ -701,8 +759,8 @@ function vCmp(){
     const pr=pairs[n];
     h+='<div class="card ph" style="--c:'+COL[n]+'"><span class="tag p'+n+'">PHASE '+n+'</span> ';
     if(!pr)h+='<span class="mut">ยังไม่มีข้อมูลวันนี้</span>';
-    else if(!pr.prevTs)h+='<b>วันนี้ '+thTs(pr.todayTs)+'</b><div class="mut" style="margin-top:4px">ยังไม่มีข้อมูลเมื่อวานในเครื่อง — พรุ่งนี้จะเทียบให้อัตโนมัติ หรือเลือกไฟล์ CSV เมื่อวานด้านล่าง</div>';
-    else h+='<b>เทียบ '+thTs(pr.prevTs)+' → '+thTs(pr.todayTs)+'</b><div class="mut" style="margin-top:4px">แหล่งข้อมูลเมื่อวาน: '+(pr.prevSrc==='gas'?'Server (GAS)':pr.prevSrc==='csv'?'ไฟล์ CSV ที่เลือก':'Snapshot ที่บันทึกในเครื่อง')+' · '+pr.total+' Rack</div>';
+    else if(!pr.prevTs)h+='<b>วันนี้ '+thTs(pr.todayTs)+'</b><div class="mut" style="margin-top:4px">ยังไม่มีข้อมูลเมื่อวานใน Google Sheet — ระบบบันทึกค่าวันนี้รอเทียบวันถัดไปให้อัตโนมัติ หรือเลือกไฟล์ CSV เมื่อวานด้านล่าง</div>';
+    else h+='<b>เทียบ '+thTs(pr.prevTs)+' → '+thTs(pr.todayTs)+'</b><div class="mut" style="margin-top:4px">แหล่งข้อมูลเมื่อวาน: '+(pr.prevSrc==='gas'?'Server (GAS)':pr.prevSrc==='csv'?'ไฟล์ CSV ที่เลือก':'Google Sheet (Baseline)')+' · '+pr.total+' Rack</div>';
     h+='</div>';
   });
   h+='</div>';
@@ -722,7 +780,7 @@ function vCmp(){
   '</div>';
 
   if(![1,2].some(n=>pairs[n]&&pairs[n].prevTs)){
-    h+='<div class="mut" style="padding:12px 0">ยังไม่มีข้อมูลของเมื่อวานสำหรับเปรียบเทียบ — ระบบได้บันทึกค่าวันนี้ไว้แล้ว หรือเลือกไฟล์ CSV เมื่อวานด้านล่างเพื่อเทียบทันที</div>';
+    h+='<div class="mut" style="padding:12px 0">ยังไม่มีข้อมูลฐานของเมื่อวานใน Google Sheet — ระบบได้เก็บค่าวันนี้ลง Sheet ไว้รอเทียบในวันถัดไปแล้ว หรือเลือกไฟล์ CSV เมื่อวานด้านล่างเพื่อเทียบทันที</div>';
   }else if(!filt.length){
     h+='<div class="okb">✓ ไม่พบ Rack ที่กระแสเปลี่ยนแปลงผิดปกติตามเงื่อนไขที่เลือก</div>';
   }else{
@@ -739,6 +797,11 @@ function vCmp(){
     '</table></div>';
   }
   h+='</div>';
+
+  h+='<div class="card" style="margin-top:12px"><div class="row between" style="gap:8px;flex-wrap:wrap"><div><b>🗄️ จัดการข้อมูลเปรียบเทียบใน Google Sheet</b><div class="mut">เก็บแยก 2 ชุด (Baseline เมื่อวาน + Today วันนี้) พอขึ้นวันใหม่หรือกดจบวัน จะลบ Baseline เก่าแล้วย้าย Today ขึ้นเป็น Baseline อัตโนมัติ</div></div>'+
+    '<div class="row" style="gap:8px"><button data-a="cmpsave" '+(S.sheetCmp.syncing?'disabled':'')+'>'+(S.sheetCmp.syncing?'กำลังซิงค์…':'☁️ บันทึกลง Sheet')+'</button><button class="pri" data-a="cmproll" '+(S.sheetCmp.syncing?'disabled':'')+'>🌙 จบวัน (ย้ายวันนี้เป็นฐาน)</button></div></div>'+
+    (S.sheetCmp.err?'<div class="err" style="margin-top:8px">'+esc(S.sheetCmp.err)+'</div>':'')+
+  '</div>';
 
   h+='<div class="card" style="margin-top:12px"><div class="row between"><div><b>📂 โหลดไฟล์ CSV เมื่อวานมาเทียบทันที (ทางเลือก)</b><div class="mut">รองรับไฟล์ RPP_ALL (Phase 1) และชุดไฟล์กระแส/kW (Phase 2) หรือ .zip — อ่านในเครื่อง ไม่ส่งทับข้อมูลจริง</div></div>'+
     '<label style="display:inline-block"><input type="file" multiple accept=".csv,.zip,text/csv" data-cmpfile style="display:none"><span class="pill" style="cursor:pointer;padding:6px 14px;border-color:var(--p1);color:var(--p1)">'+(S.cmp.busy?'กำลังอ่าน…':'เลือกไฟล์เมื่อวาน')+'</span></label></div>'+
@@ -790,6 +853,8 @@ document.addEventListener('click',e=>{
   if(a==='save')return saveAll();
   if(a==='retry')return saveAll(t.dataset.n==='m'?'m':Number(t.dataset.n));
   if(a==='reset')return resetUp();
+  if(a==='cmpsave')return manualSaveSheetCompare();
+  if(a==='cmproll')return rollCompareDay();
 });
 document.addEventListener('change',e=>{
   if(e.target.matches('[data-file]')&&e.target.files.length)addFiles(e.target.files);
