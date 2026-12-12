@@ -1475,12 +1475,13 @@ function vSum(){
   const max=Math.max(.01,...top.map(r=>r.kw));
   h+='<h2>Rack ใช้ไฟสูงสุด</h2><div class="card">'+
     tableBox('<table><thead><tr><th>เฟส</th><th>Rack</th><th class="n">kW / A</th>'+
-    '<th class="n">% กระแส</th><th>โหลดเทียบอันดับ 1</th></tr></thead><tbody>'+
+    '<th class="n">% กระแส</th><th>โหลดเทียบความจุ Rack</th></tr></thead><tbody>'+
     top.map(r=>'<tr><td><span class="tag p'+r.n+'">P'+r.n+'</span></td>'+
       '<td class="name">'+esc(r.name)+'</td><td class="n">'+fmt(r.kw,2)+' kW'+
       '<div class="mut">'+fmt(r.a)+' / '+fmt(r.capA)+' A</div></td>'+
       '<td class="n">'+(r.pct==null?'–':'<span class="pill '+r.lv+'">'+fmt(r.pct,0)+'%</span>')+'</td>'+
-      '<td><div class="bar"><i style="width:'+(r.kw/max*100)+'%;background:'+COL[r.n]+
+      '<td><div class="bar"><i style="width:'+(r.pct==null?0:Math.max(2,Math.min(100,r.pct)))+'%;background:'+
+      (r.lv==='rd'||r.lv==='bl'?'var(--rd)':r.lv==='yl'?'var(--yl)':COL[r.n])+
       '"></i></div></td></tr>').join('')+'</tbody></table>')+'</div>';
 
   h+=fold('capacity','กำลังไฟและความจุ',
