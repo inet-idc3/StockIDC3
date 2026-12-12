@@ -184,6 +184,14 @@ main:has(.pwr-bar.on) .fc.pwr-d{opacity:.2}
 .fc.lf-cust-hit{outline:2.5px solid #38bdf8;outline-offset:1px;box-shadow:0 0 14px rgba(56,189,248,.85);z-index:3;position:relative;transform:scale(1.06)}
 .t.lf-cust-hit{outline:2.5px solid #38bdf8;outline-offset:1px;box-shadow:0 0 14px rgba(56,189,248,.75);z-index:2;position:relative}
 .fc.lf-empty-hit{background:linear-gradient(160deg,#34d399,#059669)!important;color:#fff!important;outline:2px solid #fff;outline-offset:-1px;box-shadow:0 0 14px rgba(16,185,129,.85);z-index:3;position:relative}
+/* ผังห้อง · โหมดตำแหน่งลูกค้า: โชว์ [เลข Rack | ชื่อลูกค้า] บนช่องเลย ไม่ต้องกรอง · สีตามลูกค้า (ลูกค้าเดียวกัน = สีเดียวกัน) */
+.fc.cu{justify-content:flex-start;gap:0;padding:0;height:30px;max-width:84px;border:1px solid transparent;border-radius:6px;background:var(--cc,var(--dual));color:#fff}
+.fc.cu .cu-n{flex:0 0 22px;align-self:stretch;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.24);color:inherit}
+.fc.cu .cu-t{flex:1 1 0;min-width:0;padding:0 3px;font-size:9px;font-weight:600;line-height:1.1;text-align:left;white-space:normal;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+.fc.cu.empty{background:var(--emp);color:var(--mut)}.fc.cu.empty .cu-n{background:rgba(128,128,128,.14)}
+.fc.cu.cage{background:repeating-linear-gradient(135deg,var(--emp) 0 3px,transparent 3px 6px);border-color:var(--line);color:var(--mut)}.fc.cu.cage .cu-n{background:transparent}
+.fc.cu.off{background:var(--dualbg);border:1.5px dashed var(--cc,var(--dual));color:var(--cc,var(--dual))}.fc.cu.off .cu-n{background:rgba(128,128,128,.14)}
+.fc.cu.p{outline:none}
 .t.lf-empty-hit{background:linear-gradient(160deg,#34d399,#059669)!important;color:#fff!important;box-shadow:0 0 14px rgba(16,185,129,.75);z-index:2;position:relative}
 `;
 const FC = { A: '#c4372b', B: '#2368c4', C: '#f0c419', D: '#1c9c52' }, LC = { gr: 'var(--gr)', yl: 'var(--yl)', rd: 'var(--rd)', bl: 'var(--rd)', z: '#5a6685', na: '#5a6685' };
@@ -235,7 +243,7 @@ function lfPanel(c) {
     const grps = groupByRow(hits);
     return '<div class="lf-panel">' +
       '<div class="lf-row">' +
-        '<input type="search" data-pcq placeholder="พิมพ์ชื่อลูกค้าเพื่อกรอง..." value="' + esc(LF.custQ) + '">' +
+        '<input type="search" data-pcq placeholder="พิมพ์ชื่อลูกค้าเพื่อไฮไลต์..." value="' + esc(LF.custQ) + '">' +
         '<select data-pcust><option value="">-- เลือกลูกค้า (' + filtC.length + ' ราย) --</option>' +
         filtC.map(([n, cnt]) => '<option value="' + esc(n) + '"' + (n === LF.cust ? ' selected' : '') + '>' + esc(n) + ' (' + cnt + ' Rack)</option>').join('') +
         '</select>' +
@@ -248,7 +256,7 @@ function lfPanel(c) {
         (grps.length ? '<div class="lf-list">' + grps.map(([k, l]) =>
           '<div class="lf-grp"><b>' + esc(k) + '</b>' + l.map(r => '<a class="lf-chip cust" href="#rack/' + encodeURIComponent(r.id) + '">R' + esc(r.n) + (r.lb ? '<small>(' + esc(r.lb) + ')</small>' : '') + (r.st === 'empty' ? '<small>· ว่าง</small>' : r.st === 'cage' ? '<small>· กรง</small>' : '') + '</a>').join('') + '</div>'
         ).join('') + '</div>' : '<div class="lf-sum">ไม่พบ Rack ของลูกค้ารายนี้ในโซนที่เลือก</div>')
-      ) : '<div class="lf-sum">เลือกลูกค้าจากรายการด้านบน เพื่อไฮไลต์ตำแหน่งบนผังห้องและดูเลข Rack</div>') +
+      ) : '<div class="lf-sum">ชื่อลูกค้าแสดงบนช่อง Rack ในผังแล้ว (สีเดียวกัน = ลูกค้าเดียวกัน) · เลือก/พิมพ์ชื่อด้านบนเพื่อไฮไลต์เฉพาะรายที่ต้องการ</div>') +
     '</div>';
   }
   if (LF.view === 'empty') {
@@ -304,11 +312,30 @@ function modeBar(c) {
   return h + '</div>';
 }
 
+/* ── โหมดตำแหน่งลูกค้า: สีประจำลูกค้า (เรียงตามจำนวน Rack → มุมสี golden-angle ให้ลูกค้าข้างกันสีต่างกัน) ── */
+let _cc = null, _ccN = -1;
+function custColor(name) {
+  const l = custList();
+  if (!_cc || _ccN !== l.length) { _cc = new Map(); l.forEach(([n], i) => _cc.set(n, 'hsl(' + Math.round((i * 137.508) % 360) + ',' + (i % 2 ? 52 : 60) + '%,' + (i % 3 === 0 ? 36 : i % 3 === 1 ? 42 : 32) + '%)')); _ccN = l.length; }
+  return _cc.get(name) || 'var(--dual)';
+}
+function custCell(r, html) {
+  const m = /^<(a|span) class=\"fc ([^\"]*)\"([^>]*)>/.exec(html); if (!m) return html;
+  const c = (r.c || '').trim(), isCust = !!c && !isPureEmpty(r) && c !== 'Rack ว่าง' && c !== '(ไม่ระบุ)' && !c.startsWith('(');
+  /* ตัดคลาสสีเดิม (g/y/r/nu) ออก ใช้สีลูกค้าแทน */
+  const keep = m[2].split(/\s+/).filter(x => x && !['g', 'y', 'r', 'nu'].includes(x));
+  const txt = isCust ? c : r.st === 'cage' ? 'กรง' : r.st === 'empty' ? 'ว่าง' : '';
+  const style = isCust && r.st !== 'empty' && r.st !== 'cage' ? ' style=\"--cc:' + custColor(c) + '\"' : '';
+  const attrs = m[3].replace(/title=\"([^\"]*)\"/, (x, t) => 'title=\"' + t + '\"');
+  return '<' + m[1] + ' class=\"fc cu ' + keep.join(' ') + lfClass(r) + '\"' + style + attrs + '><i class=\"cu-n\">' + esc(r.n) + '</i><span class=\"cu-t\">' + esc(txt) + '</span></' + m[1] + '>';
+}
+
 /* ── ผังห้อง: ทุกช่องใช้โครงเดียวกัน  [ เลข Rack | kW ]  + ป้ายเล็ก (เช่น B8) ใต้ kW ──
  *  ซ้าย = ชิปเลข Rack (กว้างคงที่)  ·  ขวา = กำลังไฟ kW (ตัวใหญ่) และป้ายลูกค้า/รหัส (ตัวเล็กจาง)
  *  เก็บ href/title/FM เดิมไว้ · ช่องว่าง/กรง/ไม่ ON ก็ใช้โครงเดียวกัน ทรงจึงเท่ากันทั้งผัง */
 function cell(r, base) {
   const html = base(r);
+  if (!on() && LF.view === 'cust') return custCell(r, html);
   if (!on()) { const lc = lfClass(r); return lc ? html.replace(/^<(a|span) class="fc ([^"]*)"/, '<$1 class="fc $2' + lc + '"') : html; }
   const m = /^<(a|span) class="fc ([^"]*)"([^>]*)>/.exec(html); if (!m) return html;
   const p = P.map[r.id], use = r.st === 'use', dim = hit(r) ? '' : ' pwr-d';

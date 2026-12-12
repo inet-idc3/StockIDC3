@@ -383,7 +383,7 @@ svg text{fill:var(--mut);font-size:11px}
 #sroot .err{border-color:revert}
 #sroot .okb{border-color:revert}
 #sroot .err b{color:revert}
-#sroot .bar{height:revert;min-width:revert;overflow:revert;border-radius:revert;background:revert}
+#sroot .bar:not(rect){height:revert;min-width:revert;overflow:revert;border-radius:revert;background:revert}
 #sroot .bar i{display:revert;height:revert;border-radius:revert}
 #sroot .scroll{width:revert;min-width:revert;max-width:revert}
 #sroot table{min-width:revert}
@@ -2898,7 +2898,7 @@ function officeChart(V,sel){
       :`<b>${thD(o.date)}</b><div><b style="color:var(--of)">${fmt(v,0)}</b> kWh/วัน${o.days>1?' <span class="mut">(เฉลี่ย '+o.days+' วัน)</span>':''}</div><div class="mut">ค่าสะสม ${fmt(o.cum,0)} kWh</div>${V.avg7?`<div class="mut">เทียบเฉลี่ย 7 วัน ${v>=V.avg7?'+':''}${fmt((v/V.avg7-1)*100,1)}%</div>`:''}`;
     let bar='',lab='';
     if(o.pending){const y=V.avg7!=null?Y(V.avg7):T+ph*.5;bar=`<rect class="bar pend" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${(T+ph-y).toFixed(1)}" rx="5"/>`}
-    else{const h=Math.max(3,v/mx*ph);bar=`<rect class="bar${isSel?' sel':''}${S.fresh?' grow':''}" style="animation-delay:${i*18}ms" x="${x.toFixed(1)}" y="${(T+ph-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="5" fill="url(#${isSel?'gSel':'gOf'})"/>`;
+    else{const h=Math.max(3,v/mx*ph);bar=`<rect class="bar${isSel?' sel':''}${S.fresh?' s_grow':''}" style="animation-delay:${i*18}ms" x="${x.toFixed(1)}" y="${(T+ph-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="5" fill="url(#${isSel?'gSel':'gOf'})"/>`;
       if(isSel)lab=`<text class="vl" x="${cx.toFixed(1)}" y="${Math.max(11,T+ph-h-6).toFixed(1)}">${fmt(v,0)}</text>`}
     g+=`<g class="col">${bar}${lab}<text class="xl${isSel?' on':''}" x="${cx.toFixed(1)}" y="${H-9}" text-anchor="middle">${o.date.slice(8)}</text><rect class="hit" data-bar="${i}" data-tip="${esc(tip)}" x="${(L+slot*i).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}" fill="transparent"/></g>`;
   });
