@@ -223,11 +223,14 @@ function stats(rs) {
 /* ── โหมดค้นหาตำแหน่งลูกค้า & Rack ว่าง (ไม่มี Track ชื่อลูกค้า) ── */
 const ls = { get(k, d) { try { const v = localStorage.getItem(KEY + k); return v == null ? d : v; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(KEY + k, v); } catch (_) { /* ignore */ } } };
 const LF = { view: (() => { try { return localStorage.getItem(KEY + '_v') || (P.mode ? 'p' : 'n'); } catch (_) { return P.mode ? 'p' : 'n'; } })(),
+  csub: ls.get('_cs', 'find'),
   cust: '', custQ: '', emptyZone: '',
   /* โหมดเสนอขาย */
   sel: new Set((() => { try { return JSON.parse(ls.get('_sel', '[]')) || []; } catch (_) { return []; } })()),
   sname: ls.get('_sn', ''), sbm: ls.get('_sbm', 'owned') === 'unsel' ? 'unsel' : 'owned', sprev: ls.get('_sprev', '1') !== '0', smsg: '' };
-if (!['n', 'p', 'cust', 'empty', 'sell'].includes(LF.view)) LF.view = P.mode ? 'p' : 'n';
+if (LF.view === 'empty' || LF.view === 'sell') { LF.csub = LF.view; LF.view = 'cust'; }
+if (!['n', 'p', 'cust'].includes(LF.view)) LF.view = P.mode ? 'p' : 'n';
+if (!['find', 'empty', 'sell'].includes(LF.csub)) LF.csub = 'find';
 P.mode = LF.view === 'p';
 
 const isPureEmpty = r => r && r.st === 'empty' && (!r.c || r.c === 'Rack ว่าง' || r.c === '(ไม่ระบุ)' || r.c === '-');
@@ -281,10 +284,16 @@ const sellTag = r => r.zone === 'Network-Telecom' ? String(r.name || r.id) : 'R'
 const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] })); } catch (_) { return false; } })();
 
 function sellPanel(c) {
-  if (c !== 'plan') return '<div class="lf-panel sl-panel"><div class="lf-sum">โหมดนี้ใช้งานบน <a href="#hall/plan" style="color:var(--dual);text-decoration:underline">ผังห้อง</a> — แตะ Rack ว่างเพื่อเลือกให้ลูกค้า แล้ว Export เป็นภาพส่งทางอีเมล</div></div>';
+  if (c !== 'plan') return '<div class="sl-sub"><div class="lf-sum">โหมดเลือกตำแหน่ง Rack ให้ลูกค้าใหม่ใช้งานบน <a href="#hall/plan" style="color:var(--dual);text-decoration:underline">ผังห้อง</a> — แตะ Rack ว่างเพื่อเลือกให้ลูกค้า แล้ว Export เป็นภาพ/PowerPoint ส่งทางอีเมล</div></div>';
   const sel = selRacks(), grps = sellGroups(sel), nPure = getR().filter(isPureEmpty).length;
-  return '<div class="lf-panel sl-panel">' +
-    '<div class="lf-row"><input type="text" data-sname placeholder="ชื่อลูกค้า / บริษัท (แสดงบนหัวภาพ)" value="' + esc(LF.sname) + '"></div>' +
+  const allC = custList();
+  return '<div class="sl-sub">' +
+    '<div class="lf-row">' +
+      '<input type="text" data-sname placeholder="พิมพ์ชื่อลูกค้า / บริษัท (แสดงบนหัวภาพ)" value="' + esc(LF.sname) + '">' +
+      '<select data-spickcust><option value="">-- หรือเลือกจากลูกค้าเดิม --</option>' +
+      allC.map(([n]) => '<option value="' + esc(n) + '"' + (n === LF.sname ? ' selected' : '') + '>' + esc(n) + '</option>').join('') +
+      '</select>' +
+    '</div>' +
     '<div class="seg">' +
       '<a data-sbm="owned" class="' + (LF.sbm === 'owned' ? 'on' : '') + '">เบลอ Rack ที่มีเจ้าของ</a>' +
       '<a data-sbm="unsel" class="' + (LF.sbm === 'unsel' ? 'on' : '') + '">เบลอ Rack ที่ไม่ได้เลือก</a>' +
@@ -347,18 +356,18 @@ async function sellRender() {
   const cust = LF.sname.trim(), mode = LF.sbm;
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
 
-  /* ส่วนหัว: ชื่อเรื่อง + ลูกค้า + วันที่ + รายการตำแหน่งที่เสนอ */
+  /* ส่วนหัว: ชื่อเรื่อง + ลูกค้า + วันที่ + รายการตำแหน่งที่เลือก */
   const tc = mk(10, 10).getContext('2d'), maxW = CW - PAD * 2;
-  const lines = [];   /* {t, f(font), c(color), h(line height)} */
+  const lines = [];
   lines.push({ t: 'ข้อเสนอตำแหน่ง Rack', f: '700 30px ' + ff, c: ink, h: 40 });
   if (cust) lines.push({ t: cust, f: '600 20px ' + ff, c: ink, h: 30 });
   lines.push({ t: 'จัดทำเมื่อ ' + date, f: '400 13px ' + ff, c: mut, h: 24 });
-  lines.push({ t: 'ตำแหน่งที่เสนอ ' + sel.length + ' Rack', f: '700 15px ' + ff, c: '#0284c7', h: 26 });
+  lines.push({ t: 'ตำแหน่งที่เลือก ' + sel.length + ' Rack', f: '700 15px ' + ff, c: '#0284c7', h: 26 });
   const gl = grps.map(([key, l]) => key + ':  ' + l.map(sellTag).join(', '));
   const para = gl.length > 8 ? [gl.join('    ·    ')] : gl;
   tc.font = '500 14px ' + ff;
   para.forEach(p => wrapText(tc, p, maxW).forEach(t => lines.push({ t, f: '500 14px ' + ff, c: ink, h: 22 })));
-  const headerH = PAD + lines.reduce((t, l) => t + l.h, 0) + 14 + 30;   /* + แถบ legend */
+  const headerH = PAD + lines.reduce((t, l) => t + l.h, 0) + 14 + 30;
   const footH = 44, TH = headerH + H + footH;
   let SC = 2; if (CW * TH * SC * SC > 26e6) SC = 1.5;
 
@@ -371,16 +380,16 @@ async function sellRender() {
   /* legend */
   const ly = y + 14 + 6; let lxp = PAD;
   const leg = (draw, text) => { draw(lxp, ly); ctx.font = '500 12.5px ' + ff; ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.fillText(text, lxp + 30, ly); lxp += 30 + ctx.measureText(text).width + 22; };
-  leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); const g = ctx.createLinearGradient(0, yy - 9, 0, yy + 9); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#0284c7'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }, 'ตำแหน่งที่เสนอ');
+  leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); const g = ctx.createLinearGradient(0, yy - 9, 0, yy + 9); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#0284c7'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }, 'ตำแหน่งที่เลือก');
   if (mode === 'owned') leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); ctx.fillStyle = emp; ctx.fill(); }, 'Rack ว่าง');
-  leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); ctx.fillStyle = 'rgba(148,163,184,.42)'; ctx.fill(); ctx.setLineDash([3, 2]); ctx.strokeStyle = mut; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]); }, mode === 'owned' ? 'Rack ที่มีผู้ใช้งาน (ปิดบัง)' : 'ส่วนที่ไม่ได้อยู่ในข้อเสนอ (ปิดบัง)');
+  leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); ctx.fillStyle = 'rgba(148,163,184,.42)'; ctx.fill(); ctx.setLineDash([3, 2]); ctx.strokeStyle = mut; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]); }, mode === 'owned' ? 'Rack ที่มีผู้ใช้งาน (ปิดบัง)' : 'ส่วนที่ไม่ได้เลือก (ปิดบัง)');
 
   const ox = PAD, oy = headerH;
   const tr = x => { x.save(); x.translate(ox, oy); };
-  /* พื้นโซน */
+  /* พื้นโซน (คงสีและตำแหน่งตามผังเดิม 100%) */
   fp.querySelectorAll('.fz').forEach(el => { const b = box(el), cs = getComputedStyle(el); tr(ctx); rr(ctx, b.x, b.y, b.w, b.h, parseFloat(cs.borderTopLeftRadius) || 6); ctx.fillStyle = cs.backgroundColor; ctx.fill(); ctx.restore(); });
 
-  /* วาดช่อง Rack */
+  /* วาดช่อง Rack (คงลักษณะ layout และสีธีมเดิม) */
   const cells = [...fp.querySelectorAll('.fc[data-rid]')].map(el => ({ el, r: idm.get(el.dataset.rid), b: box(el) })).filter(o => o.r);
   const drawCell = (x, o, selected) => {
     const { el, r, b } = o, cs = getComputedStyle(el), rad = parseFloat(cs.borderTopLeftRadius) || 4;
@@ -414,7 +423,7 @@ async function sellRender() {
   blurred.forEach(o => drawMasked(lx, o));
   blurInto(ctx, lay, 4.5 * SC);
 
-  /* กรอบโซน · ป้าย Zone/Net · หัวคอลัมน์ Row (คมชัดทับบนส่วนที่เบลอ) */
+  /* กรอบโซน · ป้าย Zone/Net · หัวคอลัมน์ Row (คมชัดทับบนส่วนที่เบลอ คงสีเดิม 100%) */
   fp.querySelectorAll('.fz').forEach(el => { const b = box(el), cs = getComputedStyle(el); tr(ctx); rr(ctx, b.x, b.y, b.w, b.h, parseFloat(cs.borderTopLeftRadius) || 6); ctx.lineWidth = parseFloat(cs.borderTopWidth) || 2; ctx.strokeStyle = cs.borderTopColor; ctx.stroke(); ctx.restore(); });
   fp.querySelectorAll('.fz>em,.fn>em').forEach(el => { const b = box(el), cs = getComputedStyle(el); tr(ctx); rr(ctx, b.x, b.y, b.w, b.h, parseFloat(cs.borderTopLeftRadius) || 4); ctx.fillStyle = cs.backgroundColor; ctx.fill(); ctx.font = '700 ' + (parseFloat(cs.fontSize) || 12) + 'px ' + ff; ctx.fillStyle = cs.color; ctx.textAlign = 'center'; ctx.fillText(el.textContent, b.x + b.w / 2, b.y + b.h / 2 + .5); ctx.restore(); });
   fp.querySelectorAll('.fc-col>b').forEach(el => { const b = box(el), cs = getComputedStyle(el); tr(ctx); ctx.font = '700 ' + (parseFloat(cs.fontSize) || 12) + 'px ' + ff; ctx.fillStyle = cs.color; ctx.textAlign = 'center'; ctx.fillText(el.textContent, b.x + b.w / 2, b.y + b.h / 2); ctx.restore(); });
@@ -423,7 +432,7 @@ async function sellRender() {
 
   /* ท้ายกระดาษ */
   ctx.textAlign = 'left'; ctx.font = '400 12px ' + ff; ctx.fillStyle = mut;
-  const note = mode === 'owned' ? 'ส่วนที่เบลอคือ Rack ที่มีผู้ใช้งานแล้ว · ตำแหน่งสีฟ้าคือ Rack ที่เสนอ' : 'ส่วนที่เบลอคือ Rack ที่ไม่ได้อยู่ในข้อเสนอ · ตำแหน่งสีฟ้าคือ Rack ที่เสนอ';
+  const note = mode === 'owned' ? 'ส่วนที่ปิดบังคือ Rack ที่มีผู้ใช้งานแล้ว · ตำแหน่งสีฟ้าคือ Rack ที่เลือก' : 'ส่วนที่ปิดบังคือ Rack ที่ไม่ได้เลือก · ตำแหน่งสีฟ้าคือ Rack ที่เลือก';
   ctx.fillText(note, PAD, headerH + H + 20); ctx.textAlign = 'right'; ctx.fillText('สร้างจากระบบ Face Rack · ' + date, CW - PAD, headerH + H + 20);
   return { cv, w: cv.width, h: cv.height };
 }
@@ -524,11 +533,11 @@ function sellSync(el) {
 }
 function sellRefresh(all) {
   if (all) document.querySelectorAll('.fc[data-rid]').forEach(sellSync);
-  const p = document.querySelector('.sl-panel');
+  const p = document.querySelector('.sl-sub');
   if (p) { const t = document.createElement('div'); t.innerHTML = sellPanel('plan'); p.replaceWith(t.firstElementChild); }
 }
 document.addEventListener('click', e => {
-  if (LF.view !== 'sell') return;
+  if (LF.view !== 'cust' || LF.csub !== 'sell') return;
   const q = s => e.target.closest && e.target.closest(s);
   const c = q('.fc[data-rid]'), bm = q('[data-sbm]'), pv = q('[data-sprev]'), del = q('[data-sdel]'), clr = q('[data-sclr]'), xp = q('[data-sx]');
   if (c) {
@@ -549,41 +558,23 @@ document.addEventListener('input', e => {
 });
 
 function lfPanel(c) {
-  if (LF.view === 'sell') return sellPanel(c);
-  const rs = getR();
-  if (LF.view === 'cust') {
-    const allC = custList(), q = LF.custQ.trim().toLowerCase();
-    const filtC = q ? allC.filter(([n]) => n.toLowerCase().includes(q)) : allC;
-    if (LF.cust && !allC.some(([n]) => n === LF.cust)) LF.cust = '';
-    const hits = LF.cust ? rs.filter(r => r.c === LF.cust && (c === 'plan' || r.zone === c)) : [];
-    const allHits = LF.cust ? rs.filter(r => r.c === LF.cust) : [];
-    const byZ = ['Zone1', 'Zone2', 'Network-Telecom'].map(z => [z, allHits.filter(r => r.zone === z).length]).filter(x => x[1] > 0);
-    const grps = groupByRow(hits);
-    return '<div class="lf-panel">' +
-      '<div class="lf-row">' +
-        '<input type="search" data-pcq placeholder="พิมพ์ชื่อลูกค้าเพื่อไฮไลต์..." value="' + esc(LF.custQ) + '">' +
-        '<select data-pcust><option value="">-- เลือกลูกค้า (' + filtC.length + ' ราย) --</option>' +
-        filtC.map(([n, cnt]) => '<option value="' + esc(n) + '"' + (n === LF.cust ? ' selected' : '') + '>' + esc(n) + ' (' + cnt + ' Rack)</option>').join('') +
-        '</select>' +
-      '</div>' +
-      (LF.cust ? (
-        '<div class="lf-sum"><span>ลูกค้า <b>' + esc(LF.cust) + '</b> · พบทั้งหมด <b>' + allHits.length + '</b> Rack' +
-        (c !== 'plan' ? ' (ในหน้านี้ ' + hits.length + ' Rack)' : '') + '</span>' +
-        (byZ.length ? '<span>' + byZ.map(([z, n]) => '<a href="#hall/L:' + encodeURIComponent(z) + '" style="color:var(--dual);text-decoration:underline">' + esc(z) + ': ' + n + '</a>').join(' · ') + '</span>' : '') +
-        '</div>' +
-        (grps.length ? '<div class="lf-list">' + grps.map(([k, l]) =>
-          '<div class="lf-grp"><b>' + esc(k) + '</b>' + l.map(r => '<a class="lf-chip cust" href="#rack/' + encodeURIComponent(r.id) + '">R' + esc(r.n) + (r.lb ? '<small>(' + esc(r.lb) + ')</small>' : '') + (r.st === 'empty' ? '<small>· ว่าง</small>' : r.st === 'cage' ? '<small>· กรง</small>' : '') + '</a>').join('') + '</div>'
-        ).join('') + '</div>' : '<div class="lf-sum">ไม่พบ Rack ของลูกค้ารายนี้ในโซนที่เลือก</div>')
-      ) : '<div class="lf-sum">ชื่อลูกค้าแสดงบนช่อง Rack ในผังแล้ว (สีเดียวกัน = ลูกค้าเดียวกัน) · เลือก/พิมพ์ชื่อด้านบนเพื่อไฮไลต์เฉพาะรายที่ต้องการ</div>') +
-    '</div>';
+  if (LF.view !== 'cust') return '';
+  const rs = getR(), allPure = rs.filter(isPureEmpty);
+  const subBar = '<div class="seg" style="margin-bottom:8px">' +
+    '<a data-csub="find" class="' + (LF.csub === 'find' ? 'on' : '') + '">👥 ตำแหน่งลูกค้า</a>' +
+    '<a data-csub="empty" class="' + (LF.csub === 'empty' ? 'on' : '') + '">🟩 ดู Rack ว่าง (' + allPure.length + ')</a>' +
+    '<a data-csub="sell" class="' + (LF.csub === 'sell' ? 'on' : '') + '">🛒 เสนอขาย &amp; Export' + (LF.sel.size ? ' (' + LF.sel.size + ')' : '') + '</a>' +
+  '</div>';
+
+  if (LF.csub === 'sell') {
+    return '<div class="lf-panel sl-panel">' + subBar + sellPanel(c) + '</div>';
   }
-  if (LF.view === 'empty') {
-    const allPure = rs.filter(isPureEmpty);
+  if (LF.csub === 'empty') {
     const trackedEmpty = rs.filter(r => r.st === 'empty' && !isPureEmpty(r)).length;
     const zCounts = ['Zone1', 'Zone2', 'Network-Telecom'].map(z => [z, allPure.filter(r => r.zone === z).length]);
     const hits = allPure.filter(r => (c === 'plan' ? (!LF.emptyZone || r.zone === LF.emptyZone) : r.zone === c));
     const grps = groupByRow(hits);
-    return '<div class="lf-panel">' +
+    return '<div class="lf-panel">' + subBar +
       (c === 'plan' ? '<div class="seg" style="margin-bottom:6px"><a data-pez="" class="' + (!LF.emptyZone ? 'on' : '') + '">ทุกโซน (' + allPure.length + ')</a>' +
         zCounts.map(([z, n]) => '<a data-pez="' + esc(z) + '" class="' + (LF.emptyZone === z ? 'on' : '') + '">' + esc(z) + ' (' + n + ')</a>').join('') + '</div>' : '') +
       '<div class="lf-sum"><span>Rack ว่าง (ไม่มีชื่อลูกค้า Track): <b>' + hits.length + '</b> Rack</span>' +
@@ -593,11 +584,35 @@ function lfPanel(c) {
       ).join('') + '</div>' : '<div class="lf-sum">ไม่มี Rack ว่าง (ที่ไม่มีชื่อลูกค้า Track) ในโซนนี้</div>') +
     '</div>';
   }
-  return '';
+
+  const allC = custList(), q = LF.custQ.trim().toLowerCase();
+  const filtC = q ? allC.filter(([n]) => n.toLowerCase().includes(q)) : allC;
+  if (LF.cust && !allC.some(([n]) => n === LF.cust)) LF.cust = '';
+  const hits = LF.cust ? rs.filter(r => r.c === LF.cust && (c === 'plan' || r.zone === c)) : [];
+  const allHits = LF.cust ? rs.filter(r => r.c === LF.cust) : [];
+  const byZ = ['Zone1', 'Zone2', 'Network-Telecom'].map(z => [z, allHits.filter(r => r.zone === z).length]).filter(x => x[1] > 0);
+  const grps = groupByRow(hits);
+  return '<div class="lf-panel">' + subBar +
+    '<div class="lf-row">' +
+      '<input type="search" data-pcq placeholder="พิมพ์ชื่อลูกค้าเพื่อไฮไลต์..." value="' + esc(LF.custQ) + '">' +
+      '<select data-pcust><option value="">-- เลือกลูกค้า (' + filtC.length + ' ราย) --</option>' +
+      filtC.map(([n, cnt]) => '<option value="' + esc(n) + '"' + (n === LF.cust ? ' selected' : '') + '>' + esc(n) + ' (' + cnt + ' Rack)</option>').join('') +
+      '</select>' +
+    '</div>' +
+    (LF.cust ? (
+      '<div class="lf-sum"><span>ลูกค้า <b>' + esc(LF.cust) + '</b> · พบทั้งหมด <b>' + allHits.length + '</b> Rack' +
+      (c !== 'plan' ? ' (ในหน้านี้ ' + hits.length + ' Rack)' : '') + '</span>' +
+      (byZ.length ? '<span>' + byZ.map(([z, n]) => '<a href="#hall/L:' + encodeURIComponent(z) + '" style="color:var(--dual);text-decoration:underline">' + esc(z) + ': ' + n + '</a>').join(' · ') + '</span>' : '') +
+      '</div>' +
+      (grps.length ? '<div class="lf-list">' + grps.map(([k, l]) =>
+        '<div class="lf-grp"><b>' + esc(k) + '</b>' + l.map(r => '<a class="lf-chip cust" href="#rack/' + encodeURIComponent(r.id) + '">R' + esc(r.n) + (r.lb ? '<small>(' + esc(r.lb) + ')</small>' : '') + (r.st === 'empty' ? '<small>· ว่าง</small>' : r.st === 'cage' ? '<small>· กรง</small>' : '') + '</a>').join('') + '</div>'
+      ).join('') + '</div>' : '<div class="lf-sum">ไม่พบ Rack ของลูกค้ารายนี้ในโซนที่เลือก</div>')
+    ) : '<div class="lf-sum">ชื่อลูกค้าแสดงบนช่อง Rack ในผังแล้ว (สีเดียวกัน = ลูกค้าเดียวกัน) · เลือก/พิมพ์ชื่อด้านบนเพื่อไฮไลต์เฉพาะรายที่ต้องการ</div>') +
+  '</div>';
 }
 function lfClass(r) {
-  if (LF.view === 'cust' && LF.cust) return r.c === LF.cust ? ' lf-cust-hit' : ' lf-dim';
-  if (LF.view === 'empty') {
+  if (LF.view === 'cust' && LF.csub === 'find' && LF.cust) return r.c === LF.cust ? ' lf-cust-hit' : ' lf-dim';
+  if (LF.view === 'cust' && LF.csub === 'empty') {
     const ok = isPureEmpty(r) && (!LF.emptyZone || r.zone === LF.emptyZone);
     return ok ? ' lf-empty-hit' : ' lf-dim';
   }
@@ -616,9 +631,7 @@ function modeBar(c) {
   let h = '<div class="pwr-bar' + (on() ? ' on' : '') + '"><div class="seg">' +
     '<a data-pm="n" class="' + (LF.view === 'n' ? 'on' : '') + '">ปกติ</a>' +
     '<a data-pm="p" class="' + (LF.view === 'p' ? 'on' : '') + '">⚡ ไฟฟ้า</a>' +
-    '<a data-pm="cust" class="' + (LF.view === 'cust' ? 'on' : '') + '">🔍 ตำแหน่งลูกค้า</a>' +
-    '<a data-pm="empty" class="' + (LF.view === 'empty' ? 'on' : '') + '">🟩 Rack ว่าง</a>' +
-    '<a data-pm="sell" class="' + (LF.view === 'sell' ? 'on' : '') + '">🛒 เสนอขาย</a></div>' + lfPanel(c);
+    '<a data-pm="cust" class="' + (LF.view === 'cust' ? 'on' : '') + '">🔍 ตำแหน่งลูกค้า &amp; เสนอขาย</a></div>' + lfPanel(c);
   if (P.mode && !ok) h += '<p class="pwr-note">กำลังโหลดข้อมูลไฟฟ้า… (ต้องมีสิทธิ์ดูไฟฟ้า และมีไฟล์กระแสที่อัปโหลดแล้ว)</p>';
   if (on()) {
     h += '<div class="kpi pwr-kpi">' + [['กำลังรวม', s.kw, s.a], ['Co-location', s.grp.co.kw, s.grp.co.a], ['Cloud', s.grp.cl.kw, s.grp.cl.a], ['Network / Telecom', s.grp.nt.kw, s.grp.nt.a]]
@@ -654,8 +667,8 @@ function custCell(r, html) {
  *  เก็บ href/title/FM เดิมไว้ · ช่องว่าง/กรง/ไม่ ON ก็ใช้โครงเดียวกัน ทรงจึงเท่ากันทั้งผัง */
 function cell(r, base) {
   const html = base(r);
-  if (!on() && LF.view === 'sell') return sellCell(r, html);
-  if (!on() && LF.view === 'cust') return custCell(r, html);
+  if (!on() && LF.view === 'cust' && LF.csub === 'sell') return sellCell(r, html);
+  if (!on() && LF.view === 'cust' && LF.csub === 'find') return custCell(r, html);
   if (!on()) { const lc = lfClass(r); return lc ? html.replace(/^<(a|span) class="fc ([^"]*)"/, '<$1 class="fc $2' + lc + '"') : html; }
   const m = /^<(a|span) class="fc ([^"]*)"([^>]*)>/.exec(html); if (!m) return html;
   const p = P.map[r.id], use = r.st === 'use', dim = hit(r) ? '' : ' pwr-d';
@@ -727,6 +740,7 @@ const rerender = () => { const y = scrollY; if (typeof render === 'function') re
 document.addEventListener('click', e => {
   const q = s => e.target.closest && e.target.closest(s), m = q('[data-pm]'), f = q('[data-pf]'), s = q('[data-psrc]'), k = q('[data-prk]'), ez = q('[data-pez]');
   if (m) { LF.view = m.dataset.pm; P.mode = LF.view === 'p'; try { localStorage.setItem(KEY, P.mode ? 'p' : 'n'); localStorage.setItem(KEY + '_v', LF.view); } catch (_) { /* ignore */ } if (!P.mode) P.f = 'all'; rerender(); }
+  else if (q('[data-csub]')) { LF.csub = q('[data-csub]').dataset.csub; ls.set('_cs', LF.csub); rerender(); }
   else if (ez) { LF.emptyZone = ez.dataset.pez; rerender(); }
   else if (f) { P.f = P.f === f.dataset.pf ? 'all' : f.dataset.pf; rerender(); }
   else if (s && window.RackPower && window.RackPower.openSrc) { e.preventDefault(); window.RackPower.openSrc(s.dataset.psrc); }
@@ -756,6 +770,10 @@ document.addEventListener('change', e => {
   if (e.target && e.target.matches && e.target.matches('[data-pcust]')) {
     LF.cust = e.target.value;
     rerender();
+  } else if (e.target && e.target.matches && e.target.matches('[data-spickcust]')) {
+    LF.sname = e.target.value; ls.set('_sn', LF.sname);
+    const inp = document.querySelector('[data-sname]');
+    if (inp) inp.value = LF.sname;
   }
 });
 window.PowerMap = { setCB, on, modeBar, cell, tile, col, rackBlock, rackPower, searchBlock, parseRpp, state: P };
