@@ -287,6 +287,8 @@ function resolvePrev(n){
   const base=S.sheetCmp.baseline&&S.sheetCmp.baseline[n];
   const today=String(d.ts||'').slice(0,10);
   if(base&&base.racks&&(!base.date||base.date<today))return{ts:base.ts||base.date,date:base.date||'',src:'sheet',racks:base.racks};
+  const prevDay=S.sheetCmp.today&&S.sheetCmp.today[n];
+  if(prevDay&&prevDay.racks&&prevDay.date&&prevDay.date<today)return{ts:prevDay.ts||prevDay.date,date:prevDay.date,src:'sheet',racks:prevDay.racks};
   return null;
 }
 function computeAnomalies(presetKey){
@@ -392,7 +394,7 @@ async function load(fromUpload){
   [1,2].forEach((n,i)=>{const x=r[i];
     if(x.status==='fulfilled'){S.d[n]=x.value;S.err[n]=x.value.ok?'':(x.value.reason||'โหลดไม่สำเร็จ')}
     else{S.d[n]=null;S.err[n]=x.reason.message}});
-  S.busy=false;paint();loadSheetCompare(!!fromUpload);loadHist();loadMdb();loadRk();
+  S.busy=false;paint();loadSheetCompare(true);loadHist();loadMdb();loadRk();
 }
 async function loadRk(){ // ผัง Rack Phase 2 (zone + เลขแถว ro) เพื่อแยก 2.1 / 2.2
   try{const j=await call(2,{action:'get_data'},60000);
