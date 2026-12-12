@@ -376,8 +376,8 @@ async function loadPrevCsvFiles(list){
           H.forEach((h,i)=>{
             const sid=h.trim().split('#')[0];if(!sid||/^timestamp$/i.test(sid))return;
             const val=parseFloat(String(V[i]||'').replace(/,/g,''));if(!isFinite(val))return;
-            p2Map[sid]=p2Map[sid]||{a:0,kw:0};
-            if(isA)p2Map[sid].a=val;else p2Map[sid].kw=val;
+            const sid2=sid.replace(/^PDU_Source-[AB]_cb\./,'');   // Server เก็บ ID แบบไม่มี prefix PDU_Source-X_cb.
+            [sid,sid2].forEach(k=>{p2Map[k]=p2Map[k]||{a:0,kw:0};if(isA)p2Map[k].a=val;else p2Map[k].kw=val});
           });
         }
       }
@@ -548,6 +548,8 @@ function vSum(){
 }
 
 // ───────────── Views: Upload ─────────────
+const readSnaps=()=>{try{return JSON.parse(localStorage.getItem('rackSnaps')||'{}')}catch(_){return{}}};
+const writeSnaps=o=>{try{localStorage.setItem('rackSnaps',JSON.stringify(o))}catch(_){}};
 const heads=t=>String(t).split(/\r?\n/).filter(l=>l.replace(/[,\s"]/g,'')!=='').slice(0,2);
 function loadJSZip(){
   if(window.JSZip)return Promise.resolve();
