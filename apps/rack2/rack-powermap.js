@@ -546,7 +546,7 @@ function lfPanel(c) {
   const subBar = '<div class="seg" style="margin-bottom:8px">' +
     '<a data-csub="find" class="' + (LF.csub === 'find' ? 'on' : '') + '">👥 ตำแหน่งลูกค้า</a>' +
     '<a data-csub="empty" class="' + (LF.csub === 'empty' ? 'on' : '') + '">🟩 ดู Rack ว่าง (' + allPure.length + ')</a>' +
-    '<a data-csub="sell" class="' + (LF.csub === 'sell' ? 'on' : '') + '">🛒 เสนอขาย &amp; Export' + (LF.sel.size ? ' (' + LF.sel.size + ')' : '') + '</a>' +
+    '<a data-csub="sell" class="' + (LF.csub === 'sell' ? 'on' : '') + '">🛒 เลือกตำแหน่ง Rack ให้ลูกค้าใหม่' + (LF.sel.size ? ' (' + LF.sel.size + ')' : '') + '</a>' +
   '</div>';
 
   if (LF.csub === 'sell') {
@@ -614,7 +614,7 @@ function modeBar(c) {
   let h = '<div class="pwr-bar' + (on() ? ' on' : '') + '"><div class="seg">' +
     '<a data-pm="n" class="' + (LF.view === 'n' ? 'on' : '') + '">ปกติ</a>' +
     '<a data-pm="p" class="' + (LF.view === 'p' ? 'on' : '') + '">⚡ ไฟฟ้า</a>' +
-    '<a data-pm="cust" class="' + (LF.view === 'cust' ? 'on' : '') + '">🔍 ตำแหน่งลูกค้า &amp; เสนอขาย</a></div>' + lfPanel(c);
+    '<a data-pm="cust" class="' + (LF.view === 'cust' ? 'on' : '') + '">🔍 ตำแหน่งลูกค้า</a></div>' + lfPanel(c);
   if (P.mode && !ok) h += '<p class="pwr-note">กำลังโหลดข้อมูลไฟฟ้า… (ต้องมีสิทธิ์ดูไฟฟ้า และมีไฟล์ที่อัปโหลดแล้ว)</p>';
   if (on()) {
     h += '<div class="kpi pwr-kpi">' + [['กำลังรวม', s.kw, s.a], ['Co-location', s.grp.co.kw, s.grp.co.a], ['Cloud', s.grp.cl.kw, s.grp.cl.a], ['Network / Telecom', s.grp.nt.kw, s.grp.nt.a]]
