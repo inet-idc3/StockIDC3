@@ -630,6 +630,29 @@ html,#sroot{overflow-x:hidden;max-width:100%}
 #sroot #sapp>.tabs+*,#sroot #sapp>.inpbar+*{margin-top:0}
 body.fr-on #app{padding-bottom:0}
 
+/* ===== มือถือ / แท็บเล็ต (Hub) ===== */
+.top .ic{font-size:15px;line-height:1}
+.fw{display:none;max-width:1100px;margin:0 auto;padding:0 18px 34px}
+.subtabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding:0 0 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.subtabs::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
+.subtabs button{flex:0 0 auto;min-height:40px;padding:8px 14px;border-radius:999px;white-space:nowrap;font-size:13px}
+.subtabs button.on{background:rgba(9,209,199,.12);border-color:rgba(9,209,199,.3);color:var(--p1)}
+@media(max-width:600px){
+  .top{gap:8px}
+  .top .row{flex-wrap:nowrap;gap:6px;flex-shrink:0}
+  .top .row button{min-width:44px;min-height:44px;padding:0 12px;display:grid;place-items:center}
+  .top .tx{display:none}
+  .brand{min-width:0}
+  .brand h1{white-space:nowrap}
+  .brand .mut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+  .tabs{overflow-x:auto;overflow-y:hidden;gap:2px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+  .tabs button{flex:0 0 auto;min-width:76px;padding:10px 12px;white-space:nowrap;scroll-snap-align:center}
+  .fw{padding:0 12px calc(104px + env(safe-area-inset-bottom,0px))}
+  body.fr-on #app{padding-bottom:0}
+  main{margin-top:12px}
+}
+@media(max-width:380px){.brand .mut{display:none}}
+
 </style>
 </head>
 
@@ -2060,9 +2083,9 @@ function head(){
     '<div class="brand-icon" aria-hidden="true">ϟ</div>'+
     '<div><h1>IDC3 <span class="grad">Hub</span></h1>'+
     '<div class="mut">Power · Summary · Capacity</div></div></div>'+
-    '<div class="row">'+(['sm','cap','gn'].includes(S.tab)?'<button data-x="xlsx" title="ส่งออก Capacity · PUE · น้ำมัน · น้ำหนัก · ไฟฟ้ารายตู้ เป็นไฟล์ Excel">⬇ Export Excel</button>':'')+
+    '<div class="row">'+(['sm','cap','gn'].includes(S.tab)?'<button data-x="xlsx" title="ส่งออก Capacity · PUE · น้ำมัน · น้ำหนัก · ไฟฟ้ารายตู้ เป็นไฟล์ Excel"><span class="ic">⬇</span><span class="tx"> Export Excel</span></button>':'')+
     '<button data-a="reload"'+(S.busy?' disabled':'')+'>'+
-    (S.busy?'กำลังโหลด…':'↻ รีเฟรช')+'</button></div></header>'+
+    '<span class="ic">'+(S.busy?'…':'↻')+'</span><span class="tx"> '+(S.busy?'กำลังโหลด…':'รีเฟรช')+'</span>'+'</button></div></header>'+
     '<nav class="tabs" aria-label="เมนูหลัก">'+
     tab('sum','Power')+tab('sm','Summary')+tab('cap','Capacity')+tab('gn','น้ำมัน Gen')+tab('wt','น้ำหนัก')+
     tab('cmp','เปรียบเทียบ',count?'<span class="count">'+count+'</span>':'')+
@@ -2332,12 +2355,12 @@ window.addEventListener('unhandledrejection',event=>{
 UI.upSub=UI.upSub||'file';
 function upNav(){
   const b=(k,t)=>'<button type="button" data-sub="'+k+'"'+(UI.upSub===k?' class="on"':'')+'>'+t+'</button>';
-  return '<nav class="tabs" aria-label="เพิ่มข้อมูล" style="margin-bottom:12px">'+b('file','ไฟล์ CSV / ZIP')+b('of','Office kWh')+b('fu','น้ำมัน Generator')+(S.sum&&S.sum.me&&S.sum.me.role==='admin'?b('seed','นำเข้า Seed'):'')+'</nav>';
+  return '<nav class="subtabs" aria-label="เพิ่มข้อมูล">'+b('file','ไฟล์ CSV / ZIP')+b('of','Office kWh')+b('fu','น้ำมัน Generator')+(S.sum&&S.sum.me&&S.sum.me.role==='admin'?b('seed','นำเข้า Seed'):'')+'</nav>';
 }
 const FR={wf:null};
 function frameWrap(id){
   let w=document.getElementById(id);
-  if(!w){w=document.createElement('div');w.id=id;w.style.cssText='display:none;max-width:1100px;margin:0 auto;padding:0 18px 34px';document.body.appendChild(w)}
+  if(!w){w=document.createElement('div');w.id=id;w.className='fw';document.body.appendChild(w)}
   return w;
 }
 function wantedView(){
@@ -2346,7 +2369,14 @@ function wantedView(){
   if(S.tab==='up'&&UI.upSub==='seed')return'up';
   return'';
 }
+function centerTabs(){
+  document.querySelectorAll('#app .tabs,.subtabs').forEach(n=>{
+    const on=n.querySelector('button.on');
+    if(on&&n.scrollWidth>n.clientWidth)n.scrollLeft=on.offsetLeft-(n.clientWidth-on.offsetWidth)/2;
+  });
+}
 function syncFrames(){
+  centerTabs();
   const v=wantedView(),w=frameWrap('sfw');
   if(!w.firstChild)w.innerHTML='<div id="sroot"><div id="sapp"><div class="card" style="padding:16px">กำลังโหลด…</div></div></div>';
   w.style.display=v?'block':'none';document.body.classList.toggle('fr-on',!!v||S.tab==='wt');
