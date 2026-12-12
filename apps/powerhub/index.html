@@ -117,7 +117,7 @@ const fmt=(x,d=1)=>x==null||isNaN(x)?'–':Number(x).toLocaleString('en-US',{min
 const thTs=ts=>{const m=/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(ts||'');return m?m[3]+'/'+m[2]+'/'+m[1]+' '+m[4]+' น.':'–'};
 const COL={1:'#09D1C7',2:'#8FA8FF'};
 const G={1:'',2:'',m:''};
-const S={tab:'sum',d:{1:null,2:null},err:{1:'',2:''},hist:{1:null,2:null},mdb:{1:null,2:null},rk:null,cols:null,busy:false,ok:'',me:{1:null,2:null},prevCsv:{1:null,2:null},sheetCmp:{baseline:{1:null,2:null},today:{1:null,2:null},loaded:false,syncing:false,err:''},cmp:{phase:'all',dir:'all',preset:'norm',q:'',err:'',busy:false}};
+const S={tab:'sum',d:{1:null,2:null},err:{1:'',2:''},hist:{1:null,2:null},mdb:{1:null,2:null},rk:null,cols:null,busy:false,ok:'',me:{1:null,2:null},prevCsv:{1:null,2:null},prevDbg:{1:null,2:null},sheetCmp:{baseline:{1:null,2:null},today:{1:null,2:null},loaded:false,syncing:false,err:''},cmp:{phase:'all',dir:'all',preset:'norm',q:'',err:'',busy:false}};
 const U={p1:null,p2:{},mdb:{},unk:[],dry:{},res:{},busy:false,err:''};
 const P2TAGS=[['cur|A','กระแส (A) · Source-A'],['cur|B','กระแส (A) · Source-B'],['kw|A','กำลัง (kW) · Source-A'],['kw|B','กำลัง (kW) · Source-B'],['kwh|A','พลังงาน (kWh) · Source-A'],['kwh|B','พลังงาน (kWh) · Source-B']];
 
@@ -297,12 +297,13 @@ function computeAnomalies(presetKey){
   [1,2].forEach(n=>{
     const d=S.d[n];if(!d||!d.ok||d.empty)return;
     const prev=resolvePrev(n);
-    pairs[n]={todayTs:d.ts,prevTs:prev?prev.ts:'',prevSrc:prev?prev.src:'',total:Object.keys(d.racks||{}).length};
+    pairs[n]={todayTs:d.ts,prevTs:prev?prev.ts:'',prevSrc:prev?prev.src:'',total:Object.keys(d.racks||{}).length,missing:0};
     if(!prev||!prev.racks)return;
     const names=d.names||{},cust=d.cust||{};
     const ids=new Set([...Object.keys(d.racks||{}),...Object.keys(prev.racks||{})]);
     ids.forEach(id=>{
       const t=d.racks[id],p=prev.racks[id];
+      if(t&&!p){pairs[n].missing++;return;}
       const a1=t?Number(t.a)||0:0,kw1=t?Number(t.kw)||0:0;
       const a0=p?Number(p.a)||0:0,kw0=p?Number(p.kw)||0:0;
       const dA=a1-a0,absDA=Math.abs(dA),dKw=kw1-kw0;
@@ -322,7 +323,7 @@ function computeAnomalies(presetKey){
 }
 function mapCsvToRacks(n,srcMap,ts){
   const d=S.d[n];if(!d||!d.ok||d.empty)return null;
-  const rk={};
+  const rk={};const dbg={miss:0,ex:[],csv:Object.keys(srcMap).length,csvEx:Object.keys(srcMap).slice(0,2)};
   Object.keys(d.racks||{}).forEach(id=>{
     const o=d.racks[id],srcs=o.src||[];
     if(!srcs.length)return;
@@ -332,7 +333,9 @@ function mapCsvToRacks(n,srcMap,ts){
       if(v){hit=true;const k=s.k==null?1:+s.k;a+=(v.a||0)*k;kw+=(v.kw||0)*k}
     });
     if(hit)rk[id]={a:Math.round(a*100)/100,kw:Math.round(kw*100)/100};
+    else{dbg.miss++;if(dbg.ex.length<3)dbg.ex.push(id+' ← '+srcs.map(x=>x.id).slice(0,2).join(', '))}
   });
+  S.prevDbg[n]=dbg;
   const dt=String(ts||'').slice(0,10)||'prev';
   return{ts:ts||dt,date:dt,src:'csv',racks:rk};
 }
@@ -728,7 +731,7 @@ function vCmp(){
     h+='<div class="card ph" style="--c:'+COL[n]+'"><span class="tag p'+n+'">PHASE '+n+'</span> ';
     if(!pr)h+='<span class="mut">ยังไม่มีข้อมูลวันนี้</span>';
     else if(!pr.prevTs)h+='<b>วันนี้ '+thTs(pr.todayTs)+'</b><div class="mut" style="margin-top:4px">ยังไม่มีข้อมูลเมื่อวานใน Google Sheet — ระบบบันทึกค่าวันนี้รอเทียบวันถัดไปให้อัตโนมัติ หรือเลือกไฟล์ CSV เมื่อวานด้านล่าง</div>';
-    else h+='<b>เทียบ '+thTs(pr.prevTs)+' → '+thTs(pr.todayTs)+'</b><div class="mut" style="margin-top:4px">แหล่งข้อมูลเมื่อวาน: '+(pr.prevSrc==='gas'?'Server (GAS)':pr.prevSrc==='csv'?'ไฟล์ CSV ที่เลือก':'Google Sheet (Baseline)')+' · '+pr.total+' Rack</div>';
+    else h+='<b>เทียบ '+thTs(pr.prevTs)+' → '+thTs(pr.todayTs)+'</b><div class="mut" style="margin-top:4px">แหล่งข้อมูลเมื่อวาน: '+(pr.prevSrc==='gas'?'Server (GAS)':pr.prevSrc==='csv'?'ไฟล์ CSV ที่เลือก':'Google Sheet (Baseline)')+' · '+pr.total+' Rack'+(pr.missing?' · <span style="color:var(--am,#fbbf24)">ไม่พบค่าเมื่อวาน '+pr.missing+' Rack (ข้ามการเทียบ)</span>'+(S.prevDbg[n]&&S.prevDbg[n].miss?'<div class="mut" style="font-size:11px;margin-top:4px;word-break:break-all">Debug: CSV มี '+S.prevDbg[n].csv+' ID เช่น '+esc(S.prevDbg[n].csvEx.join(', '))+'<br>Rack ที่หาไม่เจอ: '+esc(S.prevDbg[n].ex.join(' | '))+'</div>':''):'')+'</div>';
     h+='</div>';
   });
   h+='</div>';
