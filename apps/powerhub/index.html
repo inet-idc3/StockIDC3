@@ -386,6 +386,20 @@ async function loadPrevCsvFiles(list){
       const snap2=mapCsvToRacks(2,p2Map,p2Ts||'เมื่อวาน (CSV)');
       if(snap2){S.prevCsv[2]=snap2;if(/^\d{4}-\d{2}-\d{2}$/.test(snap2.date)){const all=readSnaps();(all[2]=all[2]||{})[snap2.date]={ts:snap2.ts,racks:snap2.racks};writeSnaps(all)}}
     }
+    const baseUpdates=[];
+    [1,2].forEach(n=>{
+      const sv=S.prevCsv[n];
+      if(sv&&/^\d{4}-\d{2}-\d{2}$/.test(sv.date)&&sv.racks&&Object.keys(sv.racks).length){
+        baseUpdates.push({slot:'BASELINE',phase:n,date:sv.date,ts:sv.ts,racks:sv.racks});
+      }
+    });
+    if(baseUpdates.length&&G.m){
+      const sj=await call('m',{action:'save_power_compare',phases:baseUpdates},60000);
+      if(sj&&sj.ok){
+        S.sheetCmp.baseline=sj.baseline||S.sheetCmp.baseline;
+        S.sheetCmp.today=sj.today||S.sheetCmp.today;
+      }
+    }
     if(!p1Done&&!Object.keys(p2Map).length)throw new Error('ไม่พบข้อมูลกระแส/kW ของ Phase 1 หรือ Phase 2 ในไฟล์ที่เลือก');
   }catch(e){S.cmp.err=e.message||String(e)}
   S.cmp.busy=false;paint();
