@@ -174,6 +174,20 @@ main:has(.pwr-bar.on) .fc.pwr-d{opacity:.2}
 .fc.cu.cage{background:repeating-linear-gradient(135deg,var(--emp) 0 3px,transparent 3px 6px);border-color:var(--line);color:var(--mut)}.fc.cu.cage .cu-n{background:transparent}
 .fc.cu.off{background:var(--dualbg);border:1.5px dashed var(--cc,var(--dual));color:var(--cc,var(--dual))}.fc.cu.off .cu-n{background:rgba(128,128,128,.14)}
 .fc.cu.p{outline:none}
+/* ════ โหมดเสนอขาย: เลือก Rack ว่างให้ลูกค้า → Export ภาพ (เบลอ Rack ที่มีเจ้าของ / ที่ไม่ได้เลือก) ════ */
+.sl-panel .lf-row input[type=text]{flex:1 1 220px;min-width:0;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;outline:0}
+.sl-panel .lf-row input[type=text]:focus{border-color:var(--dual);box-shadow:0 0 0 3px var(--dualbg)}
+.sl-panel .seg{margin:8px 0 0}
+.sl-btn{font:inherit;font-size:13.5px;font-weight:700;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;transition:transform .15s,filter .15s}
+.sl-btn:hover{transform:translateY(-1px)}.sl-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.sl-btn.pri{background:var(--dual);border-color:var(--dual);color:#fff}
+.sl-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button.lf-chip{font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.sl-msg{margin-top:8px;font-size:12.5px;color:var(--mut);min-height:1.2em}
+.fc[data-rid]{cursor:default}
+.fc.sl-ok{cursor:pointer;outline:1.5px dashed rgba(14,165,233,.6);outline-offset:-2px}
+.fc.sl-sel{background:linear-gradient(160deg,#38bdf8,#0284c7)!important;color:#fff!important;outline:2px solid #fff;outline-offset:-1px;box-shadow:0 0 0 2px #0ea5e9,0 0 14px rgba(14,165,233,.85);z-index:3;position:relative;cursor:pointer}
+.fc.sl-blur{background:var(--emp)!important;background-image:none!important;border-color:transparent!important;color:transparent!important;box-shadow:none!important;filter:blur(3px);opacity:.65;pointer-events:none;-webkit-user-select:none;user-select:none}
 .t.lf-empty-hit{background:linear-gradient(160deg,#34d399,#059669)!important;color:#fff!important;box-shadow:0 0 14px rgba(16,185,129,.75);z-index:2;position:relative}
 `;
 
@@ -190,9 +204,13 @@ function stats(rs) {
 
 
 /* ── โหมดค้นหาตำแหน่งลูกค้า & Rack ว่าง (ไม่มี Track ชื่อลูกค้า) ── */
+const ls = { get(k, d) { try { const v = localStorage.getItem(KEY + k); return v == null ? d : v; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(KEY + k, v); } catch (_) { /* ignore */ } } };
 const LF = { view: (() => { try { return localStorage.getItem(KEY + '_v') || (P.mode ? 'p' : 'n'); } catch (_) { return P.mode ? 'p' : 'n'; } })(),
-  cust: '', custQ: '', emptyZone: '' };
-if (!['n', 'p', 'cust', 'empty'].includes(LF.view)) LF.view = P.mode ? 'p' : 'n';
+  cust: '', custQ: '', emptyZone: '',
+  /* โหมดเสนอขาย */
+  sel: new Set((() => { try { return JSON.parse(ls.get('_sel', '[]')) || []; } catch (_) { return []; } })()),
+  sname: ls.get('_sn', ''), sbm: ls.get('_sbm', 'owned') === 'unsel' ? 'unsel' : 'owned', sprev: ls.get('_sprev', '1') !== '0', smsg: '' };
+if (!['n', 'p', 'cust', 'empty', 'sell'].includes(LF.view)) LF.view = P.mode ? 'p' : 'n';
 P.mode = LF.view === 'p';
 
 const isPureEmpty = r => r && r.st === 'empty' && (!r.c || r.c === 'Rack ว่าง' || r.c === '(ไม่ระบุ)' || r.c === '-');
@@ -214,7 +232,307 @@ function groupByRow(rs) {
   });
   return [...g.entries()];
 }
+/* ════════════════════════════════════════════════════════════════
+ *  โหมด 🛒 เสนอขาย — เลือกตำแหน่ง Rack ว่างให้ลูกค้า แล้ว Export เป็นภาพ (PNG / PDF / คัดลอก / แชร์)
+ *  - แตะ Rack ว่างบนผังห้องเพื่อเลือก/ยกเลิก (เลือกได้เฉพาะ Rack ว่างที่ไม่มีชื่อลูกค้า Track)
+ *  - เบลอ 2 แบบ: (ก) เบลอ Rack ที่มีเจ้าของทั้งหมด  (ข) เบลอทุก Rack ที่ไม่ได้เลือก
+ *  - ภาพที่ Export วาดใหม่จากผังห้องจริงบนหน้าจอ (ตำแหน่ง/สี/ขนาดเท่าของจริง) แล้วทำเป็นภาพแบน (raster)
+ *    ข้อมูลที่เบลอจึงกู้คืนไม่ได้ และชื่อลูกค้า/เลข Rack ที่ถูกเบลอไม่หลุดไปกับไฟล์
+ * ════════════════════════════════════════════════════════════════ */
+const selRacks = () => getR().filter(r => LF.sel.has(r.id));
+const saveSel = () => { ls.set('_sel', JSON.stringify([...LF.sel])); };
+const sellBlur = r => !LF.sel.has(r.id) && (LF.sbm === 'unsel' ? true : !isPureEmpty(r));
+const ZORD = { Zone1: 0, Zone2: 1, 'Network-Telecom': 2 };
+function rowLabels() {
+  const m = {};
+  ['Zone1', 'Zone2'].forEach(z => {
+    [...new Set(getR().filter(r => r.zone === z).map(r => +r.ro))].sort((a, b) => a - b).forEach((ro, i) => { m[z + '|' + ro] = 'Row ' + (i + 1); });
+  });
+  return m;
+}
+/* เลือกแล้วเรียงตาม Zone → Row → เลข Rack แล้วจัดกลุ่มเป็น "Zone1 · Row 3" → [Rack...] */
+function sellGroups(list) {
+  const lab = rowLabels(), g = new Map();
+  list.slice().sort((a, b) => ((ZORD[a.zone] ?? 9) - (ZORD[b.zone] ?? 9)) || (+a.ro - +b.ro) || (a.n - b.n) || String(a.id).localeCompare(String(b.id))).forEach(r => {
+    const k = r.zone === 'Network-Telecom' ? 'Network-Telecom' : r.zone + ' · ' + (lab[r.zone + '|' + (+r.ro)] || r.row || '');
+    if (!g.has(k)) g.set(k, []);
+    g.get(k).push(r);
+  });
+  return [...g.entries()];
+}
+const sellTag = r => r.zone === 'Network-Telecom' ? String(r.name || r.id) : 'R' + r.n;
+const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] })); } catch (_) { return false; } })();
+
+function sellPanel(c) {
+  if (c !== 'plan') return '<div class="lf-panel sl-panel"><div class="lf-sum">โหมดนี้ใช้งานบน <a href="#hall/plan" style="color:var(--dual);text-decoration:underline">ผังห้อง</a> — แตะ Rack ว่างเพื่อเลือกให้ลูกค้า แล้ว Export เป็นภาพส่งทางอีเมล</div></div>';
+  const sel = selRacks(), grps = sellGroups(sel), nPure = getR().filter(isPureEmpty).length;
+  return '<div class="lf-panel sl-panel">' +
+    '<div class="lf-row"><input type="text" data-sname placeholder="ชื่อลูกค้า / บริษัท (แสดงบนหัวภาพ)" value="' + esc(LF.sname) + '"></div>' +
+    '<div class="seg">' +
+      '<a data-sbm="owned" class="' + (LF.sbm === 'owned' ? 'on' : '') + '">เบลอ Rack ที่มีเจ้าของ</a>' +
+      '<a data-sbm="unsel" class="' + (LF.sbm === 'unsel' ? 'on' : '') + '">เบลอ Rack ที่ไม่ได้เลือก</a>' +
+      '<a data-sprev class="' + (LF.sprev ? 'on' : '') + '">👁 ดูตัวอย่างเบลอบนผัง: ' + (LF.sprev ? 'เปิด' : 'ปิด') + '</a></div>' +
+    '<div class="lf-sum"><span>แตะ Rack <b>ว่าง</b> ในผังเพื่อเลือก/ยกเลิก (Rack ว่างที่ไม่มีชื่อ Track ทั้งหมด ' + nPure + ' Rack) · เลือกแล้ว <b>' + sel.length + '</b> Rack</span>' +
+      (sel.length ? '<button type="button" class="lf-chip" data-sclr>ล้างที่เลือก</button>' : '') + '</div>' +
+    (grps.length ? '<div class="lf-list">' + grps.map(([k, l]) => '<div class="lf-grp"><b>' + esc(k) + '</b>' + l.map(r => '<button type="button" class="lf-chip cust" data-sdel="' + esc(r.id) + '" title="เอาออก">' + esc(sellTag(r)) + ' ✕</button>').join('') + '</div>').join('') + '</div>' : '') +
+    '<div class="sl-act">' +
+      '<button type="button" class="sl-btn pri" data-sx="png"' + (sel.length ? '' : ' disabled') + '>⬇ ภาพ PNG</button>' +
+      '<button type="button" class="sl-btn" data-sx="pdf"' + (sel.length ? '' : ' disabled') + '>⬇ PDF</button>' +
+      '<button type="button" class="sl-btn" data-sx="pptx"' + (sel.length ? '' : ' disabled') + '>📊 PowerPoint (.pptx)</button>' +
+      '<button type="button" class="sl-btn" data-sx="copy"' + (sel.length ? '' : ' disabled') + '>📋 คัดลอกรูป (วางในอีเมล)</button>' +
+      (canShareFiles ? '<button type="button" class="sl-btn" data-sx="share"' + (sel.length ? '' : ' disabled') + '>📤 แชร์</button>' : '') + '</div>' +
+    '<div class="sl-msg" id="sl-msg">' + esc(LF.smsg || '') + '</div>' +
+  '</div>';
+}
+function sellCell(r, html) {
+  const m = /^<(a|span) class="fc ([^"]*)"([^>]*)>/.exec(html); if (!m) return html;
+  const sel = LF.sel.has(r.id), blur = LF.sprev && sellBlur(r);
+  const cls = m[2].trim() + (sel ? ' sl-sel' : '') + (!sel && isPureEmpty(r) ? ' sl-ok' : '') + (blur ? ' sl-blur' : '');
+  const attrs = m[3].replace(/\shref="[^"]*"/, '');
+  return html.replace(m[0], '<' + m[1] + ' class="fc ' + cls + '" data-rid="' + esc(r.id) + '"' + attrs + '>');
+}
+const sellMsg = t => { LF.smsg = t || ''; const el = document.getElementById('sl-msg'); if (el) el.textContent = LF.smsg; };
+
+/* ── วาดภาพ Export: อ่านตำแหน่ง/สีจากผังห้องจริงบนหน้าจอ (.fp) แล้ววาดลง Canvas ── */
+function rr(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2)); ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function wrapText(ctx, text, maxW) {
+  const out = []; let line = '';
+  String(text).split(' ').forEach(w => {
+    const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width <= maxW || !line) line = t; else { out.push(line); line = w; }
+  });
+  if (line) out.push(line); return out;
+}
+function blurInto(ctx, layer, px) {
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (typeof ctx.filter === 'string') { ctx.filter = 'blur(' + px + 'px)'; ctx.drawImage(layer, 0, 0); ctx.filter = 'none'; }
+  else {   /* Safari รุ่นเก่า (ไม่มี ctx.filter): ย่อ-ขยายซ้ำหลายรอบให้ได้ผลเบลอ */
+    let src = layer; const steps = 3;
+    for (let i = 0; i < steps; i++) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(src.width / 2)); c.height = Math.max(1, Math.round(src.height / 2)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); src = c; }
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, 0, 0, layer.width, layer.height);
+  }
+  ctx.restore();
+}
+async function sellRender() {
+  const fp = document.querySelector('.pv:not(.mi) .fp');
+  if (!fp) throw new Error('ต้องอยู่ที่หน้าผังห้อง');
+  if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (_) { /* ignore */ } }
+  const sel = selRacks(), grps = sellGroups(sel), idm = new Map(getR().map(r => [r.id, r]));
+  const W = fp.offsetWidth, H = fp.offsetHeight, fpr = fp.getBoundingClientRect(), k = (fpr.width / W) || 1;
+  const box = el => { const b = el.getBoundingClientRect(); return { x: (b.left - fpr.left) / k, y: (b.top - fpr.top) / k, w: b.width / k, h: b.height / k }; };
+  const root = getComputedStyle(document.documentElement), body = getComputedStyle(document.body);
+  const ff = body.fontFamily || 'sans-serif', ink = root.getPropertyValue('--ink').trim() || '#222', mut = root.getPropertyValue('--mut').trim() || '#777';
+  const bg = root.getPropertyValue('--cardsolid').trim() || '#ffffff', emp = root.getPropertyValue('--emp').trim() || 'rgba(128,128,128,.2)';
+  const PAD = 28, CW = W + PAD * 2, date = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+  const cust = LF.sname.trim(), mode = LF.sbm;
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
+
+  /* ส่วนหัว: ชื่อเรื่อง + ลูกค้า + วันที่ + รายการตำแหน่งที่เสนอ */
+  const tc = mk(10, 10).getContext('2d'), maxW = CW - PAD * 2;
+  const lines = [];   /* {t, f(font), c(color), h(line height)} */
+  lines.push({ t: 'ข้อเสนอตำแหน่ง Rack', f: '700 30px ' + ff, c: ink, h: 40 });
+  if (cust) lines.push({ t: cust, f: '600 20px ' + ff, c: ink, h: 30 });
+  lines.push({ t: 'จัดทำเมื่อ ' + date, f: '400 13px ' + ff, c: mut, h: 24 });
+  lines.push({ t: 'ตำแหน่งที่เสนอ ' + sel.length + ' Rack', f: '700 15px ' + ff, c: '#0284c7', h: 26 });
+  const gl = grps.map(([key, l]) => key + ':  ' + l.map(sellTag).join(', '));
+  const para = gl.length > 8 ? [gl.join('    ·    ')] : gl;
+  tc.font = '500 14px ' + ff;
+  para.forEach(p => wrapText(tc, p, maxW).forEach(t => lines.push({ t, f: '500 14px ' + ff, c: ink, h: 22 })));
+  const headerH = PAD + lines.reduce((t, l) => t + l.h, 0) + 14 + 30;   /* + แถบ legend */
+  const footH = 44, TH = headerH + H + footH;
+  let SC = 2; if (CW * TH * SC * SC > 26e6) SC = 1.5;
+
+  const cv = mk(CW * SC, TH * SC), ctx = cv.getContext('2d'), lay = mk(CW * SC, TH * SC), lx = lay.getContext('2d');
+  [ctx, lx].forEach(x => { x.scale(SC, SC); x.textBaseline = 'middle'; x.textAlign = 'left'; });
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, CW, TH);
+
+  /* หัวกระดาษ */
+  let y = PAD; lines.forEach(l => { ctx.font = l.f; ctx.fillStyle = l.c; ctx.fillText(l.t, PAD, y + l.h / 2); y += l.h; });
+  /* legend */
+  const ly = y + 14 + 6; let lxp = PAD;
+  const leg = (draw, text) => { draw(lxp, ly); ctx.font = '500 12.5px ' + ff; ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.fillText(text, lxp + 30, ly); lxp += 30 + ctx.measureText(text).width + 22; };
+  leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); const g = ctx.createLinearGradient(0, yy - 9, 0, yy + 9); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#0284c7'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }, 'ตำแหน่งที่เสนอ');
+  if (mode === 'owned') leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); ctx.fillStyle = emp; ctx.fill(); }, 'Rack ว่าง');
+  leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); ctx.fillStyle = 'rgba(148,163,184,.42)'; ctx.fill(); ctx.setLineDash([3, 2]); ctx.strokeStyle = mut; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]); }, mode === 'owned' ? 'Rack ที่มีผู้ใช้งาน (ปิดบัง)' : 'ส่วนที่ไม่ได้อยู่ในข้อเสนอ (ปิดบัง)');
+
+  const ox = PAD, oy = headerH;
+  const tr = x => { x.save(); x.translate(ox, oy); };
+  /* พื้นโซน */
+  fp.querySelectorAll('.fz').forEach(el => { const b = box(el), cs = getComputedStyle(el); tr(ctx); rr(ctx, b.x, b.y, b.w, b.h, parseFloat(cs.borderTopLeftRadius) || 6); ctx.fillStyle = cs.backgroundColor; ctx.fill(); ctx.restore(); });
+
+  /* วาดช่อง Rack */
+  const cells = [...fp.querySelectorAll('.fc[data-rid]')].map(el => ({ el, r: idm.get(el.dataset.rid), b: box(el) })).filter(o => o.r);
+  const drawCell = (x, o, selected) => {
+    const { el, r, b } = o, cs = getComputedStyle(el), rad = parseFloat(cs.borderTopLeftRadius) || 4;
+    x.save(); x.translate(ox, oy);
+    if (selected) { x.shadowColor = 'rgba(14,165,233,.9)'; x.shadowBlur = 10; }
+    rr(x, b.x, b.y, b.w, b.h, rad);
+    if (selected) { const g = x.createLinearGradient(0, b.y, 0, b.y + b.h); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#0284c7'); x.fillStyle = g; x.fill(); x.shadowBlur = 0; x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke(); }
+    else if (el.classList.contains('cage')) { x.fillStyle = bg; x.fill(); x.save(); x.clip(); x.strokeStyle = emp; x.lineWidth = 3; for (let i = -b.h; i < b.w; i += 6) { x.beginPath(); x.moveTo(b.x + i, b.y + b.h); x.lineTo(b.x + i + b.h, b.y); x.stroke(); } x.restore(); rr(x, b.x, b.y, b.w, b.h, rad); x.lineWidth = 1; x.strokeStyle = cs.borderTopColor; x.stroke(); }
+    else {
+      x.fillStyle = cs.backgroundColor; x.fill();
+      const bw = parseFloat(cs.borderTopWidth) || 0;
+      if (bw > 0 && cs.borderTopStyle !== 'none' && cs.borderTopColor !== 'rgba(0, 0, 0, 0)') { if (cs.borderTopStyle === 'dashed') x.setLineDash([3, 2]); x.lineWidth = bw; x.strokeStyle = cs.borderTopColor; x.stroke(); x.setLineDash([]); }
+    }
+    const fs = parseFloat(cs.fontSize) || 10.5, num = String(r.n), lb = r.lb ? '(' + r.lb + ')' : '';
+    x.font = (selected ? '800 ' : '600 ') + (fs + (selected ? 1 : 0)) + 'px ' + ff; const wn = x.measureText(num).width;
+    x.font = '600 9px ' + ff; const wl = lb ? x.measureText(lb).width : 0, tot = wn + (lb ? 3 + wl : 0), sx = b.x + (b.w - tot) / 2, cy = b.y + b.h / 2 + .5;
+    x.fillStyle = selected ? '#fff' : cs.color; x.textAlign = 'left';
+    x.font = (selected ? '800 ' : '600 ') + (fs + (selected ? 1 : 0)) + 'px ' + ff; x.fillText(num, sx, cy);
+    if (lb) { x.font = '600 9px ' + ff; x.fillText(lb, sx + wn + 3, cy); }
+    x.restore();
+  };
+  const drawMasked = (x, o) => {
+    const { el, b } = o, cs = getComputedStyle(el), rad = parseFloat(cs.borderTopLeftRadius) || 4;
+    x.save(); x.translate(ox, oy);
+    rr(x, b.x, b.y, b.w, b.h, rad);
+    x.fillStyle = 'rgba(148,163,184,.36)'; x.fill();
+    x.lineWidth = 1; x.strokeStyle = 'rgba(148,163,184,.28)'; x.stroke();
+    x.restore();
+  };
+  const blurred = cells.filter(o => sellBlur(o.r)), clear = cells.filter(o => !sellBlur(o.r) && !LF.sel.has(o.r.id)), picked = cells.filter(o => LF.sel.has(o.r.id));
+  blurred.forEach(o => drawMasked(lx, o));
+  blurInto(ctx, lay, 4.5 * SC);
+
+  /* กรอบโซน · ป้าย Zone/Net · หัวคอลัมน์ Row (คมชัดทับบนส่วนที่เบลอ) */
+  fp.querySelectorAll('.fz').forEach(el => { const b = box(el), cs = getComputedStyle(el); tr(ctx); rr(ctx, b.x, b.y, b.w, b.h, parseFloat(cs.borderTopLeftRadius) || 6); ctx.lineWidth = parseFloat(cs.borderTopWidth) || 2; ctx.strokeStyle = cs.borderTopColor; ctx.stroke(); ctx.restore(); });
+  fp.querySelectorAll('.fz>em,.fn>em').forEach(el => { const b = box(el), cs = getComputedStyle(el); tr(ctx); rr(ctx, b.x, b.y, b.w, b.h, parseFloat(cs.borderTopLeftRadius) || 4); ctx.fillStyle = cs.backgroundColor; ctx.fill(); ctx.font = '700 ' + (parseFloat(cs.fontSize) || 12) + 'px ' + ff; ctx.fillStyle = cs.color; ctx.textAlign = 'center'; ctx.fillText(el.textContent, b.x + b.w / 2, b.y + b.h / 2 + .5); ctx.restore(); });
+  fp.querySelectorAll('.fc-col>b').forEach(el => { const b = box(el), cs = getComputedStyle(el); tr(ctx); ctx.font = '700 ' + (parseFloat(cs.fontSize) || 12) + 'px ' + ff; ctx.fillStyle = cs.color; ctx.textAlign = 'center'; ctx.fillText(el.textContent, b.x + b.w / 2, b.y + b.h / 2); ctx.restore(); });
+  clear.forEach(o => drawCell(ctx, o, false));
+  picked.forEach(o => drawCell(ctx, o, true));
+
+  /* ท้ายกระดาษ */
+  ctx.textAlign = 'left'; ctx.font = '400 12px ' + ff; ctx.fillStyle = mut;
+  const note = mode === 'owned' ? 'ส่วนที่เบลอคือ Rack ที่มีผู้ใช้งานแล้ว · ตำแหน่งสีฟ้าคือ Rack ที่เสนอ' : 'ส่วนที่เบลอคือ Rack ที่ไม่ได้อยู่ในข้อเสนอ · ตำแหน่งสีฟ้าคือ Rack ที่เสนอ';
+  ctx.fillText(note, PAD, headerH + H + 20); ctx.textAlign = 'right'; ctx.fillText('สร้างจากระบบ Face Rack · ' + date, CW - PAD, headerH + H + 20);
+  return { cv, w: cv.width, h: cv.height };
+}
+function jpegToPdf(jpg, iw, ih) {
+  const land = iw > ih, PW = land ? 841.89 : 595.28, PH = land ? 595.28 : 841.89, M = 24;
+  const sc = Math.min((PW - 2 * M) / iw, (PH - 2 * M) / ih), w = iw * sc, h = ih * sc, x = (PW - w) / 2, y = (PH - h) / 2;
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const push = u => { parts.push(u); len += u.length; }, str = s => push(enc.encode(s));
+  const obj = (n, body) => { offs[n] = len; str(n + ' 0 obj\n' + body + '\nendobj\n'); };
+  str('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW.toFixed(2) + ' ' + PH.toFixed(2) + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+  offs[4] = len; str('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + iw + ' /Height ' + ih + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n'); push(jpg); str('\nendstream\nendobj\n');
+  const cs = 'q ' + w.toFixed(2) + ' 0 0 ' + h.toFixed(2) + ' ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' cm /Im0 Do Q';
+  obj(5, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream');
+  const xr = len; let t = 'xref\n0 6\n0000000000 65535 f \n';
+  for (let n = 1; n <= 5; n++) t += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+  str(t + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xr + '\n%%EOF');
+  return new Blob(parts, { type: 'application/pdf' });
+}
+function zipStore(entries) {
+  const enc = new TextEncoder();
+  const tbl = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); tbl[i] = c >>> 0; }
+  const crc32 = u => { let c = 0xffffffff; for (let i = 0; i < u.length; i++) c = tbl[(c ^ u[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const u16 = n => new Uint8Array([n & 255, (n >>> 8) & 255]);
+  const u32 = n => new Uint8Array([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]);
+  const loc = [], cen = []; let off = 0;
+  entries.forEach(([name, data]) => {
+    const nm = enc.encode(name), dt = typeof data === 'string' ? enc.encode(data) : data, cr = crc32(dt), sz = dt.length;
+    loc.push(new Uint8Array([80, 75, 3, 4, 20, 0, 0, 8, 0, 0, 0, 0, 0, 0]), u32(cr), u32(sz), u32(sz), u16(nm.length), u16(0), nm, dt);
+    cen.push(new Uint8Array([80, 75, 1, 2, 20, 0, 20, 0, 0, 8, 0, 0, 0, 0, 0, 0]), u32(cr), u32(sz), u32(sz), u16(nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off), nm);
+    off += 30 + nm.length + sz;
+  });
+  const cdSz = cen.reduce((t, a) => t + a.length, 0);
+  const eocd = [new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0]), u16(entries.length), u16(entries.length), u32(cdSz), u32(off), u16(0)];
+  return new Blob([...loc, ...cen, ...eocd], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+}
+function pngToPptx(png, iw, ih) {
+  const SW = 12192000, SH = 6858000, M = 320000;
+  const sc = Math.min((SW - 2 * M) / iw, (SH - 2 * M) / ih), w = Math.round(iw * sc), h = Math.round(ih * sc), x = Math.round((SW - w) / 2), y = Math.round((SH - h) / 2);
+  return zipStore([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>'],
+    ['ppt/presentation.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>'],
+    ['ppt/_rels/presentation.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/></Relationships>'],
+    ['ppt/slideMasters/slideMaster1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>'],
+    ['ppt/slideMasters/_rels/slideMaster1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>'],
+    ['ppt/slideLayouts/slideLayout1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld></p:sldLayout>'],
+    ['ppt/slideLayouts/_rels/slideLayout1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>'],
+    ['ppt/theme/theme1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Default"><a:themeElements><a:clrScheme name="Default"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F2937"/></a:dk2><a:lt2><a:srgbClr val="F3F4F6"/></a:lt2><a:accent1><a:srgbClr val="0284C7"/></a:accent1><a:accent2><a:srgbClr val="38BDF8"/></a:accent2><a:accent3><a:srgbClr val="10B981"/></a:accent3><a:accent4><a:srgbClr val="F59E0B"/></a:accent4><a:accent5><a:srgbClr val="EF4444"/></a:accent5><a:accent6><a:srgbClr val="64748B"/></a:accent6><a:hlink><a:srgbClr val="0284C7"/></a:hlink><a:folHlink><a:srgbClr val="6366F1"/></a:folHlink></a:clrScheme><a:fontScheme name="Default"><a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Default"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>'],
+    ['ppt/slides/slide1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:pic><p:nvPicPr><p:cNvPr id="2" name="RackLayout"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="' + x + '" y="' + y + '"/><a:ext cx="' + w + '" cy="' + h + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld></p:sld>'],
+    ['ppt/slides/_rels/slide1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/></Relationships>'],
+    ['ppt/media/image1.png', png]
+  ]);
+}
+const toBlob = (cv, type, q) => new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('สร้างไฟล์ไม่สำเร็จ (ภาพใหญ่เกินหน่วยความจำ)')), type, q));
+function saveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+const fileBase = () => {
+  const d = new Date(), p = n => String(n).padStart(2, '0'), safe = (LF.sname || '').trim().replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40);
+  return 'Rack-Proposal' + (safe ? '_' + safe : '') + '_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+};
+let sellBusy = false;
+async function sellExport(kind) {
+  if (sellBusy) return;
+  if (!selRacks().length) { sellMsg('ยังไม่ได้เลือก Rack — แตะ Rack ว่างในผังก่อน'); return; }
+  sellBusy = true; sellMsg('กำลังสร้างภาพ…');
+  try {
+    const { cv, w, h } = await sellRender(), base = fileBase();
+    if (kind === 'pdf') {
+      const jb = await toBlob(cv, 'image/jpeg', .92), jpg = new Uint8Array(await jb.arrayBuffer());
+      saveBlob(jpegToPdf(jpg, w, h), base + '.pdf'); sellMsg('✓ ดาวน์โหลด PDF แล้ว');
+    } else if (kind === 'pptx') {
+      const pb = await toBlob(cv, 'image/png'), png = new Uint8Array(await pb.arrayBuffer());
+      saveBlob(pngToPptx(png, w, h), base + '.pptx'); sellMsg('✓ ดาวน์โหลด PowerPoint (.pptx) แล้ว');
+    } else {
+      const blob = await toBlob(cv, 'image/png');
+      if (kind === 'copy') {
+        try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); sellMsg('✓ คัดลอกรูปแล้ว — กด Ctrl+V / วางในอีเมลได้เลย'); }
+        catch (_) { saveBlob(blob, base + '.png'); sellMsg('เบราว์เซอร์นี้ไม่อนุญาตให้คัดลอกรูป — ดาวน์โหลดเป็นไฟล์ PNG ให้แทนแล้ว'); }
+      } else if (kind === 'share') {
+        try { await navigator.share({ files: [new File([blob], base + '.png', { type: 'image/png' })], title: 'ข้อเสนอตำแหน่ง Rack' }); sellMsg('✓ แชร์แล้ว'); }
+        catch (err) { sellMsg(err && err.name === 'AbortError' ? '' : 'แชร์ไม่ได้ — ลองดาวน์โหลดแทน'); }
+      } else { saveBlob(blob, base + '.png'); sellMsg('✓ ดาวน์โหลดภาพ PNG แล้ว'); }
+    }
+  } catch (err) { sellMsg('Export ไม่สำเร็จ: ' + (err && err.message || err)); }
+  sellBusy = false;
+}
+/* อัปเดตช่อง/แผงในที่เดิม (ไม่เรียก render ใหม่ เพราะผังจะรีเซ็ตซูมกลับเป็นภาพรวมทุกครั้ง) */
+function sellSync(el) {
+  const r = getR().find(x => x.id === el.dataset.rid); if (!r) return;
+  const sel = LF.sel.has(r.id);
+  el.classList.toggle('sl-sel', sel); el.classList.toggle('sl-ok', !sel && isPureEmpty(r)); el.classList.toggle('sl-blur', !!(LF.sprev && sellBlur(r)));
+}
+function sellRefresh(all) {
+  if (all) document.querySelectorAll('.fc[data-rid]').forEach(sellSync);
+  const p = document.querySelector('.sl-panel');
+  if (p) { const t = document.createElement('div'); t.innerHTML = sellPanel('plan'); p.replaceWith(t.firstElementChild); }
+}
+document.addEventListener('click', e => {
+  if (LF.view !== 'sell') return;
+  const q = s => e.target.closest && e.target.closest(s);
+  const c = q('.fc[data-rid]'), bm = q('[data-sbm]'), pv = q('[data-sprev]'), del = q('[data-sdel]'), clr = q('[data-sclr]'), xp = q('[data-sx]');
+  if (c) {
+    e.preventDefault();
+    const id = c.dataset.rid, r = getR().find(x => x.id === id); if (!r) return;
+    if (LF.sel.has(id)) { LF.sel.delete(id); LF.smsg = ''; }
+    else if (isPureEmpty(r)) { LF.sel.add(id); LF.smsg = ''; }
+    else LF.smsg = 'Rack นี้มีผู้ใช้งาน/ถูกจองไว้แล้ว — เลือกได้เฉพาะ Rack ว่าง';
+    saveSel(); sellSync(c); sellRefresh(false);
+  } else if (bm) { LF.sbm = bm.dataset.sbm; ls.set('_sbm', LF.sbm); sellRefresh(true); }
+  else if (pv) { LF.sprev = !LF.sprev; ls.set('_sprev', LF.sprev ? '1' : '0'); sellRefresh(true); }
+  else if (del) { LF.sel.delete(del.dataset.sdel); saveSel(); sellRefresh(true); }
+  else if (clr) { LF.sel.clear(); LF.smsg = ''; saveSel(); sellRefresh(true); }
+  else if (xp) { sellExport(xp.dataset.sx); }
+});
+document.addEventListener('input', e => {
+  if (e.target && e.target.matches && e.target.matches('[data-sname]')) { LF.sname = e.target.value; ls.set('_sn', LF.sname); }
+});
+
 function lfPanel(c) {
+  if (LF.view === 'sell') return sellPanel(c);
   const rs = getR();
   if (LF.view === 'cust') {
     const allC = custList(), q = LF.custQ.trim().toLowerCase();
@@ -282,7 +600,8 @@ function modeBar(c) {
     '<a data-pm="n" class="' + (LF.view === 'n' ? 'on' : '') + '">ปกติ</a>' +
     '<a data-pm="p" class="' + (LF.view === 'p' ? 'on' : '') + '">⚡ ไฟฟ้า</a>' +
     '<a data-pm="cust" class="' + (LF.view === 'cust' ? 'on' : '') + '">🔍 ตำแหน่งลูกค้า</a>' +
-    '<a data-pm="empty" class="' + (LF.view === 'empty' ? 'on' : '') + '">🟩 Rack ว่าง</a></div>' + lfPanel(c);
+    '<a data-pm="empty" class="' + (LF.view === 'empty' ? 'on' : '') + '">🟩 Rack ว่าง</a>' +
+    '<a data-pm="sell" class="' + (LF.view === 'sell' ? 'on' : '') + '">🛒 เสนอขาย</a></div>' + lfPanel(c);
   if (P.mode && !ok) h += '<p class="pwr-note">กำลังโหลดข้อมูลไฟฟ้า… (ต้องมีสิทธิ์ดูไฟฟ้า และมีไฟล์ที่อัปโหลดแล้ว)</p>';
   if (on()) {
     h += '<div class="kpi pwr-kpi">' + [['กำลังรวม', s.kw, s.a], ['Co-location', s.grp.co.kw, s.grp.co.a], ['Cloud', s.grp.cl.kw, s.grp.cl.a], ['Network / Telecom', s.grp.nt.kw, s.grp.nt.a]]
@@ -316,6 +635,7 @@ function custCell(r, html) {
 /* ── ผังห้อง: ทุกช่องใช้โครงเดียวกัน  [ เลข Rack | kW ] ── */
 function cell(r, base) {
   const html = base(r);
+  if (!on() && LF.view === 'sell') return sellCell(r, html);
   if (!on() && LF.view === 'cust') return custCell(r, html);
   if (!on()) { const lc = lfClass(r); return lc ? html.replace(/^<(a|span) class="fc ([^"]*)"/, '<$1 class="fc $2' + lc + '"') : html; }
   const m = /^<(a|span) class="fc ([^"]*)"([^>]*)>/.exec(html); if (!m) return html;
