@@ -1,1072 +1,2060 @@
-<style id="power-hub-ux">
-/* ===== Layout ===== */
-body {
-  min-height: 100vh;
-  min-height: 100dvh;
-}
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Power Hub · IDC3</title>
 
-#app {
-  width: 100%;
-  max-width: 1120px;
-  padding-top: max(16px, env(safe-area-inset-top, 0px));
-  padding-right: max(14px, env(safe-area-inset-right, 0px));
-  padding-left: max(14px, env(safe-area-inset-left, 0px));
+<style>
+:root{
+  --bg:#07111e;
+  --panel:#0c1928;
+  --card:rgba(255,255,255,.045);
+  --card2:rgba(255,255,255,.075);
+  --line:rgba(255,255,255,.12);
+  --ink:#e8f4f6;
+  --mut:#9bafb9;
+  --p1:#09d1c7;
+  --p2:#8fa8ff;
+  --gr:#46dfb1;
+  --yl:#ffc857;
+  --rd:#ff8585;
+  --grbg:rgba(70,223,177,.10);
+  --ylbg:rgba(255,200,87,.10);
+  --rdbg:rgba(255,107,107,.11);
 }
-
-.top > *,
-.row > *,
-.two > *,
-.grid > *,
-.hero > *,
-.chk > div {
-  min-width: 0;
+*{box-sizing:border-box}
+html{
+  background:var(--bg);
+  -webkit-text-size-adjust:100%;
 }
-
-.two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+body{
+  margin:0;
+  min-height:100vh;
+  min-height:100dvh;
+  color:var(--ink);
+  background:
+    radial-gradient(70% 35% at 0 0,rgba(9,209,199,.08),transparent),
+    radial-gradient(60% 35% at 100% 0,rgba(143,168,255,.08),transparent),
+    var(--bg);
+  font:14px/1.55 "Noto Sans Thai","IBM Plex Sans Thai",system-ui,sans-serif;
 }
-
-.grid {
-  grid-template-columns:
-    repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+button,input,select{font:inherit}
+button,input,select,summary{-webkit-tap-highlight-color:transparent}
+button{
+  min-height:44px;
+  max-width:100%;
+  padding:9px 14px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:var(--card);
+  color:var(--ink);
+  cursor:pointer;
+  touch-action:manipulation;
 }
-
-.card,
-.drop,
-.warn,
-.err,
-.okb {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
+button:hover{background:var(--card2)}
+button:disabled{opacity:.48;cursor:default}
+button.pri{
+  background:var(--p1);
+  color:#032d2a;
+  border-color:transparent;
+  font-weight:700;
 }
-
-.card {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .15);
+button.small{padding:7px 11px;font-size:12px}
+button:focus-visible,input:focus-visible,
+select:focus-visible,summary:focus-visible,.scroll:focus-visible{
+  outline:2px solid var(--p1);
+  outline-offset:3px;
 }
-
-.hero {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  padding: 22px;
+input[type=search],select{
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  padding:9px 11px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--panel);
+  color:var(--ink);
 }
-
-h3::before {
-  flex-shrink: 0;
+input[type=file]{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  font-size:16px;
+  color:var(--mut);
 }
-
-button,
-.cmp-ctl select,
-.cmp-ctl input[type="search"] {
-  min-height: 44px;
+input[type=file]::file-selector-button{
+  min-height:44px;
+  margin-right:10px;
+  padding:8px 13px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--card2);
+  color:var(--ink);
+  font:inherit;
+  cursor:pointer;
 }
-
-button {
-  max-width: 100%;
+#app{
+  width:100%;
+  max-width:1100px;
+  margin:0 auto;
+  padding:
+    max(18px,env(safe-area-inset-top,0px))
+    max(16px,env(safe-area-inset-right,0px))
+    calc(38px + env(safe-area-inset-bottom,0px))
+    max(16px,env(safe-area-inset-left,0px));
 }
-
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-summary:focus-visible,
-.ux-file-label:focus-visible {
-  outline: 2px solid var(--p1);
-  outline-offset: 3px;
+h1,h2,h3,p{margin-top:0}
+h1{margin-bottom:0;font-size:22px;line-height:1.2}
+h2{font-size:16px;margin:24px 0 11px}
+h3{font-size:14px;margin-bottom:8px}
+p:last-child{margin-bottom:0}
+b,.num{font-variant-numeric:tabular-nums}
+.mut{color:var(--mut);font-size:12px}
+.grad{color:var(--p1)}
+.top,.row{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
 }
-
-/* ===== Header / navigation ===== */
-.ux-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.top{justify-content:space-between;flex-wrap:nowrap}
+.top>*,.row>*,.two>*,.grid>*,.hero>*{min-width:0}
+.between{justify-content:space-between}
+.brand{display:flex;align-items:center;gap:11px}
+.brand-icon{
+  display:grid;place-items:center;
+  width:42px;height:42px;flex-shrink:0;
+  border-radius:13px;
+  background:rgba(9,209,199,.1);
+  color:var(--p1);font-size:28px;
 }
-
-.ux-mark {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  background: rgba(9, 209, 199, .12);
-  color: var(--p1);
-  font-size: 22px;
+.brand .mut{margin-top:4px;font-size:11px}
+.tabs{
+  display:flex;gap:4px;
+  width:fit-content;max-width:100%;
+  margin:20px 0 16px;padding:4px;
+  border:1px solid var(--line);
+  border-radius:14px;background:var(--card);
 }
-
-.ux-brand h2 {
-  font-size: 21px;
-  line-height: 1.2;
+.tabs button{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  border-color:transparent;background:transparent;
 }
-
-.ux-brand .mut {
-  font-size: 11px;
-  margin-top: 3px;
+.tabs button.on{
+  background:rgba(9,209,199,.1);
+  border-color:rgba(9,209,199,.22);
+  color:var(--p1);
 }
-
-.ux-tabs {
-  display: flex;
-  width: fit-content;
-  gap: 4px;
+.count{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:20px;height:20px;padding:0 5px;
+  border-radius:7px;background:var(--rdbg);
+  color:var(--rd);font-size:11px;
 }
-
-.ux-tabs button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
+.dot{width:6px;height:6px;border-radius:50%;background:var(--yl)}
+.card{
+  min-width:0;max-width:100%;
+  margin:10px 0;padding:16px;
+  border:1px solid var(--line);border-radius:16px;
+  background:linear-gradient(150deg,rgba(255,255,255,.055),rgba(255,255,255,.025));
+  overflow-wrap:anywhere;
 }
-
-.ux-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 8px;
-  background: var(--rdbg);
-  color: var(--rd);
-  font-size: 11px;
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.two>.card{margin:0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.grid>.card{margin:0}
+.hero{display:grid;grid-template-columns:1fr 1.2fr;align-items:center;gap:24px;padding:22px}
+.big{font-size:46px;line-height:1.15;font-weight:700;letter-spacing:-1px}
+.big small{font-size:15px;font-weight:400;color:var(--mut);letter-spacing:0}
+.splitbar{display:flex;gap:3px;height:11px;border-radius:8px;overflow:hidden;background:var(--card2)}
+.splitbar i{display:block;height:100%}
+.split-label{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px}
+.split-label b{font-size:18px}
+.tag,.pill{
+  display:inline-flex;align-items:center;
+  max-width:100%;gap:5px;
+  padding:3px 8px;border-radius:7px;font-size:11px;line-height:1.5;
 }
-
-.ux-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--yl);
+.tag{font-weight:700;color:#061421}
+.tag.p1{background:var(--p1)}
+.tag.p2{background:var(--p2)}
+.tag.mdb{background:var(--yl)}
+.pill{border:1px solid var(--line);color:var(--mut)}
+.pill.gr{background:var(--grbg);color:var(--gr)}
+.pill.yl{background:var(--ylbg);color:var(--yl)}
+.pill.rd,.pill.bl{background:var(--rdbg);color:var(--rd)}
+.pill.bl{border-color:var(--rd);font-weight:700}
+.phase{border-top:3px solid var(--c)}
+.phase-value{display:flex;align-items:baseline;gap:7px;margin:16px 0}
+.phase-value b{font-size:38px;line-height:1.15;color:var(--c)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.tile{min-width:0;padding:10px 8px;border-radius:10px;background:rgba(0,0,0,.18);border:1px solid var(--line)}
+.tile b{display:block;font-size:18px;line-height:1.3}
+.tile span{font-size:11px;color:var(--mut)}
+.kpi b{display:block;font-size:27px;line-height:1.2;margin-bottom:4px}
+.kpi span{font-size:12px;color:var(--mut)}
+.warn,.err,.okb{
+  padding:11px 13px;margin:12px 0;
+  border:1px solid var(--line);border-radius:12px;
+  overflow-wrap:anywhere;
 }
-
-/* ===== Collapsible details ===== */
-.ux-details {
-  margin: 12px 0;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, .025);
-  overflow: hidden;
+.warn{background:var(--ylbg);border-color:rgba(255,200,87,.35)}
+.err{background:var(--rdbg);border-color:rgba(255,107,107,.35)}
+.okb{background:var(--grbg);border-color:rgba(70,223,177,.30)}
+.err b{color:var(--rd)}
+.empty{padding:25px 14px;text-align:center;color:var(--mut)}
+.empty b{display:block;color:var(--ink);margin-bottom:5px}
+details.fold{
+  margin:12px 0;border:1px solid var(--line);
+  border-radius:14px;background:rgba(255,255,255,.02);
 }
-
-.ux-details > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 48px;
-  padding: 12px 14px;
-  cursor: pointer;
-  list-style: none;
-  font-weight: 600;
+details.fold>summary{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  min-height:48px;padding:12px 14px;
+  list-style:none;cursor:pointer;font-weight:600;
 }
-
-.ux-details > summary::-webkit-details-marker {
-  display: none;
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary:after{content:"+";font-size:21px;color:var(--mut)}
+details.fold[open]>summary:after{content:"−"}
+.fold-body{padding:0 13px 13px;min-width:0}
+.fold-body>.card:first-child{margin-top:0}
+.bar{height:8px;min-width:60px;overflow:hidden;border-radius:7px;background:var(--card2)}
+.bar i{display:block;height:100%;border-radius:7px}
+.capbar{margin:12px 0 10px}
+.cap-title{font-weight:600}
+.scroll{
+  width:100%;min-width:0;max-width:100%;
+  overflow-x:auto;-webkit-overflow-scrolling:touch;
 }
-
-.ux-details > summary::after {
-  content: "+";
-  color: var(--mut);
-  font-size: 20px;
+table{width:100%;min-width:610px;border-collapse:collapse;font-size:13px}
+th,td{padding:11px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:11px;color:var(--mut);font-weight:500;white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.name{min-width:130px;max-width:240px;overflow-wrap:anywhere}
+tr:last-child td{border-bottom:0}
+.diff-up{color:var(--yl);font-weight:700}
+.diff-crit{color:var(--rd);font-weight:700}
+.diff-dn{color:#79b5ff;font-weight:700}
+.controls{
+  display:grid;
+  grid-template-columns:minmax(200px,1.5fr) 1fr 1fr minmax(180px,1.3fr);
+  gap:8px;margin-bottom:12px;
 }
-
-.ux-details[open] > summary::after {
-  content: "−";
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0;padding:0;list-style:none}
+.steps li{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px;color:var(--mut)}
+.steps b{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:var(--card2)}
+.steps .active{color:var(--ink);border-color:rgba(9,209,199,.4);background:rgba(9,209,199,.07)}
+.steps .active b{background:var(--p1);color:#052c29}
+.drop{padding:24px 16px;text-align:center;border:2px dashed var(--line);border-radius:16px;margin:12px 0}
+.drop.hov{border-color:var(--p1);background:rgba(9,209,199,.07)}
+.drop input{margin-top:15px}
+.chk{display:flex;align-items:flex-start;gap:8px;padding:6px 0;font-size:13px}
+.chk>div{min-width:0;overflow-wrap:anywhere}
+.chk .m{width:18px;flex-shrink:0}
+.chk.ok .m{color:var(--gr)}
+.chk.no .m{color:var(--rd)}
+.chk.opt .m{color:var(--mut)}
+ul.messages{margin:6px 0 0;padding-left:20px}
+ul.messages li{margin:3px 0}
+#trend{display:block;width:100%;height:auto;aspect-ratio:640/230;touch-action:pan-y;cursor:crosshair}
+svg text{fill:var(--mut);font-size:11px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:9px;color:var(--mut);font-size:12px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.hint{font-size:11px;color:var(--mut);margin-top:8px}
+#tip{
+  position:fixed;z-index:80;pointer-events:none;
+  max-width:min(280px,calc(100vw - 16px));
+  padding:10px 12px;border:1px solid var(--line);border-radius:11px;
+  background:#0b1929;color:var(--ink);font-size:12px;
+  box-shadow:0 10px 30px rgba(0,0,0,.4);
 }
-
-.ux-details-body {
-  padding: 0 12px 12px;
+#tip[hidden]{display:none}
+.file-note{margin:8px 0 12px}
+.loading{padding:32px;text-align:center;color:var(--mut)}
+.mobile-hint{display:none}
+@media(hover:hover){
+  tbody tr:hover td{background:rgba(255,255,255,.025)}
 }
-
-.ux-details .two {
-  gap: 10px;
+@media(max-width:800px){
+  .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-
-/* ===== Upload steps ===== */
-.ux-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 0;
-  margin: 12px 0 16px;
-  list-style: none;
+@media(max-width:720px){
+  .two,.hero{grid-template-columns:minmax(0,1fr)}
+  .hero{gap:18px}
 }
-
-.ux-step {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  padding: 10px;
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--mut);
-  font-size: 13px;
-}
-
-.ux-step b {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, .07);
-  font-size: 12px;
-}
-
-.ux-step.active {
-  background: rgba(9, 209, 199, .1);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px rgba(9, 209, 199, .3);
-}
-
-.ux-step.active b {
-  background: var(--p1);
-  color: #04201d;
-}
-
-input[type="file"] {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  font: inherit;
-  font-size: 16px;
-  color: var(--mut);
-}
-
-input[type="file"]::file-selector-button {
-  min-height: 44px;
-  padding: 8px 14px;
-  margin-right: 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--card2);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-}
-
-.ux-file-label {
-  display: inline-flex !important;
-  align-items: center;
-  min-height: 44px;
-  cursor: pointer;
-}
-
-/* ===== Controls / chart / table ===== */
-.cmp-ctl select,
-.cmp-ctl input[type="search"] {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.cmp-ctl select option {
-  color: var(--ink);
-  background: var(--bg);
-}
-
-.scroll,
-.card.scroll {
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-.scroll table {
-  min-width: 620px;
-}
-
-#trend {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 640 / 230;
-}
-
-#tip {
-  max-width: min(270px, calc(100vw - 16px));
-}
-
-.ux-table-hint {
-  display: none;
-}
-
-/* ===== Tablet ===== */
-@media (max-width: 760px) {
-  .two,
-  .hero {
-    grid-template-columns: minmax(0, 1fr);
+@media(max-width:600px){
+  #app{
+    padding-top:max(12px,env(safe-area-inset-top,0px));
+    padding-left:max(12px,env(safe-area-inset-left,0px));
+    padding-right:max(12px,env(safe-area-inset-right,0px));
+    padding-bottom:calc(104px + env(safe-area-inset-bottom,0px));
   }
-
-  .hero {
-    gap: 16px;
-  }
-}
-
-/* ===== Mobile ===== */
-@media (max-width: 600px) {
-  body {
-    background-attachment: scroll;
-  }
-
-  #app {
-    padding-top: max(12px, env(safe-area-inset-top, 0px));
-    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .top {
-    flex-wrap: nowrap;
-    align-items: center;
-  }
-
-  .top > :first-child {
-    flex: 1;
-  }
-
-  .top > button {
-    flex-shrink: 0;
-    font-size: 12px;
-    padding-inline: 10px;
-  }
-
-  .ux-brand h2 {
-    font-size: 20px;
-  }
-
-  /* เมนูมือถือ — ใช้ปุ่มและ event เดิม */
-  .ux-tabs {
-    position: fixed;
-    z-index: 50;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    width: 100%;
-    max-width: none;
-    margin: 0;
+  h1{font-size:20px}
+  h2{font-size:15px;margin-top:22px}
+  .brand-icon{width:36px;height:36px;font-size:24px}
+  .top>button{font-size:12px;flex-shrink:0;padding:8px 10px}
+  .tabs{
+    position:fixed;z-index:50;bottom:0;left:0;right:0;
+    width:100%;max-width:none;margin:0;
     padding:
       8px
-      max(10px, env(safe-area-inset-right, 0px))
-      calc(8px + env(safe-area-inset-bottom, 0px))
-      max(10px, env(safe-area-inset-left, 0px));
-    border: 0;
-    border-top: 1px solid var(--line);
-    border-radius: 18px 18px 0 0;
-    background: rgba(7, 17, 30, .97);
-    box-shadow: 0 -8px 24px rgba(0, 0, 0, .22);
+      max(10px,env(safe-area-inset-right,0px))
+      calc(8px + env(safe-area-inset-bottom,0px))
+      max(10px,env(safe-area-inset-left,0px));
+    border:0;border-top:1px solid var(--line);
+    border-radius:17px 17px 0 0;
+    background:#0a1725;
+    box-shadow:0 -8px 24px rgba(0,0,0,.22);
   }
-
-  .ux-tabs button {
-    flex: 1 1 0;
-    min-height: 46px;
-    padding: 8px 4px;
-    font-size: 13px;
-  }
-
-  .ux-tabs button.on {
-    color: var(--p1);
-    background: rgba(9, 209, 199, .1);
-    border-color: rgba(9, 209, 199, .2);
-    box-shadow: none;
-  }
-
-  .card {
-    padding: 13px;
-    border-radius: 15px;
-  }
-
-  .hero {
-    margin-top: 16px;
-    padding: 18px;
-  }
-
-  .hero .big {
-    font-size: clamp(28px, 8.5vw, 38px);
-  }
-
-  .pk {
-    flex-wrap: wrap;
-  }
-
-  .pk b {
-    font-size: clamp(28px, 8vw, 34px);
-  }
-
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .kpi b {
-    font-size: 24px;
-  }
-
-  .tiles,
-  .cap .cg {
-    gap: 6px;
-  }
-
-  .tile,
-  .cap .cg > div {
-    padding: 8px 6px;
-  }
-
-  .tile b,
-  .cap .cg b {
-    font-size: clamp(14px, 3.8vw, 18px);
-  }
-
-  .tile span,
-  .cap .cg span {
-    font-size: 11px;
-  }
-
-  .cmp-ctl {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .cmp-ctl select,
-  .cmp-ctl input[type="search"] {
-    width: 100%;
-    font-size: 16px;
-  }
-
-  .cmp-ctl [data-cmp="preset"],
-  .cmp-ctl [data-cmpq] {
-    grid-column: 1 / -1;
-  }
-
-  .ux-step {
-    padding: 8px 6px;
-    gap: 5px;
-    font-size: 12px;
-  }
-
-  /* ตารางบนมือถือเป็นการ์ด โดยเก็บข้อมูลครบ */
-  .scroll:has(> .ux-table) {
-    overflow: visible;
-  }
-
-  .ux-table,
-  .ux-table tbody {
-    display: block;
-    width: 100%;
-    min-width: 0 !important;
-  }
-
-  .ux-table .ux-table-head {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .ux-table tr:not(.ux-table-head) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin: 10px 0;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: rgba(0, 0, 0, .14);
-  }
-
-  .ux-table td,
-  .ux-table td.n {
-    display: block;
-    min-width: 0;
-    max-width: none;
-    padding: 0;
-    border: 0;
-    text-align: left;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .ux-table td::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 3px;
-    color: var(--mut);
-    font-size: 11px;
-    font-weight: 400;
-  }
-
-  .ux-table td[data-label=""]::before {
-    display: none;
-  }
-
-  .ux-table td.ux-wide {
-    grid-column: 1 / -1;
-  }
-
-  .ux-table .pill {
-    max-width: 100%;
-    white-space: normal;
-  }
-
-  .ux-table-hint {
-    display: block;
-    margin: 6px 0;
-    color: var(--mut);
-    font-size: 11px;
-  }
+  .tabs button{flex:1 1 0;padding:9px 4px;min-width:0;font-size:13px}
+  main{margin-top:17px}
+  .card{padding:13px;border-radius:14px}
+  .hero{padding:18px}
+  .big{font-size:clamp(28px,8.5vw,39px)}
+  .phase-value b{font-size:34px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tile{padding:9px 6px}
+  .tile b{font-size:clamp(14px,3.8vw,18px)}
+  .tile span{font-size:10.5px}
+  input[type=search],select{font-size:16px}
+  .controls [data-cmp=preset],.controls [data-cmpq]{grid-column:1/-1}
+  .steps li{padding:8px 6px;gap:5px;font-size:12px}
+  .steps b{width:22px;height:22px;flex-shrink:0}
+  .mobile-hint{display:block;font-size:11px;color:var(--mut);margin-bottom:7px}
+  .drop{padding:20px 12px}
 }
-
-@media (max-width: 380px) {
-  .tiles,
-  .cap .cg {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .tile,
-  .cap .cg > div {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 10px;
-  }
-
-  .tile b,
-  .cap .cg b {
-    font-size: 18px;
-  }
-
-  .tile span,
-  .cap .cg span {
-    text-align: right;
-  }
-
-  .ux-step {
-    flex-direction: column;
-    text-align: center;
-  }
-
-  .cmp-ctl {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@media(max-width:370px){
+  .tiles{grid-template-columns:minmax(0,1fr)}
+  .tile{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 10px}
+  .tile b{font-size:18px}
+  .tile span{text-align:right}
+  .steps li{flex-direction:column;text-align:center}
+  .controls{grid-template-columns:minmax(0,1fr)}
 }
-
-@media (prefers-reduced-motion: reduce) {
-  #app *,
-  #tip {
-    animation: none !important;
-    transition: none !important;
-  }
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
 }
 </style>
+</head>
+
+<body>
+<div id="app">
+  <div class="card loading">กำลังเปิด Power Hub…</div>
+</div>
+<div id="tip" hidden></div>
 
 <script>
-/*
- * Power Hub UX patch
- * วางหลัง script เดิม ก่อน </body>
- * แก้เฉพาะการแสดงผล ไม่แก้ API / การคำนวณ / การบันทึก
- */
-(() => {
-  'use strict';
+'use strict';
 
-  const UI = {
-    tab: null,
-    details: new Map()
+/* ==================== Helpers / State ==================== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
+
+const fmt=(x,d=1)=>x==null||isNaN(x)
+  ?'–'
+  :Number(x).toLocaleString('en-US',{
+    minimumFractionDigits:d,maximumFractionDigits:d
+  });
+
+const thTs=ts=>{
+  const m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(ts||'');
+  return m?m[3]+'/'+m[2]+'/'+m[1]+' '+m[4]:'–';
+};
+const dateLabel=s=>{
+  const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');
+  return m?m[3]+'/'+m[2]+'/'+m[1]:'–';
+};
+const COL={1:'#09D1C7',2:'#8FA8FF'};
+const G={1:'',2:'',m:''};
+
+const S={
+  tab:'sum',d:{1:null,2:null},err:{1:'',2:''},
+  hist:{1:null,2:null},histErr:{1:'',2:''},
+  mdb:{1:null,2:null},mdbErr:'',rk:null,cols:null,
+  busy:false,ok:'',fatal:'',me:{1:null,2:null},
+  prevCsv:{1:null,2:null},prevDbg:{1:null,2:null},
+  sheetCmp:{
+    baseline:{1:null,2:null},today:{1:null,2:null},
+    loaded:false,syncing:false,err:''
+  },
+  cmp:{phase:'all',dir:'all',preset:'norm',q:'',err:'',busy:false}
+};
+const U={
+  p1:null,p2:{},mdb:{},unk:[],dry:{},res:{},
+  busy:false,reading:false,err:''
+};
+const UI={folds:{},lastTab:null};
+const P2TAGS=[
+  ['cur|A','กระแส · A'],['cur|B','กระแส · B'],
+  ['kw|A','kW · A'],['kw|B','kW · B'],
+  ['kwh|A','kWh · A'],['kwh|B','kWh · B']
+];
+const PRESETS={
+  norm:{label:'ปกติ · ±2 A / ≥25%',minA:2,minPct:25},
+  fine:{label:'ละเอียด · ±1 A / ≥15%',minA:1,minPct:15},
+  crit:{label:'เข้ม · ±4 A / ≥40%',minA:4,minPct:40},
+  all:{label:'เปลี่ยน ≥0.5 A',minA:.5,minPct:0}
+};
+const DES_A=14.4,DES_KW=2,YL_KW=2.75,RD_KW=3.3;
+const DESIGN={
+  1:{it:1833.6,fac:1012},
+  2:{it:1793.6,fac:1027.7}
+};
+
+function fold(id,title,content,open=false){
+  const expanded=Object.prototype.hasOwnProperty.call(UI.folds,id)
+    ?UI.folds[id]:open;
+  return '<details class="fold" data-fold="'+esc(id)+'"'+
+    (expanded?' open':'')+'><summary>'+esc(title)+'</summary>'+
+    '<div class="fold-body">'+content+'</div></details>';
+}
+function notice(type,text){
+  return '<div class="'+type+'"'+
+    (type==='err'?' role="alert"':' role="status"')+'>'+text+'</div>';
+}
+function tableBox(content){
+  return '<div class="mobile-hint">เลื่อนตารางเพื่อดูข้อมูลทั้งหมด →</div>'+
+    '<div class="scroll" tabindex="0" aria-label="ตารางข้อมูล เลื่อนแนวนอนได้">'+
+    content+'</div>';
+}
+function messages(items){
+  return '<ul class="messages">'+items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
+}
+function isLate(p){
+  if(!p)return false;
+  const now=new Date(Date.now()+7*36e5);
+  return String(p.ts).slice(0,10)<now.toISOString().slice(0,10)
+    &&now.getUTCHours()>=8;
+}
+
+/* ==================== CSV / MDB ==================== */
+const addDay=(d,n)=>new Date(
+  Date.parse(d+'T00:00:00Z')+n*864e5
+).toISOString().slice(0,10);
+
+const MDB_RULES={
+  1:{
+    sig:/^AMCP\.PDU-1A#Real Energy#kWh$/,nT:3,nI:8,
+    tot:/^MDB\.MDB-(1|2|R)#Real Energy#kWh$/,
+    totkw:/^MDB\.MDB-(1|2|R)#Real Power#kW$/,
+    it:/^AMCP\.PDU-[12][A-D]#Real Energy#kWh$/,
+    itkw:/^AMCP\.PDU-[12][A-D]#Real Power#kW$/
+  },
+  2:{
+    sig:/^DC\.DC2-1-RPP1-A1#Real Energy Into the Load#kWh$/,nT:3,nI:16,
+    tot:/^Utility\.UT2-2-MDB-(1|2|R)_1#Real Energy Into the Load#kWh$/,
+    totkw:/^Utility\.UT2-2-MDB-(1|2|R)_1#Real Power#kW$/,
+    it:/^DC\.DC2-1-RPP[12]-[AB][1-4]#Real Energy Into the Load#kWh$/,
+    itkw:/^DC\.DC2-1-RPP[12]-[AB][1-4]#Real Power#kW$/
+  }
+};
+
+function parseCsv(text){
+  const rows=[];let row=[],cell='',q=false;
+  text=String(text).replace(/^\uFEFF/,'');
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'){
+        if(text[i+1]==='"'){cell+='"';i++}
+        else q=false;
+      }else cell+=c;
+    }else if(c==='"')q=true;
+    else if(c===','){row.push(cell);cell=''}
+    else if(c==='\n'||c==='\r'){
+      if(c==='\r'&&text[i+1]==='\n')i++;
+      row.push(cell);cell='';
+      if(row.some(x=>x!==''))rows.push(row);
+      row=[];
+    }else cell+=c;
+  }
+  row.push(cell);
+  if(row.some(x=>x!==''))rows.push(row);
+  return rows;
+}
+function fixNeg(text){
+  let n=0;
+  text=String(text)
+    .replace(
+      /(^|,)-(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?=,|\r|\n|$)/gm,
+      (m,a,b)=>{n++;return a+b}
+    )
+    .replace(
+      /(^|,)"-(\d[\d,]*(?:\.\d+)?)"(?=,|\r|\n|$)/gm,
+      (m,a,b)=>{n++;return a+'"'+b+'"'}
+    );
+  return{text,n};
+}
+function parseTs(s){
+  s=String(s||'').trim();
+  let m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?/.exec(s);
+  let y,mo,d,h,mi,se;
+  if(m){
+    [y,mo,d,h,mi,se]=[m[1],m[2],m[3],+m[4],+m[5],+(m[6]||0)];
+  }else{
+    m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s);
+    if(!m)return null;
+    [d,mo,y,h,mi,se]=[
+      m[1].padStart(2,'0'),m[2].padStart(2,'0'),m[3],
+      +m[4],+m[5],+(m[6]||0)
+    ];
+  }
+  let min=h*60+mi+(se>=30?1:0),date=y+'-'+mo+'-'+d;
+  if(min>=1440){min-=1440;date=addDay(date,1)}
+  return{date,min};
+}
+function normalizeTs(s){
+  const p=parseTs(s);
+  return p?p.date+' '+String(Math.floor(p.min/60)).padStart(2,'0')+
+    ':'+String(p.min%60).padStart(2,'0')+':00':'';
+}
+function detectPhase(headers){
+  for(const p of [1,2]){
+    if(headers.some(h=>MDB_RULES[p].sig.test(h)))return p;
+  }
+  return 0;
+}
+function readMdbCsv(text){
+  const out={phase:0,rows:[],errors:[],warnings:[]};
+  const t=parseCsv(text);
+  if(t.length<2){
+    out.errors.push('ไฟล์ไม่มีข้อมูล');
+    return out;
+  }
+  const H=t[0].map(h=>h.trim());
+  out.phase=detectPhase(H);
+  if(!out.phase){
+    out.errors.push('ไม่พบคอลัมน์ MDB ของ Phase 1/2');
+    return out;
+  }
+  const R=MDB_RULES[out.phase];
+  const idx=re=>H.map((h,i)=>re.test(h)?i:-1).filter(i=>i>=0);
+  const T=idx(R.tot),I=idx(R.it),TK=idx(R.totkw),IK=idx(R.itkw);
+  const ti=H.findIndex(h=>/^timestamp$/i.test(h));
+
+  if(ti<0)out.errors.push('ไม่พบ Timestamp');
+  if(T.length!==R.nT)out.errors.push('MDB kWh ต้องมี '+R.nT+' คอลัมน์ แต่พบ '+T.length);
+  if(I.length!==R.nI)out.errors.push('IT kWh ต้องมี '+R.nI+' คอลัมน์ แต่พบ '+I.length);
+  if(out.errors.length)return out;
+
+  let flips=0;
+  const sum=(r,ix)=>{
+    let s=0;
+    for(const i of ix){
+      let v=parseFloat(String(r[i]).replace(/,/g,''));
+      if(!isFinite(v))return null;
+      if(v<0){v=-v;flips++}
+      s+=v;
+    }
+    return s;
   };
 
-  const originalPaint = paint;
-
-  /* ===== Header ที่กระชับ ===== */
-  head = function () {
-    const phases = [nm(1), nm(2)];
-    const late = phases.some(
-      p => p && !p.empty && (p.stale || isLate(p))
-    );
-    const count = computeAnomalies(S.cmp.preset).list.length;
-
-    const tab = (id, text, badge = '') =>
-      '<button type="button" data-tab="' + id + '"' +
-      ' class="' + (S.tab === id ? 'on' : '') + '"' +
-      (S.tab === id ? ' aria-current="page"' : '') +
-      '>' + text + badge + '</button>';
-
-    return `
-      <div class="top">
-        <div class="ux-brand">
-          <span class="ux-mark" aria-hidden="true">ϟ</span>
-          <div>
-            <h2>Power <span class="grad">Hub</span></h2>
-            <div class="mut">Phase 1 + 2</div>
-          </div>
-        </div>
-        <button type="button" data-a="reload"
-          ${S.busy ? 'disabled' : ''}
-          aria-label="รีเฟรชข้อมูล">
-          ${S.busy ? 'กำลังโหลด…' : '↻ รีเฟรช'}
-        </button>
-      </div>
-
-      <nav class="tabs ux-tabs" aria-label="เมนูหลัก">
-        ${tab('sum', 'ภาพรวม')}
-        ${tab(
-          'cmp',
-          'เปรียบเทียบ',
-          count
-            ? '<span class="ux-count" aria-label="' +
-              count + ' รายการ">' + count + '</span>'
-            : ''
-        )}
-        ${tab(
-          'up',
-          'อัปโหลด',
-          late
-            ? '<span class="ux-dot" role="img" ' +
-              'aria-label="รอข้อมูลใหม่"></span>'
-            : ''
-        )}
-      </nav>
-
-      ${S.ok ? '<div class="okb" role="status">บันทึกแล้ว</div>' : ''}
-    `;
-  };
-
-  /* ===== เปลี่ยนข้อความ โดยไม่เปลี่ยนค่าหรือการทำงาน ===== */
-  const wording = new Map([
-    ['แยกตามเฟส', 'โหลดแต่ละเฟส'],
-    ['Rack ใช้ไฟสูงสุด 5 อันดับ', 'Rack ใช้ไฟสูงสุด'],
-    ['⚡ กระแสเปลี่ยนผิดปกติ (วันนี้ vs เมื่อวาน)', 'โหลดที่ควรตรวจสอบ'],
-    ['แนวโน้ม kW รายวัน (30 วันล่าสุด)', 'แนวโน้ม 30 วัน'],
-    ['ยังไม่มีข้อมูลเมื่อวานสำหรับเปรียบเทียบ', 'ยังไม่มีข้อมูลเทียบ'],
-    ['เทียบไฟล์เมื่อวาน →', 'เลือกข้อมูลเทียบ'],
-    ['รายละเอียด →', 'ดูรายละเอียด'],
-    ['ดูทั้งหมด / ตั้งค่า →', 'ดูทั้งหมด'],
-    ['เปิดดู →', 'ดูเฟส →'],
-    ['Rack ผิดปกติที่พบ', 'ควรตรวจสอบ'],
-    ['กระแสพุ่งสูง / เปิดใหม่ ↑', 'โหลดเพิ่ม'],
-    ['กระแสลดฮวบ / ดับ ↓', 'โหลดลด'],
-    ['เหลือ 0 A (โหลดหาย)', 'โหลดหาย'],
-    ['กระแสพุ่งสูง', 'โหลดเพิ่ม'],
-    ['กระแสลดฮวบ', 'โหลดลด'],
-    ['เปิดโหลดใหม่', 'โหลดใหม่'],
-    ['แปลงค่าติดลบเป็นบวกแล้ว', 'ปรับค่าติดลบแล้ว'],
-    ['เลื่อนเมาส์ / แตะบนกราฟเพื่อดูค่าแต่ละวัน', 'แตะกราฟเพื่อดูค่า'],
-    ['✓ ไม่พบ Rack ที่กระแสเปลี่ยนแปลงผิดปกติตามเงื่อนไขที่เลือก',
-      'ไม่พบรายการตามเงื่อนไขที่เลือก']
-  ]);
-
-  function compactText(root) {
-    const walker = document.createTreeWalker(
-      root,
-      NodeFilter.SHOW_TEXT
-    );
-
-    const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-
-    nodes.forEach(node => {
-      const key = node.nodeValue.trim();
-      if (wording.has(key)) {
-        node.nodeValue = wording.get(key);
-      }
+  t.slice(1).forEach((r,n)=>{
+    const p=parseTs(r[ti]);
+    if(!p){
+      out.warnings.push('แถว '+(n+2)+': อ่าน Timestamp ไม่ได้');
+      return;
+    }
+    const total=sum(r,T),it=sum(r,I);
+    if(total==null||it==null){
+      out.warnings.push('แถว '+(n+2)+': ค่า kWh ไม่ครบ');
+      return;
+    }
+    if(Math.abs(p.min-420)>10){
+      out.warnings.push(p.date+': เวลาไม่ใช่รอบ 07:00');
+    }
+    const tk=TK.length?sum(r,TK):null;
+    const ik=IK.length?sum(r,IK):null;
+    out.rows.push({
+      date:p.date,phase:out.phase,
+      total_kwh:total,it_kwh:it,
+      total_kw:tk==null?null:Math.round(tk*100)/100,
+      it_kw:ik==null?null:Math.round(ik*100)/100,
+      ts:normalizeTs(r[ti])
     });
+  });
 
-    root.querySelectorAll('h3').forEach(h => {
-      if (h.textContent.includes('Capacity IT Load')) {
-        h.textContent = 'กำลังไฟและความจุ';
-      }
-    });
+  if(flips)out.warnings.unshift('แปลงค่าติดลบเป็นบวก '+flips+' ค่า');
+  out.flipped=flips;
+  if(!out.rows.length)out.errors.push('ไม่มีแถวที่ใช้ได้');
+  return out;
+}
 
-    root.querySelectorAll('[data-cmpq]').forEach(input => {
-      input.placeholder = 'ค้นหา Rack / ลูกค้า';
-      input.setAttribute('aria-label', 'ค้นหา Rack หรือชื่อลูกค้า');
-    });
+const heads=t=>String(t).split(/\r?\n/)
+  .filter(l=>l.replace(/[,\s"]/g,'')!=='').slice(0,2);
 
-    const labels = {
-      preset: 'เกณฑ์เปรียบเทียบ',
-      phase: 'เลือกเฟส',
-      dir: 'ทิศทางการเปลี่ยนแปลง'
+let zipPromise=null;
+function loadJSZip(){
+  if(window.JSZip)return Promise.resolve();
+  if(zipPromise)return zipPromise;
+  zipPromise=new Promise((resolve,reject)=>{
+    const sc=document.createElement('script');
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    sc.onload=resolve;
+    sc.onerror=()=>{
+      zipPromise=null;
+      sc.remove();
+      reject(new Error('โหลดตัวอ่าน ZIP ไม่ได้ กรุณาเลือก CSV แทน'));
     };
-
-    root.querySelectorAll('[data-cmp]').forEach(select => {
-      select.setAttribute('aria-label', labels[select.dataset.cmp]);
-    });
-  }
-
-  /* ===== Details พร้อมจำสถานะเปิด/ปิด ===== */
-  function makeDetails(key, title, content, defaultOpen = false) {
-    const details = document.createElement('details');
-    details.className = 'ux-details';
-    details.dataset.uxDetail = key;
-    details.open = UI.details.has(key)
-      ? UI.details.get(key)
-      : defaultOpen;
-
-    const summary = document.createElement('summary');
-    summary.textContent = title;
-
-    const body = document.createElement('div');
-    body.className = 'ux-details-body';
-    body.append(content);
-
-    details.append(summary, body);
-
-    details.addEventListener('toggle', () => {
-      if (details.isConnected) {
-        UI.details.set(key, details.open);
-      }
-    });
-
-    return details;
-  }
-
-  function collapseCapacity(root) {
-    if (S.tab !== 'sum') return;
-
-    const heading = Array.from(root.querySelectorAll('h3'))
-      .find(h => h.textContent === 'กำลังไฟและความจุ');
-
-    const block = heading && heading.nextElementSibling;
-    if (!block || !block.classList.contains('two')) return;
-
-    const anchor = document.createComment('capacity');
-    heading.before(anchor);
-
-    const details = makeDetails(
-      'capacity',
-      'กำลังไฟและความจุ',
-      block,
-      !window.matchMedia('(max-width: 600px)').matches
-    );
-
-    heading.remove();
-    anchor.replaceWith(details);
-  }
-
-  /* ===== ตาราง: เพิ่มชื่อช่องสำหรับการ์ดมือถือ ===== */
-  function enhanceTables(root) {
-    root.querySelectorAll('.scroll table').forEach(table => {
-      const rows = Array.from(table.rows);
-      const header = rows.find(row => row.querySelector('th'));
-      if (!header) return;
-
-      const labels = Array.from(header.cells).map(cell =>
-        cell.textContent.trim()
-      );
-
-      table.classList.add('ux-table');
-      table.setAttribute('role', 'table');
-      header.classList.add('ux-table-head');
-
-      Array.from(header.cells).forEach(cell => {
-        cell.setAttribute('scope', 'col');
-        cell.setAttribute('role', 'columnheader');
-      });
-
-      rows.forEach(row => {
-        row.setAttribute('role', 'row');
-        if (row === header) return;
-
-        Array.from(row.cells).forEach((cell, index) => {
-          const label = labels[index] || '';
-          cell.dataset.label = label;
-          cell.setAttribute('role', 'cell');
-
-          if (
-            label === 'สถานะ' ||
-            cell.querySelector('.bar')
-          ) {
-            cell.classList.add('ux-wide');
-          }
-        });
-      });
-    });
-  }
-
-  /* ===== หน้าสรุป ===== */
-  function compactSummary(root) {
-    if (S.tab !== 'sum') return;
-
-    const compareButton = root.querySelector(
-      '.card [data-tab="cmp"]'
-    );
-
-    if (compareButton) {
-      const card = compareButton.closest('.card');
-      const title = card.querySelector('b');
-
-      if (title && title.textContent === 'ยังไม่มีข้อมูลเทียบ') {
-        const description = title.nextElementSibling;
-        if (description && description.classList.contains('mut')) {
-          description.textContent = 'เลือกไฟล์เดิมเพื่อเริ่มเปรียบเทียบ';
+    document.head.appendChild(sc);
+  });
+  return zipPromise;
+}
+async function readFiles(list){
+  const raw=[];
+  for(const f of Array.from(list)){
+    if(/\.zip$/i.test(f.name)){
+      await loadJSZip();
+      const z=await window.JSZip.loadAsync(f);
+      for(const e of Object.values(z.files)){
+        if(!e.dir&&/\.csv$/i.test(e.name)){
+          raw.push({
+            name:e.name.split('/').pop(),
+            text:await e.async('string')
+          });
         }
       }
-    }
-
-    root.querySelectorAll('.okb .row > span').forEach(span => {
-      if (span.textContent.includes('ไม่พบ Rack')) {
-        span.textContent = 'ไม่พบรายการเกินเกณฑ์ที่เลือก';
-      }
-    });
-  }
-
-  /* ===== อัปโหลด: ขั้นตอนสั้น + รายชื่อไฟล์พับได้ ===== */
-  function enhanceUpload(root) {
-    if (S.tab !== 'up') return;
-
-    const drop = root.querySelector('[data-drop]');
-    if (!drop) return;
-
-    const paragraphs = drop.querySelectorAll('p');
-    if (paragraphs[0]) {
-      paragraphs[0].innerHTML = '<b>เลือกไฟล์ไฟฟ้า</b>';
-    }
-
-    if (paragraphs[1]) {
-      paragraphs[1].textContent = 'CSV / ZIP · เลือกพร้อมกันได้หลายไฟล์';
-    }
-
-    const hasFiles =
-      !!U.p1 ||
-      Object.keys(U.p2).length > 0 ||
-      Object.keys(U.mdb).length > 0;
-
-    const ready = plan().some(n =>
-      U.dry[n] && U.dry[n].s && !U.dry[n].err
-    );
-
-    const current = ready ? 2 : hasFiles ? 1 : 0;
-    const steps = document.createElement('ol');
-    steps.className = 'ux-steps';
-    steps.setAttribute('aria-label', 'ขั้นตอนอัปโหลด');
-
-    ['เลือกไฟล์', 'ตรวจสอบ', 'บันทึก'].forEach((label, index) => {
-      const item = document.createElement('li');
-      item.className = 'ux-step' + (index === current ? ' active' : '');
-
-      if (index === current) {
-        item.setAttribute('aria-current', 'step');
-      }
-
-      item.innerHTML = '<b>' + (index + 1) + '</b><span>' +
-        label + '</span>';
-      steps.append(item);
-    });
-
-    drop.before(steps);
-
-    const phaseGrid = Array.from(root.children).find(el =>
-      el.classList.contains('two') &&
-      el.querySelector('.chk')
-    );
-
-    if (phaseGrid) {
-      const count = P2TAGS.filter(([key]) => U.p2[key]).length;
-      const label =
-        'ไฟล์ที่เลือก · P1 ' + (U.p1 ? '1/1' : '0/1') +
-        ' · P2 ' + count + '/6';
-
-      const anchor = document.createComment('files');
-      phaseGrid.before(anchor);
-
-      const missing =
-        (Object.keys(U.p2).length > 0 && count < 6);
-
-      anchor.replaceWith(
-        makeDetails('upload-files', label, phaseGrid, missing)
-      );
-    }
-
-    const dryButton = root.querySelector('[data-a="dry"]');
-    if (dryButton && !U.busy) {
-      dryButton.textContent = 'ตรวจสอบไฟล์';
-    }
-
-    const saveButton = root.querySelector('[data-a="save"]');
-    if (saveButton && !U.busy) {
-      const hasProblem = plan().some(n =>
-        U.dry[n] &&
-        U.dry[n].s &&
-        !U.dry[n].err &&
-        !(U.res[n] && U.res[n].ok) &&
-        (U.dry[n].s.problems || []).length
-      );
-
-      saveButton.textContent = hasProblem
-        ? 'ยืนยันบันทึกแม้พบปัญหา'
-        : 'บันทึกข้อมูล';
-    }
-
-    /*
-     * คงคำเตือนและข้อผิดพลาดไว้ทั้งหมด
-     * ไม่ซ่อนข้อความยืนยันข้อมูลคนละวันหรือการบันทึกทับ
-     */
-  }
-
-  /* ===== เปรียบเทียบ: ลดข้อความ / แสดงสถานะตามข้อมูลจริง ===== */
-  function enhanceCompare(root) {
-    if (S.tab !== 'cmp') return;
-
-    root.querySelectorAll('.ph').forEach(card => {
-      const title = card.querySelector('b');
-      if (title && title.textContent.startsWith('เทียบ ')) {
-        title.textContent = title.textContent.replace(/^เทียบ /, '');
-      }
-
-      const description = card.querySelector(':scope > .mut');
-      if (description) {
-        if (description.textContent.includes('ยังไม่มีข้อมูลเมื่อวาน')) {
-          description.textContent =
-            'ยังไม่มีข้อมูลฐาน · เลือกไฟล์เพื่อเปรียบเทียบ';
-        } else if (
-          description.textContent.includes('แหล่งข้อมูลเมื่อวาน:')
-        ) {
-          description.textContent = description.textContent.replace(
-            'แหล่งข้อมูลเมื่อวาน:',
-            'ฐานเทียบ:'
-          );
-        }
-      }
-    });
-
-    root.querySelectorAll('.card > .mut').forEach(el => {
-      if (el.textContent.includes('ยังไม่มีข้อมูลฐานของเมื่อวาน')) {
-        el.textContent = 'ยังไม่มีข้อมูลเทียบ เลือกไฟล์ด้านล่างเพื่อเริ่ม';
-      }
-    });
-
-    const fileInput = root.querySelector('[data-cmpfile]');
-    if (fileInput) {
-      const label = fileInput.closest('label');
-      const card = fileInput.closest('.card');
-      const title = card.querySelector('.row > div > b');
-      const description = title && title.nextElementSibling;
-
-      if (title) title.textContent = 'เลือกข้อมูลฐานเทียบ';
-      if (description) {
-        description.textContent =
-          'CSV / ZIP · ใช้เป็นฐานเทียบและบันทึกใน Sheet เมื่อเชื่อมต่อสำเร็จ';
-      }
-
-      const buttonText = label && label.querySelector('.pill');
-      if (buttonText) {
-        buttonText.textContent = S.cmp.busy
-          ? 'กำลังอ่าน…'
-          : 'เลือกไฟล์';
-      }
-
-      if (label) {
-        label.classList.add('ux-file-label');
-        label.tabIndex = 0;
-        label.setAttribute('role', 'button');
-        label.setAttribute('aria-label', 'เลือกไฟล์ข้อมูลฐานเทียบ');
-
-        label.addEventListener('keydown', event => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            fileInput.click();
-          }
-        });
-      }
-    }
-
-    const sheetTitle = Array.from(root.querySelectorAll('.card b'))
-      .find(el => el.textContent.includes('ล็อกข้อมูลเปรียบเทียบ'));
-
-    if (sheetTitle) {
-      const card = sheetTitle.closest('.card');
-      const row = card.querySelector('.row');
-      const description = sheetTitle.nextElementSibling;
-      const badge = row && row.querySelector(':scope > .pill');
-
-      sheetTitle.textContent = 'ข้อมูลเปรียบเทียบ';
-
-      if (description) {
-        description.textContent =
-          'ใช้วันที่ข้อมูลจริงเป็นฐานเปรียบเทียบ';
-      }
-
-      if (badge) {
-        badge.removeAttribute('style');
-        badge.textContent = S.sheetCmp.syncing
-          ? 'กำลังซิงค์…'
-          : S.sheetCmp.err
-            ? 'ซิงค์ไม่สำเร็จ'
-            : S.sheetCmp.loaded
-              ? 'โหลดข้อมูลแล้ว'
-              : 'ยังไม่ได้โหลด';
-
-        badge.setAttribute('role', 'status');
-      }
-
-      const anchor = document.createComment('sheet-info');
-      card.before(anchor);
-
-      anchor.replaceWith(
-        makeDetails(
-          'compare-source',
-          'แหล่งข้อมูล',
-          card,
-          !!S.sheetCmp.err
-        )
-      );
+    }else if(/\.csv$/i.test(f.name)){
+      raw.push({name:f.name,text:await f.text()});
     }
   }
+  if(!raw.length)throw new Error('ไม่พบไฟล์ CSV');
+  return raw;
+}
 
-  /* ===== จำสถานะ UI ก่อน render เดิม ===== */
-  paint = function () {
-    const root = document.getElementById('app');
-    const sameTab = UI.tab === S.tab;
-
-    root.querySelectorAll('[data-ux-detail]').forEach(el => {
-      UI.details.set(el.dataset.uxDetail, el.open);
-    });
-
-    const scrollPositions = sameTab
-      ? Array.from(root.querySelectorAll('.scroll'))
-          .map(el => el.scrollLeft)
-      : [];
-
-    const active = document.activeElement;
-    const isSearch = sameTab &&
-      active &&
-      active.matches('[data-cmpq]');
-
-    const selection = isSearch
-      ? [active.selectionStart, active.selectionEnd]
-      : null;
-
-    originalPaint();
-
-    compactText(root);
-    collapseCapacity(root);
-    compactSummary(root);
-    enhanceUpload(root);
-    enhanceCompare(root);
-    enhanceTables(root);
-
-    root.querySelectorAll('.scroll').forEach((el, index) => {
-      if (scrollPositions[index] != null) {
-        el.scrollLeft = scrollPositions[index];
+/* ==================== Auth / API ==================== */
+function b64j(s){
+  try{
+    const p=(4-s.length%4)%4;
+    return JSON.parse(atob(
+      s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat(p)
+    ));
+  }catch(_){return null}
+}
+function findToken(){
+  for(const k of [
+    'idc3_session_v4','idc3_rack2_session_v1','idc3_rack_session_v1'
+  ]){
+    try{
+      const p=JSON.parse(sessionStorage.getItem(k)||'null');
+      if(p&&p.token){
+        const t=p.token.split('.');
+        const j=t.length===3&&b64j(t[1]);
+        if(j&&j.exp>Date.now()/1000+30)return p.token;
       }
-    });
+    }catch(_){}
+  }
+  return '';
+}
+function authExpired(){
+  try{
+    parent.postMessage({type:'rack-auth-expired'},location.origin);
+  }catch(_){}
+}
+async function resolveGas(){
+  const q=new URLSearchParams(location.search);
+  const ok=u=>/^https:\/\/script\.google\.com\//.test(u||'')?u:'';
+  G[1]=ok(q.get('g1'));
+  G[2]=ok(q.get('g2'));
+  G.m=ok(q.get('gs'));
 
-    if (isSearch) {
-      const input = root.querySelector('[data-cmpq]');
-      if (input) {
-        input.focus({ preventScroll: true });
-        try {
-          input.setSelectionRange(selection[0], selection[1]);
-        } catch (_) {}
-      }
+  async function config(path,key){
+    const ctl=new AbortController();
+    const timer=setTimeout(()=>ctl.abort(),15000);
+    try{
+      const res=await fetch(path,{signal:ctl.signal});
+      if(!res.ok)return '';
+      const text=await res.text();
+      const re=new RegExp(
+        '(?:["\\\']?'+key+'["\\\']?)\\s*:\\s*["\\\']([^"\\\']+)["\\\']'
+      );
+      const match=re.exec(text);
+      return match?ok(match[1]):'';
+    }catch(_){return ''}
+    finally{clearTimeout(timer)}
+  }
+
+  await Promise.all([
+    (async()=>{if(!G.m)G.m=await config('../summary/config.js','GAS_URL')})(),
+    (async()=>{if(!G[1])G[1]=await config('../rack/config.js','RACK_GAS_URL')})(),
+    (async()=>{if(!G[2])G[2]=await config('../rack2/config.js','RACK_GAS_URL')})()
+  ]);
+}
+async function call(n,body,timeout=45000){
+  const label=n==='m'?'Summary':'Phase '+n;
+  if(!G[n])throw new Error('ไม่พบการตั้งค่า '+label+' ตรวจสอบตำแหน่งไฟล์ Power Hub');
+
+  const token=findToken();
+  if(!token){
+    authExpired();
+    throw new Error('กรุณาเข้าสู่ระบบผ่าน Face Rack อีกครั้ง');
+  }
+
+  const ctl=new AbortController();
+  const timer=setTimeout(()=>ctl.abort(),timeout);
+  try{
+    const res=await fetch(G[n],{
+      method:'POST',
+      body:JSON.stringify(Object.assign({},body,{token})),
+      signal:ctl.signal,
+      redirect:'follow'
+    });
+    if(!res.ok)throw new Error(label+' ตอบกลับ HTTP '+res.status);
+    const text=await res.text();
+    let j;
+    try{j=JSON.parse(text)}
+    catch(_){throw new Error(label+' ตอบกลับไม่ถูกต้อง กรุณาตรวจสอบ GAS Deploy')}
+
+    if(!j||typeof j!=='object')throw new Error(label+' ไม่ส่งข้อมูลที่ใช้ได้');
+    if(!j.ok&&['BAD_TOKEN','TOKEN_EXPIRED','NO_TOKEN'].includes(j.code)){
+      authExpired();
     }
+    return j;
+  }catch(e){
+    if(e.name==='AbortError')throw new Error(label+' ใช้เวลาตอบกลับนานเกินไป');
+    if(e instanceof TypeError)throw new Error('เชื่อมต่อ '+label+' ไม่ได้');
+    throw e;
+  }finally{
+    clearTimeout(timer);
+  }
+}
+const canEdit=n=>{
+  const m=S.me[n];
+  return !!m&&(m.role==='admin'||m.role==='editor');
+};
 
-    UI.tab = S.tab;
+/* ==================== Summary calculations ==================== */
+const nSrcOf=o=>{
+  if(!o)return 0;
+  const s=(o.src||[]).reduce((t,x)=>t+(x.k==null?1:+x.k),0)
+    +(o.miss||[]).length;
+  return s>0?s:(o.n||0);
+};
+const kwLv=(kw,ns)=>!(ns>0)?'':
+  kw>+(RD_KW*ns).toFixed(4)+1e-9?'bl':
+  kw>+(YL_KW*ns).toFixed(4)+1e-9?'rd':
+  kw>+(DES_KW*ns).toFixed(4)+1e-9?'yl':'gr';
+
+function nm(n){
+  const d=S.d[n];
+  if(!d||!d.ok)return null;
+  if(d.empty)return{n,empty:true};
+  const L=d.limits||{limit:14.4,warn:80,crit:100};
+  const names=d.names||{},limA=L.limit||DES_A;
+  const racks=Object.keys(d.racks||{}).map(id=>{
+    const o=d.racks[id],ns=nSrcOf(o),capA=limA*ns;
+    return{
+      n,id,name:names[id]||id,
+      kw:Number(o.kw)||0,a:Number(o.a)||0,kwh:o.kwh,
+      nSrc:ns,cap:DES_KW*ns,capA,
+      pct:capA>0?(Number(o.a)||0)/capA*100:null,
+      lv:kwLv(Number(o.kw)||0,ns)
+    };
+  });
+  return{
+    n,d,L,racks,site:d.site||{},ts:d.ts,
+    age:d.age_h,stale:d.stale
   };
+}
+const facOf=m=>m?(
+  m.fac_kw!=null?m.fac_kw:
+  m.total_kw!=null&&m.it_kw!=null?m.total_kw-m.it_kw:null
+):null;
 
-  /*
-   * ไม่เรียก load() เพิ่ม:
-   * ใช้การโหลดข้อมูลและ event ของโค้ดเดิมทั้งหมด
-   */
+function split2(){
+  const p=S.d[2];
+  if(!p||p.empty||!S.rk)return null;
+  const out={p21:0,p22:0};
+  Object.keys(p.racks||{}).forEach(id=>{
+    const r=S.rk[id];
+    if(!r)return;
+    let part=null;
+    if(r.zone==='Network-Telecom')part='p21';
+    else if(Number(r.ro)>=1){
+      part=Number(r.ro)>=7&&Number(r.ro)<=12?'p21':'p22';
+    }
+    if(part)out[part]+=Number(p.racks[id].kw)||0;
+  });
+  return out;
+}
+
+/* ==================== Comparison ==================== */
+function compactRacks(d){
+  const racks={};
+  Object.keys(d.racks||{}).forEach(id=>{
+    const o=d.racks[id];
+    if(o)racks[id]={
+      a:Math.round((Number(o.a)||0)*100)/100,
+      kw:Math.round((Number(o.kw)||0)*100)/100
+    };
+  });
+  return racks;
+}
+async function loadSheetCompare(autoSave){
+  if(S.sheetCmp.syncing)return;
+  if(!G.m){
+    S.sheetCmp.err='ไม่พบการตั้งค่า Summary';
+    paint();return;
+  }
+  S.sheetCmp.syncing=true;S.sheetCmp.err='';paint();
+  try{
+    const j=await call('m',{action:'get_power_compare'});
+    if(!j.ok)throw new Error(j.reason||'โหลดฐานเปรียบเทียบไม่สำเร็จ');
+
+    S.sheetCmp.baseline=j.baseline||{1:null,2:null};
+    S.sheetCmp.today=j.today||{1:null,2:null};
+    S.sheetCmp.loaded=true;
+
+    if(autoSave){
+      const updates=[];
+      [1,2].forEach(n=>{
+        const d=S.d[n];
+        if(!d||!d.ok||d.empty||!d.ts||!d.racks)return;
+        const date=String(d.ts).slice(0,10);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
+        const old=S.sheetCmp.today[n];
+        if(!old||old.date!==date||old.ts!==d.ts){
+          updates.push({phase:n,date,ts:d.ts,racks:compactRacks(d)});
+        }
+      });
+      if(updates.length){
+        const saved=await call('m',{
+          action:'save_power_compare',phases:updates
+        },60000);
+        if(!saved.ok)throw new Error(saved.reason||'บันทึกฐานเปรียบเทียบไม่สำเร็จ');
+        S.sheetCmp.baseline=saved.baseline||S.sheetCmp.baseline;
+        S.sheetCmp.today=saved.today||S.sheetCmp.today;
+      }
+    }
+  }catch(e){S.sheetCmp.err=e.message||String(e)}
+  finally{S.sheetCmp.syncing=false;paint()}
+}
+function resolvePrev(n){
+  const d=S.d[n];
+  if(!d||!d.ok||d.empty)return null;
+
+  if(d.prev_racks)return{
+    ts:d.prev_ts||'',date:String(d.prev_ts||'').slice(0,10),
+    src:'gas',racks:d.prev_racks
+  };
+  if(S.prevCsv[n])return S.prevCsv[n];
+
+  const today=String(d.ts||'').slice(0,10);
+  const base=S.sheetCmp.baseline&&S.sheetCmp.baseline[n];
+  if(base&&base.racks&&(!base.date||base.date<today)){
+    return{
+      ts:base.ts||base.date,date:base.date||'',
+      src:'sheet',racks:base.racks
+    };
+  }
+  const prev=S.sheetCmp.today&&S.sheetCmp.today[n];
+  if(prev&&prev.racks&&prev.date&&prev.date<today){
+    return{ts:prev.ts||prev.date,date:prev.date,src:'sheet',racks:prev.racks};
+  }
+  return null;
+}
+function computeAnomalies(key){
+  const {minA,minPct}=PRESETS[key]||PRESETS.norm;
+  const list=[],pairs={};
+
+  [1,2].forEach(n=>{
+    const d=S.d[n];
+    if(!d||!d.ok||d.empty)return;
+    const prev=resolvePrev(n);
+    pairs[n]={
+      todayTs:d.ts,prevTs:prev?prev.ts:'',
+      prevSrc:prev?prev.src:'',
+      total:Object.keys(d.racks||{}).length,missing:0
+    };
+    if(!prev||!prev.racks)return;
+
+    const names=d.names||{},cust=d.cust||{};
+    const ids=new Set([
+      ...Object.keys(d.racks||{}),...Object.keys(prev.racks||{})
+    ]);
+
+    ids.forEach(id=>{
+      const t=d.racks[id],p=prev.racks[id];
+      if(t&&!p){pairs[n].missing++;return}
+      const a1=t?Number(t.a)||0:0,kw1=t?Number(t.kw)||0:0;
+      const a0=p?Number(p.a)||0:0,kw0=p?Number(p.kw)||0:0;
+      const dA=a1-a0,absDA=Math.abs(dA),dKw=kw1-kw0;
+      if(absDA<.05)return;
+      const pct=a0>=.5?dA/a0*100:a1>=.5?100:0;
+      let kind='',sev='',label='';
+
+      if(a0>=1&&a1<.2){
+        kind='zero';sev='crit';label='โหลดหาย';
+      }else if(a0<.2&&a1>=minA){
+        kind='new';sev=a1>=10?'crit':'warn';label='โหลดใหม่';
+      }else if(dA>=minA&&(pct>=minPct||a0<.5)){
+        kind='spike';sev=dA>=minA*2||pct>=50?'crit':'warn';label='โหลดเพิ่ม';
+      }else if(dA<=-minA&&Math.abs(pct)>=minPct){
+        kind='drop';sev=absDA>=minA*2||Math.abs(pct)>=50?'crit':'warn';label='โหลดลด';
+      }
+      if(!kind)return;
+      list.push({
+        n,id,name:String(names[id]||id),
+        cust:cust[id]&&cust[id]!=='(ไม่ระบุ)'?String(cust[id]):'',
+        a0,kw0,a1,kw1,dA,dKw,pct,kind,sev,label
+      });
+    });
+  });
+
+  list.sort((a,b)=>
+    (a.sev==='crit'?0:1)-(b.sev==='crit'?0:1)||
+    Math.abs(b.dA)-Math.abs(a.dA)
+  );
+  return{list,pairs};
+}
+const readSnaps=()=>{
+  try{return JSON.parse(localStorage.getItem('rackSnaps')||'{}')}
+  catch(_){return{}}
+};
+const writeSnaps=o=>{
+  try{localStorage.setItem('rackSnaps',JSON.stringify(o))}catch(_){}
+};
+
+function mapCsvToRacks(n,srcMap,ts){
+  const d=S.d[n];
+  if(!d||!d.ok||d.empty)return null;
+  const racks={};
+  const dbg={
+    miss:0,ex:[],csv:Object.keys(srcMap).length,
+    csvEx:Object.keys(srcMap).slice(0,2)
+  };
+  Object.keys(d.racks||{}).forEach(id=>{
+    const srcs=d.racks[id].src||[];
+    if(!srcs.length)return;
+    let a=0,kw=0,hit=false;
+    srcs.forEach(s=>{
+      const v=srcMap[s.id];
+      if(v){
+        hit=true;
+        const k=s.k==null?1:+s.k;
+        a+=(v.a||0)*k;kw+=(v.kw||0)*k;
+      }
+    });
+    if(hit)racks[id]={a:Math.round(a*100)/100,kw:Math.round(kw*100)/100};
+    else{
+      dbg.miss++;
+      if(dbg.ex.length<3){
+        dbg.ex.push(id+' ← '+srcs.map(x=>x.id).slice(0,2).join(', '));
+      }
+    }
+  });
+  S.prevDbg[n]=dbg;
+  return{
+    ts:ts||'CSV',date:String(ts||'').slice(0,10)||'prev',
+    src:'csv',racks
+  };
+}
+function keepSnapshot(n,snap){
+  S.prevCsv[n]=snap;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(snap.date)){
+    const all=readSnaps();
+    (all[n]=all[n]||{})[snap.date]={ts:snap.ts,racks:snap.racks};
+    writeSnaps(all);
+  }
+}
+async function loadPrevCsvFiles(list){
+  if(S.cmp.busy)return;
+  S.cmp.busy=true;S.cmp.err='';paint();
+
+  try{
+    const raw=await readFiles(list);
+    const changed=new Set();
+    let p2Map={},p2Ts='';
+
+    for(const f of raw){
+      const lines=heads(f.text);
+      if(lines.length<2)continue;
+      const H=parseCsv(lines[0])[0]||[];
+      const V=parseCsv(fixNeg(lines[1]).text)[0]||[];
+      const ti=H.findIndex(h=>/^timestamp$/i.test(h.trim()));
+      const ts=normalizeTs(ti>=0?V[ti]:'')||'CSV';
+
+      if(/PDU_[A-Z]\d+\.RPP\d-[A-Z]\d+(?:_1PH)?_Ch\d+#/.test(lines[0])){
+        const map={};
+        H.forEach((h,i)=>{
+          const m=/RPP([12])-([A-D])(\d)(?:_1PH)?_Ch(\d+)#([^#]+)#(A|kW)$/i.exec(h.trim());
+          if(!m)return;
+          const sid='RPP'+m[1]+'-'+m[2].toUpperCase()+m[3]+'-'+
+            String(+m[4]).padStart(2,'0');
+          const value=parseFloat(String(V[i]||'').replace(/,/g,''));
+          if(!isFinite(value))return;
+          map[sid]=map[sid]||{a:0,kw:0};
+          if(m[6].toUpperCase()==='A'&&/Current/i.test(m[5]))map[sid].a=value;
+          else if(m[6].toLowerCase()==='kw'&&/Real Power/i.test(m[5]))map[sid].kw=value;
+        });
+        const snap=mapCsvToRacks(1,map,ts);
+        if(snap){keepSnapshot(1,snap);changed.add(1)}
+      }else{
+        const sample=String(H[1]||'').trim();
+        const isA=/#Block Demand Current Avg#A$/.test(sample);
+        const isKw=/#Real Power#kW$/.test(sample);
+        if(!isA&&!isKw)continue;
+        if(!p2Ts&&ts!=='CSV')p2Ts=ts;
+        H.forEach((h,i)=>{
+          const sid=h.trim().split('#')[0];
+          if(!sid||/^timestamp$/i.test(sid))return;
+          const value=parseFloat(String(V[i]||'').replace(/,/g,''));
+          if(!isFinite(value))return;
+          const short=sid.replace(/^PDU_Source-[AB]_cb\./,'');
+          [sid,short].forEach(k=>{
+            p2Map[k]=p2Map[k]||{a:0,kw:0};
+            if(isA)p2Map[k].a=value;
+            else p2Map[k].kw=value;
+          });
+        });
+      }
+    }
+
+    if(Object.keys(p2Map).length){
+      const snap=mapCsvToRacks(2,p2Map,p2Ts||'CSV');
+      if(snap){keepSnapshot(2,snap);changed.add(2)}
+    }
+    if(!changed.size){
+      throw new Error('ไม่พบข้อมูลที่เทียบได้ กรุณาโหลดข้อมูลล่าสุดและตรวจไฟล์ CSV');
+    }
+
+    const updates=Array.from(changed).map(n=>{
+      const s=S.prevCsv[n];
+      return /^\d{4}-\d{2}-\d{2}$/.test(s.date)&&Object.keys(s.racks).length
+        ?{slot:'BASELINE',phase:n,date:s.date,ts:s.ts,racks:s.racks}:null;
+    }).filter(Boolean);
+
+    if(updates.length&&G.m){
+      const j=await call('m',{action:'save_power_compare',phases:updates},60000);
+      if(!j.ok)throw new Error(j.reason||'อ่านไฟล์แล้ว แต่บันทึกฐานใน Sheet ไม่สำเร็จ');
+      S.sheetCmp.baseline=j.baseline||S.sheetCmp.baseline;
+      S.sheetCmp.today=j.today||S.sheetCmp.today;
+    }
+  }catch(e){S.cmp.err=e.message||String(e)}
+  finally{S.cmp.busy=false;paint()}
+}
+
+/* ==================== Load data ==================== */
+async function load(){
+  if(S.busy)return;
+  S.busy=true;paint();
+  try{
+    const results=await Promise.allSettled(
+      [1,2].map(n=>call(n,{action:'get_power'}))
+    );
+    [1,2].forEach((n,i)=>{
+      const r=results[i];
+      if(r.status==='fulfilled'){
+        S.d[n]=r.value;
+        S.err[n]=r.value.ok?'':r.value.reason||'โหลดไม่สำเร็จ';
+      }else{
+        S.d[n]=null;S.err[n]=r.reason.message||String(r.reason);
+      }
+    });
+  }catch(e){S.fatal=e.message||String(e)}
+  finally{S.busy=false;paint()}
+
+  void loadSheetCompare(true);
+  void loadHist();
+  void loadMdb();
+  void loadRk();
+}
+async function loadMe(){
+  const results=await Promise.allSettled(
+    [1,2].map(n=>call(n,{action:'get_version'}))
+  );
+  [1,2].forEach((n,i)=>{
+    const r=results[i];
+    S.me[n]=r.status==='fulfilled'&&r.value.ok?r.value.me:null;
+  });
   paint();
+}
+async function loadHist(){
+  const results=await Promise.allSettled(
+    [1,2].map(n=>call(n,{action:'get_power_hist',rack_id:'_SITE',days:30}))
+  );
+  [1,2].forEach((n,i)=>{
+    const r=results[i];
+    S.hist[n]=r.status==='fulfilled'&&r.value.ok?r.value.rows||[]:[];
+    S.histErr[n]=r.status==='rejected'?r.reason.message:
+      r.value.ok?'':r.value.reason||'โหลดกราฟไม่สำเร็จ';
+  });
+  paint();
+}
+async function loadMdb(){
+  try{
+    const j=await call('m',{action:'get_summary',days:10});
+    if(!j.ok)throw new Error(j.reason||'โหลด MDB ไม่สำเร็จ');
+    if(Array.isArray(j.mdb)){
+      [1,2].forEach(n=>{
+        S.mdb[n]=j.mdb.filter(x=>Number(x.phase)===n)
+          .sort((a,b)=>String(a.date).localeCompare(String(b.date))).pop()||null;
+      });
+    }
+    S.mdbErr='';
+  }catch(e){S.mdbErr=e.message||String(e)}
+  paint();
+}
+async function loadRk(){
+  try{
+    const j=await call(2,{action:'get_data'},60000);
+    if(j.ok&&Array.isArray(j.data)){
+      const racks={};
+      j.data.forEach(r=>{
+        if(r&&r.id!=null)racks[r.id]={zone:r.zone,ro:Number(r.ro)};
+      });
+      S.rk=racks;
+    }
+  }catch(_){}
+  paint();
+}
+
+/* ==================== Upload workflow ==================== */
+function classify(f){
+  const h=heads(f.text),line=h[0]||'';
+  let isMdb=false;
+  if(/AMCP\.PDU-1A#Real Energy#kWh|DC\.DC2-1-RPP1-A1#Real Energy Into the Load#kWh/.test(line)){
+    const r=readMdbCsv(f.text);
+    if(r.phase){
+      U.mdb[r.phase]=Object.assign({name:f.name},r);
+      isMdb=true;
+      if(r.phase===1)return;
+    }
+  }
+  if(/PDU_[A-Z]\d+\.RPP\d-[A-Z]\d+(?:_1PH)?_Ch\d+#/.test(line)){
+    if(f.text.length>8e6)throw new Error('ไฟล์ '+f.name+' ใหญ่เกิน 8 MB');
+    if(!U.p1||f.name>=U.p1.name){
+      const x=fixNeg(f.text);
+      U.p1={name:f.name,text:x.text,flipped:x.n};
+    }
+    return;
+  }
+
+  const H=parseCsv(line)[0]||[];
+  const sample=String(H[1]||'').trim();
+  let kind='';
+  if(/#Block Demand Current Avg#A$/.test(sample))kind='cur';
+  else if(/#Real Power#kW$/.test(sample))kind='kw';
+  else if(/#Real Energy Into the Load#kWh$/.test(sample)){
+    kind=/^PDU_Source-/.test(sample)?'kwh':'pue';
+  }
+  if(!kind){if(!isMdb)U.unk.push(f.name);return}
+
+  const side=(/PDU_Source-([AB])_/.exec(line)||[])[1]||'';
+  const x=fixNeg(h.join('\n'));
+  U.p2[kind+'|'+side]={name:f.name,kind,side,text:x.text,flipped:x.n};
+}
+async function addFiles(list){
+  if(U.busy||U.reading)return;
+  U.reading=true;U.err='';U.dry={};U.res={};U.unk=[];paint();
+  try{
+    const raw=await readFiles(list);
+    if(raw.length>20)throw new Error('เลือกได้ไม่เกิน 20 ไฟล์ต่อครั้ง');
+    raw.forEach(classify);
+    UI.folds.files=true;
+  }catch(e){U.err=e.message||String(e)}
+  finally{U.reading=false;paint()}
+}
+const p2Complete=()=>P2TAGS.every(([key])=>U.p2[key]);
+const mdbRows=()=>[1,2].flatMap(n=>
+  U.mdb[n]&&!U.mdb[n].errors.length?U.mdb[n].rows:[]
+);
+const mdbOk=()=>mdbRows().length>0&&
+  ![1,2].some(n=>U.mdb[n]&&U.mdb[n].errors.length);
+const lbl=n=>n==='m'?'MDB':'Phase '+n;
+
+function plan(){
+  const out=[];
+  if(U.p1&&canEdit(1))out.push(1);
+  if(Object.keys(U.p2).length&&p2Complete()&&canEdit(2))out.push(2);
+  if(mdbOk())out.push('m');
+  return out;
+}
+function payload(n,extra){
+  return Object.assign(n===1?{
+    action:'save_power',csv:U.p1.text,filename:U.p1.name
+  }:{
+    action:'save_power',
+    files:Object.keys(U.p2).map(k=>({name:U.p2[k].name,text:U.p2[k].text}))
+  },extra);
+}
+async function sendMdb(dry,force){
+  const problems=[],warnings=[];
+  let ins=0,upd=0,ts='',accepted=true;
+  for(const n of [1,2]){
+    const m=U.mdb[n];
+    if(!m||m.errors.length)continue;
+    const rows=m.rows.slice().sort((a,b)=>a.date.localeCompare(b.date));
+
+    for(let i=0;i<rows.length;i+=300){
+      const j=await call('m',{
+        action:'save_mdb',rows:rows.slice(i,i+300),
+        dry_run:!!dry,force:!!force
+      },60000);
+
+      if(!j.ok&&j.code!=='PROBLEMS'){
+        throw new Error(j.reason||j.code||'ส่ง MDB ไม่สำเร็จ');
+      }
+      problems.push(...j.problems||[]);
+      warnings.push(...j.warnings||[]);
+      ins+=j.inserted||0;upd+=j.updated||0;
+      if(!j.ok){accepted=false;break}
+    }
+    if(rows.length)ts=rows[rows.length-1].ts;
+  }
+  return{problems,warn:warnings,ins,upd,ts,mdb:true,accepted};
+}
+async function dryRun(){
+  if(U.busy||U.reading)return;
+  const ns=plan();
+  if(!ns.length)return;
+  U.busy=true;U.err='';U.dry={};U.res={};paint();
+  try{
+    await Promise.all(ns.map(async n=>{
+      try{
+        if(n==='m'){
+          U.dry.m={s:await sendMdb(true,false)};
+        }else{
+          const j=await call(n,payload(n,{dry_run:true}),60000);
+          U.dry[n]=j.ok
+            ?{s:j.summary||{}}
+            :{err:j.reason||'ตรวจไฟล์ไม่ผ่าน',s:j.summary};
+        }
+      }catch(e){U.dry[n]={err:e.message||String(e)}}
+    }));
+  }finally{U.busy=false;paint()}
+}
+async function saveAll(only){
+  if(U.busy||U.reading)return;
+  const ns=only!=null?[only]:plan().filter(n=>
+    U.dry[n]&&U.dry[n].s&&!U.dry[n].err&&!(U.res[n]&&U.res[n].ok)
+  );
+  if(!ns.length)return;
+
+  U.busy=true;U.err='';paint();
+  try{
+    await Promise.all(ns.map(async n=>{
+      try{
+        const checked=U.dry[n];
+        if(!checked||!checked.s||checked.err)throw new Error('กรุณาตรวจไฟล์ก่อน');
+        const force=(checked.s.problems||[]).length>0;
+
+        if(n==='m'){
+          const r=await sendMdb(false,force);
+          if(!r.accepted)throw new Error('MDB ยังมีปัญหาและไม่ได้รับการยืนยันว่าบันทึกสำเร็จ');
+          U.res.m={ok:true,ts:r.ts,ins:r.ins,upd:r.upd};
+        }else{
+          const j=await call(n,payload(n,{force}),90000);
+          U.res[n]=j.ok
+            ?{ok:true,ts:j.summary&&j.summary.ts}
+            :{err:j.reason||'บันทึกไม่สำเร็จ'};
+        }
+      }catch(e){U.res[n]={err:e.message||String(e)}}
+    }));
+  }finally{U.busy=false}
+
+  const all=plan();
+  if(all.length&&all.every(n=>U.res[n]&&U.res[n].ok)){
+    S.ok='บันทึกแล้ว';
+    clearUpload();
+    S.tab='sum';
+    S.d={1:null,2:null};
+    S.hist={1:null,2:null};
+    S.mdb={1:null,2:null};
+    paint();
+    void load();
+    return;
+  }
+  paint();
+}
+function clearUpload(){
+  U.p1=null;U.p2={};U.mdb={};U.unk=[];
+  U.dry={};U.res={};U.err='';
+}
+
+/* ==================== Chart ==================== */
+function chart(series){
+  series=series.map(s=>Object.assign({},s,{
+    pts:s.pts.filter(p=>p[1]!=null&&Number.isFinite(Number(p[1])))
+      .map(p=>[p[0],Number(p[1])])
+  }));
+  const dates=[...new Set(series.flatMap(s=>s.pts.map(p=>p[0])))].sort();
+  if(dates.length<2){
+    S.cols=null;
+    return '<div class="empty">ต้องมีข้อมูลอย่างน้อย 2 วัน</div>';
+  }
+
+  const W=640,H=230,L=49,R=18,T=16,B=29;
+  const max=Math.max(.1,...series.flatMap(s=>s.pts.map(p=>p[1])))*1.1;
+  const x=i=>L+(W-L-R)*i/(dates.length-1);
+  const y=v=>T+(H-T-B)*(1-v/max);
+  let g='';
+  for(let k=0;k<=4;k++){
+    const v=max*k/4,yy=y(v);
+    g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+
+      '" stroke="rgba(255,255,255,.08)"/>'+
+      '<text x="'+(L-7)+'" y="'+(yy+4)+'" text-anchor="end">'+
+      fmt(v,max<10?1:0)+'</text>';
+  }
+  [...new Set([0,Math.floor((dates.length-1)/2),dates.length-1])].forEach(i=>{
+    g+='<text x="'+x(i)+'" y="'+(H-7)+'" text-anchor="middle">'+
+      esc(dates[i].slice(8,10)+'/'+dates[i].slice(5,7))+'</text>';
+  });
+
+  const cols=dates.map((d,i)=>({d,x:x(i),v:[]}));
+  series.forEach(s=>{
+    const values={};
+    s.pts.forEach(p=>values[p[0]]=p[1]);
+    let path='',pen=false;
+    dates.forEach((date,i)=>{
+      if(values[date]==null){pen=false;return}
+      path+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(values[date]).toFixed(1);
+      pen=true;
+      cols[i].v.push({n:s.name,c:s.color,val:values[date],y:y(values[date])});
+    });
+    g+='<path d="'+path+'" fill="none" stroke="'+s.color+
+      '" stroke-width="'+(s.dash?1.6:2.4)+'" stroke-linecap="round"'+
+      (s.dash?' stroke-dasharray="5 4"':'')+'/>';
+  });
+
+  g+='<line id="tcl" y1="'+T+'" y2="'+(H-B)+
+    '" stroke="rgba(255,255,255,.45)" stroke-dasharray="3 3" opacity="0"/>'+
+    '<g id="tcd"></g>';
+  S.cols={W,H,c:cols};
+
+  return '<svg id="trend" viewBox="0 0 '+W+' '+H+
+    '" role="img" aria-label="กราฟกำลังไฟรายวัน">'+g+'</svg>'+
+    '<div class="legend">'+series.map(s=>
+      '<span><i style="background:'+s.color+'"></i>'+esc(s.name)+'</span>'
+    ).join('')+'</div><div class="hint">แตะกราฟเพื่อดูค่า</div>';
+}
+
+/* ==================== Summary views ==================== */
+function phaseCard(p,n){
+  const tag='<span class="tag p'+n+'">PHASE '+n+'</span>';
+  if(!p){
+    return '<div class="card phase" style="--c:'+COL[n]+'">'+tag+
+      notice('err',esc(S.err[n]||'ยังไม่มีข้อมูล'))+'</div>';
+  }
+  if(p.empty){
+    return '<div class="card phase" style="--c:'+COL[n]+'">'+tag+
+      '<div class="empty"><b>ยังไม่มีข้อมูล</b>เลือกไฟล์ในหน้าอัปโหลด</div></div>';
+  }
+
+  const m=S.mdb[n];
+  const old=p.stale||isLate(p);
+  return '<div class="card phase" style="--c:'+COL[n]+'">'+
+    '<div class="row between"><div class="row">'+tag+
+    '<span class="pill '+(old?'yl':'gr')+'">'+(old?'รอข้อมูลใหม่':'ข้อมูลล่าสุด')+
+    '</span></div><button class="small" data-a="phase" data-n="'+n+'">ดูเฟส →</button></div>'+
+    '<div class="mut" style="margin-top:7px">'+esc(thTs(p.ts))+'</div>'+
+    '<div class="phase-value"><b>'+fmt(p.site.kw,2)+'</b><span class="mut">kW</span></div>'+
+    (m?'<div class="tiles">'+
+      '<div class="tile"><b>'+fmt(p.site.kw,2)+'</b><span>IT · kW</span></div>'+
+      '<div class="tile"><b>'+fmt(facOf(m),2)+'</b><span>Facility · kW</span></div>'+
+      '<div class="tile"><b>'+fmt(m.total_kw,2)+'</b><span>MDB · kW</span></div>'+
+      '</div>':'')+'</div>';
+}
+function capRow(label,design,use,note){
+  if(use==null||isNaN(use)){
+    return '<div class="card"><div class="cap-title">'+esc(label)+'</div>'+
+      '<div class="mut">Design '+fmt(design)+' kW · ยังไม่มีข้อมูล</div></div>';
+  }
+  const available=design-use,pct=use/design*100;
+  const color=pct>=100?'var(--rd)':pct>=80?'var(--yl)':'var(--gr)';
+  return '<div class="card"><div class="row between"><b>'+esc(label)+
+    '</b><span class="mut">ใช้ '+fmt(pct)+'%</span></div>'+
+    '<div class="bar capbar"><i style="width:'+Math.max(0,Math.min(pct,100))+
+    '%;background:'+color+'"></i></div>'+
+    '<div class="tiles">'+
+    '<div class="tile"><b>'+fmt(design)+'</b><span>Design · kW</span></div>'+
+    '<div class="tile"><b>'+fmt(use)+'</b><span>ใช้ไป · kW</span></div>'+
+    '<div class="tile"><b style="color:'+(available<0?'var(--rd)':'var(--gr)')+
+    '">'+fmt(available)+'</b><span>เหลือ · kW</span></div></div>'+
+    (note?'<div class="hint">'+esc(note)+'</div>':'')+'</div>';
+}
+function capBlock(n){
+  const d=S.d[n],m=S.mdb[n],design=DESIGN[n];
+  const use=d&&d.ok&&!d.empty&&d.site&&d.site.kw!=null?Number(d.site.kw):null;
+  let h='<div><span class="tag p'+n+'">PHASE '+n+'</span>'+
+    capRow('IT Load',design.it,use,'ผลรวมจาก Breaker');
+  if(n===2){
+    const s=split2();
+    h+=capRow('IT · Phase 2.1',924.8,s?s.p21:null,'Network/Telecom และแถว 7–12')+
+      capRow('IT · Phase 2.2',868.8,s?s.p22:null,'แถว 1–6');
+  }
+  h+=capRow('Facility',design.fac,facOf(m),
+    m?'MDB · '+thTs(m.ts):'');
+  return h+'</div>';
+}
+function anomalyTable(list,full){
+  return tableBox('<table><thead><tr>'+
+    '<th>เฟส</th><th>Rack / ลูกค้า</th><th class="n">ฐานเทียบ</th>'+
+    '<th class="n">ล่าสุด</th><th class="n">ส่วนต่าง</th>'+
+    (full?'<th class="n">%</th>':'')+'<th>สถานะ</th></tr></thead><tbody>'+
+    list.map(r=>{
+      const cls=r.sev==='crit'?'diff-crit':r.dA>0?'diff-up':'diff-dn';
+      return '<tr><td><span class="tag p'+r.n+'">P'+r.n+'</span></td>'+
+        '<td class="name"><b>'+esc(r.name)+'</b>'+
+        (r.cust?'<div class="mut">'+esc(r.cust)+'</div>':'')+'</td>'+
+        '<td class="n">'+fmt(r.a0)+' A'+
+        (full?'<div class="mut">'+fmt(r.kw0,2)+' kW</div>':'')+'</td>'+
+        '<td class="n">'+fmt(r.a1)+' A'+
+        (full?'<div class="mut">'+fmt(r.kw1,2)+' kW</div>':'')+'</td>'+
+        '<td class="n"><span class="'+cls+'">'+(r.dA>0?'+':'')+
+        fmt(r.dA)+' A</span>'+
+        (full?'<div class="mut">'+(r.dKw>0?'+':'')+fmt(r.dKw,2)+' kW</div>':'')+
+        '</td>'+
+        (full?'<td class="n">'+(r.a0>=.5?(r.pct>0?'+':'')+fmt(r.pct,0)+'%':'ใหม่')+'</td>':'')+
+        '<td><span class="pill '+(r.sev==='crit'?'rd':'yl')+'">'+
+        esc(r.label)+'</span></td></tr>';
+    }).join('')+'</tbody></table>');
+}
+function vSum(){
+  const p={1:nm(1),2:nm(2)};
+  const have=[1,2].filter(n=>p[n]&&!p[n].empty);
+  let h='';
+  const late=have.filter(n=>p[n].stale||isLate(p[n]));
+  if(late.length){
+    h+=notice('warn','<div class="row between"><span>Phase '+
+      late.join(' / ')+' รอข้อมูลใหม่</span>'+
+      (canEdit(1)||canEdit(2)?'<button class="small" data-tab="up">อัปโหลด</button>':'')+
+      '</div>');
+  }
+  if(!have.length){
+    return h+'<div class="two">'+phaseCard(p[1],1)+phaseCard(p[2],2)+'</div>';
+  }
+
+  const k1=p[1]&&!p[1].empty?Number(p[1].site.kw)||0:0;
+  const k2=p[2]&&!p[2].empty?Number(p[2].site.kw)||0:0;
+  const total=k1+k2,den=total||1;
+
+  h+='<div class="card hero"><div><div class="mut">กำลังไฟรวม'+
+    (have.length<2?' · มีข้อมูลเฟสเดียว':'')+'</div>'+
+    '<div class="big">'+fmt(total,2)+' <small>kW</small></div></div>'+
+    '<div><div class="splitbar"><i style="width:'+(k1/den*100)+
+    '%;background:var(--p1)"></i><i style="width:'+(k2/den*100)+
+    '%;background:var(--p2)"></i></div><div class="split-label">'+
+    '<div><span class="mut">Phase 1</span><br><b style="color:var(--p1)">'+fmt(k1,2)+
+    '</b> <span class="mut">kW</span></div>'+
+    '<div><span class="mut">Phase 2</span><br><b style="color:var(--p2)">'+fmt(k2,2)+
+    '</b> <span class="mut">kW</span></div></div></div></div>';
+
+  if(have.length===2){
+    const diff=Math.abs(
+      new Date(String(p[1].ts).replace(' ','T'))-
+      new Date(String(p[2].ts).replace(' ','T'))
+    )/36e5;
+    if(diff>2)h+=notice('warn','ข้อมูลสองเฟสต่างกัน '+fmt(diff)+' ชม. ยอดรวมอาจไม่ใช่ช่วงเวลาเดียวกัน');
+  }
+
+  h+='<h2>โหลดแต่ละเฟส</h2><div class="two">'+phaseCard(p[1],1)+phaseCard(p[2],2)+'</div>';
+
+  const cmp=computeAnomalies(S.cmp.preset);
+  const hasPrev=[1,2].some(n=>cmp.pairs[n]&&cmp.pairs[n].prevTs);
+  h+='<h2>โหลดที่ควรตรวจสอบ</h2>';
+  if(!hasPrev){
+    h+='<div class="card"><div class="row between"><div><b>ยังไม่มีข้อมูลเทียบ</b>'+
+      '<div class="mut">เลือกไฟล์เดิมเพื่อเริ่มเปรียบเทียบ</div></div>'+
+      '<button data-tab="cmp">เลือกข้อมูลเทียบ</button></div></div>';
+  }else if(!cmp.list.length){
+    h+=notice('okb','<div class="row between"><span>ไม่พบรายการเกินเกณฑ์ที่เลือก</span>'+
+      '<button class="small" data-tab="cmp">ดูรายละเอียด</button></div>');
+  }else{
+    h+='<div class="card"><div class="row between" style="margin-bottom:10px">'+
+      '<b>'+cmp.list.length+' Rack</b><button class="small" data-tab="cmp">ดูทั้งหมด →</button>'+
+      '</div>'+anomalyTable(cmp.list.slice(0,5),false)+'</div>';
+  }
+
+  const top=have.flatMap(n=>p[n].racks).sort((a,b)=>b.kw-a.kw).slice(0,5);
+  const max=Math.max(.01,...top.map(r=>r.kw));
+  h+='<h2>Rack ใช้ไฟสูงสุด</h2><div class="card">'+
+    tableBox('<table><thead><tr><th>เฟส</th><th>Rack</th><th class="n">kW / A</th>'+
+    '<th class="n">% กระแส</th><th>โหลดเทียบอันดับ 1</th></tr></thead><tbody>'+
+    top.map(r=>'<tr><td><span class="tag p'+r.n+'">P'+r.n+'</span></td>'+
+      '<td class="name">'+esc(r.name)+'</td><td class="n">'+fmt(r.kw,2)+' kW'+
+      '<div class="mut">'+fmt(r.a)+' / '+fmt(r.capA)+' A</div></td>'+
+      '<td class="n">'+(r.pct==null?'–':'<span class="pill '+r.lv+'">'+fmt(r.pct,0)+'%</span>')+'</td>'+
+      '<td><div class="bar"><i style="width:'+(r.kw/max*100)+'%;background:'+COL[r.n]+
+      '"></i></div></td></tr>').join('')+'</tbody></table>')+'</div>';
+
+  h+=fold('capacity','กำลังไฟและความจุ',
+    (S.mdbErr?notice('warn',esc(S.mdbErr)):'')+
+    '<div class="two">'+capBlock(1)+capBlock(2)+'</div>');
+
+  h+='<h2>แนวโน้ม 30 วัน</h2><div class="card">';
+  if(S.hist[1]==null&&S.hist[2]==null){
+    h+='<div class="loading">กำลังโหลดกราฟ…</div>';
+  }else{
+    const s1=(S.hist[1]||[]).map(r=>[r.date,r.kw]);
+    const s2=(S.hist[2]||[]).map(r=>[r.date,r.kw]);
+    const series=[
+      {name:'Phase 1',color:COL[1],pts:s1},
+      {name:'Phase 2',color:COL[2],pts:s2}
+    ].filter(s=>s.pts.length);
+
+    if(s1.length&&s2.length){
+      const a=new Map(s1),b=new Map(s2);
+      const common=[...a.keys()].filter(d=>b.has(d)).sort();
+      const pts=common.filter(d=>
+        a.get(d)!=null&&b.get(d)!=null&&
+        Number.isFinite(Number(a.get(d)))&&Number.isFinite(Number(b.get(d)))
+      ).map(d=>[d,Number(a.get(d))+Number(b.get(d))]);
+      if(pts.length)series.push({name:'รวม',color:'#e8f4f6',pts,dash:1});
+    }
+    h+=series.length?chart(series):'<div class="empty">ยังไม่มีข้อมูลกราฟ</div>';
+    const errors=[1,2].filter(n=>S.histErr[n]);
+    if(errors.length)h+=fold('chart-errors','รายละเอียดการโหลดกราฟ',
+      messages(errors.map(n=>'Phase '+n+': '+S.histErr[n])));
+  }
+  return h+'</div>';
+}
+
+/* ==================== Compare view ==================== */
+function vCmp(){
+  const result=computeAnomalies(S.cmp.preset),pairs=result.pairs;
+  const q=S.cmp.q.trim().toLowerCase();
+  const list=result.list.filter(r=>
+    (S.cmp.phase==='all'||String(r.n)===S.cmp.phase)&&
+    (S.cmp.dir==='all'||
+      S.cmp.dir==='up'&&['spike','new'].includes(r.kind)||
+      S.cmp.dir==='dn'&&['drop','zero'].includes(r.kind))&&
+    (!q||r.name.toLowerCase().includes(q)||r.cust.toLowerCase().includes(q)||
+      String(r.id).toLowerCase().includes(q))
+  );
+  const up=list.filter(r=>['spike','new'].includes(r.kind)).length;
+  const down=list.filter(r=>['drop','zero'].includes(r.kind)).length;
+  const zero=list.filter(r=>r.kind==='zero').length;
+  let h='<div class="two">';
+
+  [1,2].forEach(n=>{
+    const p=pairs[n];
+    h+='<div class="card phase" style="--c:'+COL[n]+'"><span class="tag p'+n+
+      '">PHASE '+n+'</span>';
+    if(!p)h+='<div class="mut" style="margin-top:9px">ยังไม่มีข้อมูลล่าสุด</div>';
+    else{
+      h+='<div style="margin-top:9px"><span class="mut">ล่าสุด</span><br><b>'+
+        esc(thTs(p.todayTs))+'</b></div>'+
+        '<div style="margin-top:8px"><span class="mut">ฐานเทียบ</span><br>'+
+        (p.prevTs?esc(thTs(p.prevTs)==='–'?p.prevTs:thTs(p.prevTs)):'ยังไม่มีข้อมูล')+'</div>';
+      if(p.missing)h+='<div class="hint">ข้าม '+p.missing+' Rack ที่ไม่มีฐานเทียบ</div>';
+    }
+    h+='</div>';
+  });
+  h+='</div><div class="grid" style="margin:14px 0">'+
+    '<div class="card kpi"><b style="color:var(--rd)">'+list.length+'</b><span>ควรตรวจสอบ</span></div>'+
+    '<div class="card kpi"><b style="color:var(--yl)">'+up+'</b><span>โหลดเพิ่ม</span></div>'+
+    '<div class="card kpi"><b style="color:#79b5ff">'+down+'</b><span>โหลดลด</span></div>'+
+    '<div class="card kpi"><b>'+zero+'</b><span>โหลดหาย</span></div></div>';
+
+  const opts=(items,val)=>items.map(([v,label])=>'<option value="'+esc(v)+'"'+
+    (v===val?' selected':'')+'>'+esc(label)+'</option>').join('');
+
+  h+='<div class="card"><div class="controls">'+
+    '<select data-cmp="preset" aria-label="เกณฑ์เปรียบเทียบ">'+
+    opts(Object.keys(PRESETS).map(k=>[k,PRESETS[k].label]),S.cmp.preset)+'</select>'+
+    '<select data-cmp="phase" aria-label="เลือกเฟส">'+
+    opts([['all','ทุกเฟส'],['1','Phase 1'],['2','Phase 2']],S.cmp.phase)+'</select>'+
+    '<select data-cmp="dir" aria-label="ทิศทาง">'+
+    opts([['all','ทุกทิศทาง'],['up','โหลดเพิ่ม'],['dn','โหลดลด']],S.cmp.dir)+'</select>'+
+    '<input type="search" data-cmpq aria-label="ค้นหา Rack หรือชื่อลูกค้า"'+
+    ' placeholder="ค้นหา Rack / ลูกค้า" value="'+esc(S.cmp.q)+'"></div>';
+
+  if(![1,2].some(n=>pairs[n]&&pairs[n].prevTs)){
+    h+='<div class="empty"><b>ยังไม่มีข้อมูลเทียบ</b>เลือกไฟล์ฐานเทียบด้านล่าง</div>';
+  }else if(!list.length){
+    h+=notice('okb','ไม่พบรายการตามเงื่อนไขที่เลือก');
+  }else h+=anomalyTable(list,true);
+  h+='</div>';
+
+  h+='<div class="card"><b>เลือกข้อมูลฐานเทียบ</b>'+
+    '<div class="mut file-note">CSV / ZIP · ไม่ทับข้อมูลโหลดล่าสุด แต่จะบันทึกฐานเทียบใน Sheet เมื่อสำเร็จ</div>'+
+    '<input type="file" data-cmpfile multiple accept=".csv,.zip,text/csv"'+
+    (S.cmp.busy?' disabled':'')+' aria-label="เลือกไฟล์ฐานเทียบ">'+
+    (S.cmp.busy?'<div class="hint" role="status">กำลังอ่านและบันทึกฐานเทียบ…</div>':'')+
+    (S.cmp.err?notice('err',esc(S.cmp.err)):'')+'</div>';
+
+  if(S.sheetCmp.err)h+=notice('warn','ฐานเปรียบเทียบ: '+esc(S.sheetCmp.err));
+
+  let info='<div class="mut">'+
+    (S.sheetCmp.syncing?'กำลังซิงค์ Sheet…':
+      S.sheetCmp.err?'ซิงค์ไม่สำเร็จ':
+      S.sheetCmp.loaded?'โหลดและซิงค์ Sheet แล้ว':'ยังไม่ได้โหลด Sheet')+'</div>';
+  [1,2].forEach(n=>{
+    const p=pairs[n];
+    if(!p)return;
+    info+='<p class="mut">Phase '+n+' · '+p.total+' Rack · ฐาน: '+
+      ({gas:'Server',csv:'ไฟล์ CSV',sheet:'Google Sheet'}[p.prevSrc]||'ยังไม่มี')+'</p>';
+    const dbg=S.prevDbg[n];
+    if(dbg&&dbg.miss){
+      info+='<div class="mut">จับคู่ไม่พบ '+dbg.miss+' Rack</div>'+
+        messages(dbg.ex);
+    }
+  });
+  info+='<p class="mut">เกณฑ์ใช้ทั้งส่วนต่าง A และเปอร์เซ็นต์ ส่วนโหลดใหม่/โหลดหายตรวจแยกตามกติกาเดิม</p>';
+  return h+fold('compare-info','รายละเอียดการเปรียบเทียบ',info);
+}
+
+/* ==================== Upload view ==================== */
+function checkRow(cls,mark,title,description=''){
+  return '<div class="chk '+cls+'"><span class="m">'+mark+'</span><div>'+
+    title+(description?'<div class="mut">'+description+'</div>':'')+'</div></div>';
+}
+function uploadFilesView(){
+  let h='<div class="two"><div class="card"><span class="tag p1">PHASE 1</span>'+
+    (U.p1?checkRow('ok','✓',esc(U.p1.name),
+      U.p1.flipped?'แปลงค่าติดลบ '+U.p1.flipped+' ค่า':'RPP_ALL'):
+      checkRow('no','–','ยังไม่มี RPP_ALL'));
+  if(!canEdit(1))h+=checkRow('no','!','ไม่มีสิทธิ์บันทึก Phase 1');
+  h+='</div><div class="card"><span class="tag p2">PHASE 2</span>';
+
+  P2TAGS.forEach(([key,label])=>{
+    const f=U.p2[key];
+    h+=f?checkRow('ok','✓',esc(label),esc(f.name)+
+      (f.flipped?' · แปลงค่าติดลบ '+f.flipped+' ค่า':'')):
+      checkRow('no','–',esc(label),'ยังไม่มีไฟล์');
+  });
+  const pue=U.p2['pue|'];
+  h+=pue?checkRow('ok','✓','PUE',esc(pue.name)):
+    checkRow('opt','○','PUE','ไม่บังคับ');
+  if(!canEdit(2))h+=checkRow('no','!','ไม่มีสิทธิ์บันทึก Phase 2');
+  h+='</div></div><div class="card"><span class="tag mdb">MDB</span>';
+
+  [1,2].forEach(n=>{
+    const m=U.mdb[n];
+    if(!m){
+      h+=checkRow('opt','○','MDB Phase '+n,'ยังไม่มีไฟล์');
+      return;
+    }
+    h+=checkRow(m.errors.length?'no':'ok',m.errors.length?'!':'✓',
+      'MDB Phase '+n,esc(m.name)+' · '+m.rows.length+' แถว');
+    if(m.errors.length)h+=notice('err',messages(m.errors));
+    if(m.warnings.length){
+      h+=fold('mdb-warnings-'+n,'ข้อสังเกต '+m.warnings.length+' รายการ',
+        messages(m.warnings.slice(0,20)));
+    }
+  });
+  return h+'</div>';
+}
+function drySum(n){
+  const d=U.dry[n];
+  if(!d)return '';
+  let h='<div class="card"><b>'+esc(lbl(n))+'</b>';
+  if(d.err)h+=notice('err',esc(d.err));
+
+  if(d.s){
+    const s=d.s,problems=s.problems||[],warnings=s.warn||[];
+    if(n==='m'){
+      h+='<div class="mut">เพิ่มใหม่ '+(s.ins||0)+' · ทับเดิม '+(s.upd||0)+'</div>';
+    }else{
+      h+='<div class="mut">'+esc(thTs(s.ts))+
+        (s.prev_ts?' · ครั้งก่อน '+esc(thTs(s.prev_ts)):'')+'</div>'+
+        '<div class="tiles" style="margin-top:12px">'+
+        '<div class="tile"><b>'+fmt(s.site&&s.site.kw,2)+'</b><span>kW รวม</span></div>'+
+        '<div class="tile"><b>'+fmt(s.site&&s.site.a)+'</b><span>A รวม</span></div>'+
+        '<div class="tile"><b>'+esc(s.racks_with_power==null?'–':s.racks_with_power)+'</b><span>Rack มีโหลด</span></div>'+
+        '</div>';
+    }
+
+    if(problems.length){
+      h+=notice('err','<b>พบปัญหา '+problems.length+' รายการ</b>'+
+        messages(problems.slice(0,8)));
+    }
+    if(warnings.length){
+      h+=fold('dry-warnings-'+n,'ข้อสังเกต '+warnings.length+' รายการ',
+        messages(warnings.slice(0,20)));
+    }
+    if(!d.err&&!problems.length&&!warnings.length){
+      h+=notice('okb','ตรวจสอบผ่าน');
+    }
+  }
+
+  const r=U.res[n];
+  if(r){
+    h+=r.ok?notice('okb','บันทึกแล้ว'):
+      notice('err',esc(r.err)+' <button class="small" data-a="retry" data-n="'+n+'"'+
+        (U.busy?' disabled':'')+'>ลองใหม่</button>');
+  }
+  return h+'</div>';
+}
+function vUp(){
+  if(!canEdit(1)&&!canEdit(2)){
+    return '<div class="card"><b>ยังไม่มีสิทธิ์อัปโหลด</b>'+
+      '<div class="mut">ต้องใช้บัญชี editor / admin หรือรอโหลดสิทธิ์ให้เสร็จ</div>'+
+      '<button style="margin-top:12px" data-a="permissions">ตรวจสอบสิทธิ์อีกครั้ง</button></div>';
+  }
+
+  const any=!!U.p1||Object.keys(U.p2).length||Object.keys(U.mdb).length||U.unk.length;
+  const ready=plan().some(n=>U.dry[n]&&U.dry[n].s&&!U.dry[n].err);
+  const step=ready?2:any?1:0;
+  let h='<ol class="steps" aria-label="ขั้นตอนอัปโหลด">'+
+    ['เลือกไฟล์','ตรวจสอบ','บันทึก'].map((t,i)=>
+      '<li'+(i===step?' class="active" aria-current="step"':'')+'><b>'+
+      (i+1)+'</b>'+t+'</li>').join('')+'</ol>';
+
+  h+='<div class="drop" data-drop><b>เลือกไฟล์ไฟฟ้า</b>'+
+    '<div class="mut">CSV / ZIP · เลือกหลายไฟล์หรือลากมาวาง</div>'+
+    '<input type="file" data-file multiple accept=".csv,.zip,text/csv"'+
+    (U.busy||U.reading?' disabled':'')+' aria-label="เลือกไฟล์ไฟฟ้า"></div>';
+  if(U.reading)h+=notice('okb','กำลังอ่านไฟล์…');
+  if(U.err)h+=notice('err',esc(U.err));
+
+  if(!any)return h;
+
+  const count=P2TAGS.filter(([key])=>U.p2[key]).length;
+  h+=fold('files','ไฟล์ที่เลือก · P1 '+(U.p1?'1/1':'0/1')+' · P2 '+count+'/6',
+    uploadFilesView(),true);
+
+  if(U.unk.length)h+=notice('warn','ข้ามไฟล์ที่ไม่รู้จัก: '+esc(U.unk.join(', ')));
+  if(Object.keys(U.p2).length&&!p2Complete()){
+    h+=notice('warn','Phase 2 ขาด '+(6-count)+' ไฟล์ · เพิ่มไฟล์ได้โดยไม่ต้องล้าง');
+  }
+
+  const ns=plan();
+  h+='<div class="row"><button class="pri" data-a="dry"'+
+    (U.busy||U.reading||!ns.length?' disabled':'')+'>'+
+    (U.busy&&!Object.keys(U.dry).length?'กำลังตรวจสอบ…':'ตรวจสอบไฟล์')+'</button>'+
+    '<button data-a="reset"'+(U.busy||U.reading?' disabled':'')+'>ล้าง</button></div>';
+
+  const dates=ns.filter(n=>n!=='m')
+    .map(n=>U.dry[n]&&U.dry[n].s&&U.dry[n].s.ts).filter(Boolean);
+  if(dates.length===2){
+    if(dates[0].slice(0,10)!==dates[1].slice(0,10)){
+      h+=notice('err','ไฟล์สองเฟสเป็นคนละวัน: '+esc(thTs(dates[0]))+
+        ' / '+esc(thTs(dates[1]))+' กรุณาตรวจสอบก่อนบันทึก');
+    }else{
+      const diff=Math.abs(
+        new Date(dates[0].replace(' ','T'))-new Date(dates[1].replace(' ','T'))
+      )/36e5;
+      if(diff>2)h+=notice('warn','เวลาสองเฟสต่างกัน '+fmt(diff)+' ชม.');
+    }
+  }
+
+  h+=ns.map(drySum).join('');
+  const pending=ns.filter(n=>
+    U.dry[n]&&U.dry[n].s&&!U.dry[n].err&&!(U.res[n]&&U.res[n].ok)
+  );
+  const hasProblems=pending.some(n=>(U.dry[n].s.problems||[]).length);
+  if(pending.length){
+    h+='<div class="card"><div class="row between"><div>'+
+      '<b>'+pending.map(lbl).join(' + ')+'</b>'+
+      '<div class="mut">'+(hasProblems?'โปรดตรวจปัญหาด้านบนก่อนยืนยัน':'พร้อมบันทึก')+
+      '</div></div><button class="pri" data-a="save"'+
+      (U.busy||U.reading?' disabled':'')+'>'+
+      (U.busy?'กำลังบันทึก…':hasProblems?'ยืนยันบันทึกแม้พบปัญหา':'บันทึกข้อมูล')+
+      '</button></div></div>';
+  }
+  return h;
+}
+
+/* ==================== Shell / Rendering ==================== */
+function head(){
+  const count=computeAnomalies(S.cmp.preset).list.length;
+  const late=[nm(1),nm(2)].some(p=>p&&!p.empty&&(p.stale||isLate(p)));
+  const tab=(id,title,badge='')=>
+    '<button type="button" data-tab="'+id+'"'+
+    (S.tab===id?' class="on" aria-current="page"':'')+'>'+
+    title+badge+'</button>';
+
+  return '<header class="top"><div class="brand">'+
+    '<div class="brand-icon" aria-hidden="true">ϟ</div>'+
+    '<div><h1>Power <span class="grad">Hub</span></h1>'+
+    '<div class="mut">Phase 1 + 2</div></div></div>'+
+    '<button data-a="reload"'+(S.busy?' disabled':'')+'>'+
+    (S.busy?'กำลังโหลด…':'↻ รีเฟรช')+'</button></header>'+
+    '<nav class="tabs" aria-label="เมนูหลัก">'+
+    tab('sum','ภาพรวม')+
+    tab('cmp','เปรียบเทียบ',count?'<span class="count">'+count+'</span>':'')+
+    tab('up','อัปโหลด',late?'<span class="dot" role="img" aria-label="รอข้อมูลใหม่"></span>':'')+
+    '</nav>';
+}
+function hideTip(){
+  const tip=$('#tip');
+  if(tip)tip.hidden=true;
+  const line=$('#tcl'),dots=$('#tcd');
+  if(line)line.setAttribute('opacity','0');
+  if(dots)dots.innerHTML='';
+}
+function paint(){
+  const app=$('#app');
+  if(!app)return;
+  try{
+    app.querySelectorAll('[data-fold]').forEach(el=>{
+      UI.folds[el.dataset.fold]=el.open;
+    });
+
+    const same=UI.lastTab===S.tab;
+    const active=document.activeElement;
+    let focusSelector=null,selection=null;
+
+    if(same&&active&&app.contains(active)){
+      if(active.matches('[data-cmpq]')){
+        focusSelector='[data-cmpq]';
+        selection=[active.selectionStart,active.selectionEnd];
+      }else if(active.matches('[data-cmp]')){
+        focusSelector='[data-cmp="'+active.dataset.cmp+'"]';
+      }else if(active.matches('[data-tab]')){
+        focusSelector='[data-tab="'+active.dataset.tab+'"]';
+      }
+    }
+
+    const scrolls=same?Array.from(app.querySelectorAll('.scroll')).map(el=>el.scrollLeft):[];
+    const fileNodes={};
+    if(same){
+      ['data-file','data-cmpfile'].forEach(attr=>{
+        const el=app.querySelector('['+attr+']');
+        if(el)fileNodes[attr]=el;
+      });
+    }
+
+    let content;
+    if(S.tab==='up')content=vUp();
+    else if(S.tab==='cmp')content=vCmp();
+    else if(S.busy&&!S.d[1]&&!S.d[2]&&!S.err[1]&&!S.err[2]){
+      content='<div class="card loading">กำลังโหลดข้อมูล…</div>';
+    }else content=vSum();
+
+    app.innerHTML=head()+'<main>'+
+      (S.ok?notice('okb',esc(S.ok)):'')+
+      (S.fatal?notice('err',esc(S.fatal)):'')+
+      content+'</main>';
+
+    Object.keys(fileNodes).forEach(attr=>{
+      const fresh=app.querySelector('['+attr+']');
+      if(fresh){
+        const old=fileNodes[attr];
+        old.disabled=fresh.disabled;
+        fresh.replaceWith(old);
+      }
+    });
+
+    app.querySelectorAll('.scroll').forEach((el,i)=>{
+      if(scrolls[i]!=null)el.scrollLeft=scrolls[i];
+    });
+
+    if(focusSelector){
+      const next=app.querySelector(focusSelector);
+      if(next){
+        next.focus({preventScroll:true});
+        if(selection){
+          try{next.setSelectionRange(selection[0],selection[1])}catch(_){}
+        }
+      }
+    }
+    UI.lastTab=S.tab;
+    hideTip();
+  }catch(e){
+    console.error('Power Hub render:',e);
+    app.innerHTML='<div class="card"><h2>แสดงผล Power Hub ไม่สำเร็จ</h2>'+
+      notice('err',esc(e.message||String(e)))+
+      '<p class="mut">ส่งข้อความนี้พร้อมชื่อไฟล์และเลขบรรทัดใน Console เพื่อตรวจสอบ</p>'+
+      '<button data-a="hard-reload">โหลดหน้าใหม่</button></div>';
+  }
+}
+
+/* ==================== Chart interaction ==================== */
+function trendAt(event){
+  const svg=$('#trend');
+  if(!svg||!S.cols)return;
+  const rect=svg.getBoundingClientRect();
+  if(!rect.width)return;
+  const {W,H,c}=S.cols;
+  const x=(event.clientX-rect.left)/rect.width*W;
+  let best=null,distance=Infinity;
+  c.forEach(col=>{
+    const diff=Math.abs(col.x-x);
+    if(diff<distance){distance=diff;best=col}
+  });
+  if(!best||!best.v.length)return;
+
+  const line=svg.querySelector('#tcl');
+  line.setAttribute('x1',best.x);line.setAttribute('x2',best.x);
+  line.setAttribute('opacity','1');
+
+  svg.querySelector('#tcd').innerHTML=best.v.map(v=>
+    '<circle cx="'+best.x+'" cy="'+v.y+'" r="4" fill="'+v.c+
+    '" stroke="#07111e" stroke-width="2"/>'
+  ).join('');
+
+  const tip=$('#tip');
+  tip.innerHTML='<b>'+esc(dateLabel(best.d))+'</b>'+
+    best.v.map(v=>'<div><span style="color:'+v.c+'">●</span> '+
+      esc(v.n)+' <b>'+fmt(v.val,2)+'</b> kW</div>').join('');
+  tip.hidden=false;
+
+  const vw=document.documentElement.clientWidth;
+  const vh=document.documentElement.clientHeight;
+  const px=rect.left+best.x/W*rect.width;
+  const py=rect.top+Math.min(...best.v.map(v=>v.y))/H*rect.height;
+  const w=tip.offsetWidth,h=tip.offsetHeight;
+  let left=Math.max(8,Math.min(vw-w-8,px-w/2));
+  let top=py-h-14;
+  if(top<8)top=py+14;
+  top=Math.max(8,Math.min(vh-h-8,top));
+  tip.style.left=left+'px';tip.style.top=top+'px';
+}
+
+/* ==================== Events ==================== */
+document.addEventListener('toggle',event=>{
+  const el=event.target;
+  if(el instanceof Element&&el.matches('[data-fold]')){
+    UI.folds[el.dataset.fold]=el.open;
+  }
+},true);
+
+document.addEventListener('click',event=>{
+  const target=event.target instanceof Element?event.target:null;
+  if(!target)return;
+
+  if(target.closest('#trend')){trendAt(event);return}
+  hideTip();
+
+  const button=target.closest('[data-a],[data-tab]');
+  if(!button||button.disabled)return;
+
+  if(button.dataset.tab){
+    S.tab=button.dataset.tab;S.ok='';paint();return;
+  }
+
+  const action=button.dataset.a;
+  if(action==='hard-reload'){location.reload();return}
+  if(action==='reload'){
+    S.ok='';S.fatal='';
+    void load();void loadMe();return;
+  }
+  if(action==='permissions'){void loadMe();return}
+  if(action==='phase'){
+    if(parent===window){
+      S.fatal='เปิดหน้านี้ผ่าน Face Rack เพื่อไปยังรายละเอียดเฟส';
+      paint();return;
+    }
+    try{
+      parent.postMessage({
+        type:'rack-open-phase',phase:Number(button.dataset.n)
+      },location.origin);
+    }catch(e){S.fatal=e.message;paint()}
+    return;
+  }
+  if(action==='dry'){void dryRun();return}
+  if(action==='save'){void saveAll();return}
+  if(action==='retry'){
+    void saveAll(button.dataset.n==='m'?'m':Number(button.dataset.n));
+    return;
+  }
+  if(action==='reset'&&!U.busy&&!U.reading){
+    clearUpload();
+    const input=$('[data-file]');
+    if(input)input.value='';
+    paint();
+  }
+});
+
+document.addEventListener('change',event=>{
+  const el=event.target;
+  if(!(el instanceof Element))return;
+
+  if(el.matches('[data-file]')&&el.files.length){
+    const files=Array.from(el.files);
+    el.value='';
+    void addFiles(files);
+  }
+  if(el.matches('[data-cmpfile]')&&el.files.length){
+    const files=Array.from(el.files);
+    el.value='';
+    void loadPrevCsvFiles(files);
+  }
+  if(el.matches('[data-cmp]')){
+    S.cmp[el.dataset.cmp]=el.value;
+    paint();
+  }
+});
+document.addEventListener('input',event=>{
+  const el=event.target;
+  if(el instanceof Element&&el.matches('[data-cmpq]')){
+    S.cmp.q=el.value;
+    paint();
+  }
+});
+document.addEventListener('pointermove',event=>{
+  if(event.pointerType!=='mouse')return;
+  const target=event.target instanceof Element?event.target:null;
+  if(target&&target.closest('#trend'))trendAt(event);
+});
+document.addEventListener('pointerout',event=>{
+  if(event.pointerType!=='mouse')return;
+  const target=event.target instanceof Element?event.target:null;
+  const svg=target&&target.closest('#trend');
+  if(svg&&!(event.relatedTarget instanceof Node&&svg.contains(event.relatedTarget))){
+    hideTip();
+  }
+});
+window.addEventListener('resize',hideTip);
+window.addEventListener('scroll',hideTip,{passive:true});
+
+document.addEventListener('dragover',event=>{
+  const target=event.target instanceof Element?event.target:null;
+  const drop=target&&target.closest('[data-drop]');
+  if(drop){
+    event.preventDefault();
+    if(!U.busy&&!U.reading)drop.classList.add('hov');
+  }
+});
+document.addEventListener('dragleave',event=>{
+  const target=event.target instanceof Element?event.target:null;
+  const drop=target&&target.closest('[data-drop]');
+  if(drop&&!(event.relatedTarget instanceof Node&&drop.contains(event.relatedTarget))){
+    drop.classList.remove('hov');
+  }
+});
+document.addEventListener('drop',event=>{
+  const target=event.target instanceof Element?event.target:null;
+  const drop=target&&target.closest('[data-drop]');
+  if(!drop)return;
+  event.preventDefault();
+  drop.classList.remove('hov');
+  if(U.busy||U.reading)return;
+  if(event.dataTransfer&&event.dataTransfer.files.length){
+    void addFiles(Array.from(event.dataTransfer.files));
+  }
+});
+
+window.addEventListener('unhandledrejection',event=>{
+  console.error('Power Hub async:',event.reason);
+  S.fatal='ทำรายการไม่สำเร็จ: '+
+    (event.reason&&event.reason.message||String(event.reason));
+  paint();
+});
+
+/* ==================== Start ==================== */
+(async()=>{
+  try{
+    const tab=new URLSearchParams(location.search).get('tab');
+    if(['sum','cmp','up'].includes(tab))S.tab=tab;
+    S.busy=true;
+    paint();
+
+    await resolveGas();
+
+    S.busy=false;
+    void loadMe();
+    void load();
+
+    setInterval(()=>{
+      if(!document.hidden&&S.tab==='sum'&&!S.busy&&!U.busy){
+        void load();
+      }
+    },30*60*1000);
+  }catch(e){
+    S.busy=false;
+    S.fatal='เปิด Power Hub ไม่สำเร็จ: '+(e.message||String(e));
+    paint();
+  }
 })();
 </script>
+</body>
+</html>
