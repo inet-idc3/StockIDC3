@@ -24,6 +24,7 @@
   --grbg:rgba(70,223,177,.10);
   --ylbg:rgba(255,200,87,.10);
   --rdbg:rgba(255,107,107,.11);
+  --nav-h:60px; /* ความสูงแถบเมนูล่างบนมือถือ (ไม่รวม safe-area) */
 }
 *{box-sizing:border-box}
 html{
@@ -287,10 +288,10 @@ svg text{fill:var(--mut);font-size:11px}
 }
 @media(max-width:600px){
   #app{
-    padding-top:max(12px,env(safe-area-inset-top,0px));
+    padding-top:max(10px,env(safe-area-inset-top,0px));
     padding-left:max(12px,env(safe-area-inset-left,0px));
     padding-right:max(12px,env(safe-area-inset-right,0px));
-    padding-bottom:calc(104px + env(safe-area-inset-bottom,0px));
+    padding-bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom,0px));
   }
   h1{font-size:20px}
   h2{font-size:15px;margin-top:22px}
@@ -299,13 +300,15 @@ svg text{fill:var(--mut);font-size:11px}
   .tabs{
     position:fixed;z-index:50;bottom:0;left:0;right:0;
     width:100%;max-width:none;margin:0;
+    height:calc(var(--nav-h) + env(safe-area-inset-bottom,0px));
+    align-items:center;
     padding:
-      8px
+      0
       max(10px,env(safe-area-inset-right,0px))
-      calc(8px + env(safe-area-inset-bottom,0px))
+      env(safe-area-inset-bottom,0px)
       max(10px,env(safe-area-inset-left,0px));
     border:0;border-top:1px solid var(--line);
-    border-radius:17px 17px 0 0;
+    border-radius:0;
     background:#0a1725;
     box-shadow:0 -8px 24px rgba(0,0,0,.22);
   }
@@ -647,7 +650,7 @@ body.fr-on #app{padding-bottom:0}
   .brand .mut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
   .tabs{overflow-x:auto;overflow-y:hidden;gap:2px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
   .tabs button{flex:0 0 auto;min-width:76px;padding:10px 12px;white-space:nowrap;scroll-snap-align:center}
-  .fw{padding:0 12px calc(104px + env(safe-area-inset-bottom,0px))}
+  .fw{padding:0 12px calc(var(--nav-h) + 14px + env(safe-area-inset-bottom,0px))}
   body.fr-on #app{padding-bottom:0}
   main{margin-top:12px}
 }
