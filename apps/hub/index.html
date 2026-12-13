@@ -1152,6 +1152,32 @@ async function loadSheetCompare(autoSave){
   }catch(e){S.sheetCmp.err=e.message||String(e)}
   finally{S.sheetCmp.syncing=false;paint()}
 }
+/* ซ่อมรหัส Rack ที่ Google Sheets แปลงเป็นวันที่ (เช่น "12-19" -> Sun Dec 01 2019 ...) */
+const MON3={Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+function fixRackKeys(racks,known){
+  if(!racks)return racks;
+  const ks=Object.keys(racks);
+  if(!ks.some(k=>/GMT|^\d{4}-\d{2}-\d{2}/.test(k)))return racks;
+  const have=new Set(Object.keys(known||{})),out={},p2=x=>String(x).padStart(2,'0');
+  ks.forEach(k=>{
+    let key=k;
+    if(!have.has(k)){
+      let y=0,m=0,d=0,x;
+      if((x=/^(\d{4})-(\d{2})-(\d{2})/.exec(k))){y=+x[1];m=+x[2];d=+x[3]}
+      else if((x=/^[A-Za-z]{3} ([A-Za-z]{3}) (\d{1,2}) (\d{4})/.exec(k))){m=MON3[x[1]]||0;d=+x[2];y=+x[3]}
+      if(y&&m){
+        const yy=y%100;
+        const my=[m+'-'+p2(yy),p2(m)+'-'+p2(yy),m+'-'+yy];
+        const md=[m+'-'+p2(d),p2(m)+'-'+p2(d),d+'-'+p2(m),p2(d)+'-'+p2(m)];
+        const c=d===1?my.concat(md):md.concat(my);
+        const hit=c.find(z=>have.has(z)&&!(z in out)&&!(z in racks));
+        if(hit)key=hit;
+      }
+    }
+    out[key]=racks[k];
+  });
+  return out;
+}
 function resolvePrev(n){
   const d=S.d[n];
   if(!d||!d.ok||d.empty)return null;
@@ -1167,12 +1193,12 @@ function resolvePrev(n){
   if(base&&base.racks&&(!base.date||base.date<today)){
     return{
       ts:base.ts||base.date,date:base.date||'',
-      src:'sheet',racks:base.racks
+      src:'sheet',racks:fixRackKeys(base.racks,d.racks)
     };
   }
   const prev=S.sheetCmp.today&&S.sheetCmp.today[n];
   if(prev&&prev.racks&&prev.date&&prev.date<today){
-    return{ts:prev.ts||prev.date,date:prev.date,src:'sheet',racks:prev.racks};
+    return{ts:prev.ts||prev.date,date:prev.date,src:'sheet',racks:fixRackKeys(prev.racks,d.racks)};
   }
   return null;
 }
