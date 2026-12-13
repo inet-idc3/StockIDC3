@@ -1170,7 +1170,19 @@ function fixRackKeys(racks,known){
         const my=[m+'-'+p2(yy),p2(m)+'-'+p2(yy),m+'-'+yy];
         const md=[m+'-'+p2(d),p2(m)+'-'+p2(d),d+'-'+p2(m),p2(d)+'-'+p2(m)];
         const c=d===1?my.concat(md):md.concat(my);
-        const hit=c.find(z=>have.has(z)&&!(z in out)&&!(z in racks));
+        let hit=c.find(z=>have.has(z)&&!(z in out)&&!(z in racks));
+        if(!hit){
+          // สำรอง: เทียบเฉพาะตัวเลขในรหัสจริง เช่น R12-19 / 12-19 / 12-019
+          const pairs=d===1?[[m,yy],[m,d],[d,m]]:[[m,d],[d,m],[m,yy]];
+          for(const pr of pairs){
+            hit=Object.keys(known||{}).find(z=>{
+              if(z in out||z in racks)return false;
+              const nn=(z.match(/\d+/g)||[]).map(Number);
+              return nn.length>=2&&nn[nn.length-2]===pr[0]&&nn[nn.length-1]===pr[1];
+            });
+            if(hit)break;
+          }
+        }
         if(hit)key=hit;
       }
     }
@@ -1184,7 +1196,7 @@ function resolvePrev(n){
 
   if(d.prev_racks)return{
     ts:d.prev_ts||'',date:String(d.prev_ts||'').slice(0,10),
-    src:'gas',racks:d.prev_racks
+    src:'gas',racks:fixRackKeys(d.prev_racks,d.racks)
   };
   if(S.prevCsv[n])return S.prevCsv[n];
 
