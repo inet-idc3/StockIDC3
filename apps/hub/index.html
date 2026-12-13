@@ -1152,48 +1152,21 @@ async function loadSheetCompare(autoSave){
   }catch(e){S.sheetCmp.err=e.message||String(e)}
   finally{S.sheetCmp.syncing=false;paint()}
 }
-/* ซ่อมรหัส Rack ที่ Google Sheets แปลงเป็นวันที่ (เช่น "12-19" -> Sun Dec 01 2019 ...) */
+/* ซ่อมรหัส Rack ที่ Google Sheets แปลงเป็นวันที่
+   รหัสจริงคือ โซน-แถว-ตู้ เช่น 02-07-01 ซึ่ง Sheets อ่านเป็น วัน-เดือน-ปี => Jul 02 2001
+   กู้กลับได้ตรง ๆ เป็น dd-MM-yy (ไม่เดา ไม่จับคู่ตัวเลขหลวม ๆ) */
 const MON3={Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
-function fixRackKeys(racks,known){
+function fixRackKeys(racks){
   if(!racks)return racks;
   const ks=Object.keys(racks);
   if(!ks.some(k=>/GMT|^\d{4}-\d{2}-\d{2}/.test(k)))return racks;
-  const have=new Set(Object.keys(known||{})),out={},p2=x=>String(x).padStart(2,'0');
+  const out={},p2=x=>String(x).padStart(2,'0');
   ks.forEach(k=>{
-    let key=k;
-    if(!have.has(k)){
-      let y=0,m=0,d=0,x;
-      if((x=/^(\d{4})-(\d{2})-(\d{2})/.exec(k))){y=+x[1];m=+x[2];d=+x[3]}
-      else if((x=/^[A-Za-z]{3} ([A-Za-z]{3}) (\d{1,2}) (\d{4})/.exec(k))){m=MON3[x[1]]||0;d=+x[2];y=+x[3]}
-      if(y&&m){
-        const yy=y%100;
-        const zrk=[p2(m)+'-'+p2(d)+'-'+p2(yy)];   // รหัส ZZ-RR-KK ที่ Sheets อ่านเป็น เดือน-วัน-ปี
-        const my=[m+'-'+p2(yy),p2(m)+'-'+p2(yy),m+'-'+yy];
-        const md=[m+'-'+p2(d),p2(m)+'-'+p2(d),d+'-'+p2(m),p2(d)+'-'+p2(m)];
-        const c=zrk.concat(d===1?my.concat(md):md.concat(my));
-        let hit=c.find(z=>have.has(z)&&!(z in out)&&!(z in racks));
-        if(!hit){
-          // สำรอง: เทียบเฉพาะตัวเลขในรหัสจริง เช่น R12-19 / 12-19 / 12-019
-          const tri=Object.keys(known||{}).find(z=>{
-            if(z in out||z in racks)return false;
-            const nn=(z.match(/\d+/g)||[]).map(Number);
-            return nn.length===3&&nn[0]===m&&nn[1]===d&&nn[2]===yy;
-          });
-          if(tri)hit=tri;
-          const pairs=hit?[]:d===1?[[m,yy],[m,d],[d,m]]:[[m,d],[d,m],[m,yy]];
-          for(const pr of pairs){
-            hit=Object.keys(known||{}).find(z=>{
-              if(z in out||z in racks)return false;
-              const nn=(z.match(/\d+/g)||[]).map(Number);
-              return nn.length>=2&&nn[nn.length-2]===pr[0]&&nn[nn.length-1]===pr[1];
-            });
-            if(hit)break;
-          }
-        }
-        if(hit)key=hit;
-      }
-    }
-    out[key]=racks[k];
+    let key=k,y=0,m=0,d=0,x;
+    if((x=/^(\d{4})-(\d{2})-(\d{2})/.exec(k))){y=+x[1];m=+x[2];d=+x[3]}
+    else if((x=/^[A-Za-z]{3} ([A-Za-z]{3}) (\d{1,2}) (\d{4})/.exec(k))){m=MON3[x[1]]||0;d=+x[2];y=+x[3]}
+    if(y&&m&&d)key=p2(d)+'-'+p2(m)+'-'+p2(y%100);
+    if(!(key in out)||key===k)out[key]=racks[k];
   });
   return out;
 }
@@ -1203,7 +1176,7 @@ function resolvePrev(n){
 
   if(d.prev_racks)return{
     ts:d.prev_ts||'',date:String(d.prev_ts||'').slice(0,10),
-    src:'gas',racks:fixRackKeys(d.prev_racks,d.racks)
+    src:'gas',racks:fixRackKeys(d.prev_racks)
   };
   if(S.prevCsv[n])return S.prevCsv[n];
 
@@ -1212,12 +1185,12 @@ function resolvePrev(n){
   if(base&&base.racks&&(!base.date||base.date<today)){
     return{
       ts:base.ts||base.date,date:base.date||'',
-      src:'sheet',racks:fixRackKeys(base.racks,d.racks)
+      src:'sheet',racks:fixRackKeys(base.racks)
     };
   }
   const prev=S.sheetCmp.today&&S.sheetCmp.today[n];
   if(prev&&prev.racks&&prev.date&&prev.date<today){
-    return{ts:prev.ts||prev.date,date:prev.date,src:'sheet',racks:fixRackKeys(prev.racks,d.racks)};
+    return{ts:prev.ts||prev.date,date:prev.date,src:'sheet',racks:fixRackKeys(prev.racks)};
   }
   return null;
 }
