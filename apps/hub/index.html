@@ -657,6 +657,18 @@ body.fr-on #app{padding-bottom:0}
 @media(max-width:380px){.brand .mut{display:none}}
 
 </style>
+<style>
+/* ฝังใน Portal: แถบบนของ Portal กันแถบสถานะให้แล้ว · ล่างเหลือเท่าที่พ้น Home Indicator */
+html.emb{--nav-h:54px;--sb:max(6px, calc(env(safe-area-inset-bottom,0px) - 18px))}
+html.emb,html.emb body{background:#07111e}
+html.emb #app{padding-top:4px}
+@media(max-width:1023px){
+  html.emb body:not(.fr-on) #app{padding-bottom:calc(var(--nav-h) + var(--sb))}
+  html.emb #app .tabs:not(#sroot .tabs){height:calc(var(--nav-h) + var(--sb));padding-bottom:var(--sb);background:#07111e;box-shadow:none}
+  html.emb .fw{padding-bottom:calc(var(--nav-h) + var(--sb))}
+}
+</style>
+<script>if(self!==top)document.documentElement.classList.add('emb')</script>
 </head>
 
 <body>
