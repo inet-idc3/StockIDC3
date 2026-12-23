@@ -680,7 +680,10 @@ html.skin-a:not([data-theme=dark]) body #pt-ai{
     border:1px solid rgba(255,255,255,.95)!important;
     box-shadow:0 14px 32px -14px rgba(15,43,92,.28),0 0 0 1px rgba(15,43,92,.07)!important;
   }
-  html.skin-a:not([data-theme=dark]) header nav .ind{background:linear-gradient(135deg,#0052cc,#0095c8)!important;box-shadow:0 6px 14px -6px rgba(0,82,204,.5)!important}
+  html.skin-a:not([data-theme=dark]) header nav{overflow:hidden!important}
+  html.skin-a:not([data-theme=dark]) header nav a.on{background:transparent!important;box-shadow:none!important;color:#ffffff!important}
+  html.skin-a:not([data-theme=dark]) header nav a.on svg{color:#ffffff!important}
+  html.skin-a:not([data-theme=dark]) header nav .ind{background:linear-gradient(135deg,#0052cc,#0095c8)!important;box-shadow:0 6px 14px -6px rgba(0,82,204,.5)!important;border-radius:14px!important}
 }
 
 /* ── DARK: Obsidian Cyber-NOC (Refined + มีมิติ) ── */
@@ -748,7 +751,10 @@ html.skin-a[data-theme=dark] main #h3b.on{background:#10b981!important}
 html.skin-a[data-theme=dark] body #pt-ai{background:linear-gradient(135deg,#0891b2,#10b981)!important;box-shadow:0 12px 26px -8px rgba(0,196,212,.48),0 0 0 3px #0f182a!important}
 @media(max-width:1099px){
   html.skin-a[data-theme=dark] header nav{background:rgba(13,21,36,.96)!important;border:1px solid rgba(148,163,184,.18)!important;box-shadow:0 14px 32px -12px rgba(0,0,0,.72)!important}
-  html.skin-a[data-theme=dark] header nav .ind{background:rgba(0,196,212,.22)!important;box-shadow:inset 0 0 0 1px rgba(0,196,212,.52)!important}
+  html.skin-a[data-theme=dark] header nav{overflow:hidden!important}
+  html.skin-a[data-theme=dark] header nav a.on{background:transparent!important;box-shadow:none!important;color:#a5f3fc!important}
+  html.skin-a[data-theme=dark] header nav a.on svg{color:#22d3ee!important}
+  html.skin-a[data-theme=dark] header nav .ind{background:rgba(0,196,212,.22)!important;box-shadow:inset 0 0 0 1px rgba(0,196,212,.52)!important;border-radius:14px!important}
 }
 
 /* ── จัดระเบียบหน้าต่างไฟฟ้า (#rpw · ไอคอน ⚡) ให้เป็นระเบียบ & สวยขึ้นทั้งสอง Phase ── */
