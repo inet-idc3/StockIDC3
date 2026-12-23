@@ -12,16 +12,31 @@ if (new URLSearchParams(location.search).get('color') !== 'cream') {
   new MutationObserver(blue).observe(root, { attributes: true, attributeFilter: ['data-skin'] });
 }
 
-/* บังคับธีมสว่าง: เปิดกฎ light และปิดกฎ dark ที่แอปมีอยู่แล้ว */
-const light = () => [...document.styleSheets].forEach(s => {
-  let rules; try { rules = s.cssRules; } catch (e) { return; }
-  [...rules].forEach(r => {
-    if (!r.media) return;
-    const t = r.media.mediaText;
-    if (/prefers-color-scheme:\s*light/.test(t)) r.media.mediaText = 'all';
-    else if (/prefers-color-scheme:\s*dark/.test(t)) r.media.mediaText = 'not all';
+/* สลับโหมดสว่าง/มืด (บันทึกไว้ใน localStorage) — ค่าเริ่มต้นคือ light */
+const THEME_KEY = 'skaTheme_v1';
+const getTheme = () => { try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch (_) { return 'light'; } };
+const applyMediaTheme = mode => {
+  const isDark = mode === 'dark';
+  root.dataset.theme = mode;
+  root.style.colorScheme = mode;
+  [...document.styleSheets].forEach(sh => {
+    let rules; try { rules = sh.cssRules; } catch (e) { return; }
+    [...rules].forEach(r => {
+      if (!r.media) return;
+      const t = r.media.mediaText;
+      if (r.media.__orig == null && /prefers-color-scheme/.test(t)) r.media.__orig = t;
+      const orig = r.media.__orig || t;
+      if (/prefers-color-scheme:\s*light/.test(orig)) r.media.mediaText = isDark ? 'not all' : 'all';
+      else if (/prefers-color-scheme:\s*dark/.test(orig)) r.media.mediaText = isDark ? 'all' : 'not all';
+    });
   });
-});
+};
+const light = () => applyMediaTheme(getTheme());
+window.SkaTheme = {
+  get: getTheme,
+  set(mode) { try { localStorage.setItem(THEME_KEY, mode); } catch (_) { } applyMediaTheme(mode); window.dispatchEvent(new CustomEvent('ska-theme', { detail: mode })); },
+  toggle() { this.set(getTheme() === 'dark' ? 'light' : 'dark'); }
+};
 
 const st = document.createElement('style');
 st.textContent = `
@@ -138,19 +153,28 @@ const isP2 = /\/rack2\//.test(location.pathname) || /Phase\s*2/i.test(document.t
 const phaseLbl = isP2 ? 'PHASE 2' : 'PHASE 1';
 
 const st = document.createElement('style');
-st.textContent = `.ska-user,.ska-brand,.ska-av-pop,.nav-av{display:none}
+st.textContent = `.ska-user,.ska-brand,.ska-av-pop,.nav-av,.ska-ctrl-row{display:none}
 @media(max-width:1099px){
   /* ซ่อนชื่อผู้ดูแลและปุ่มซ้ำบนบาร์ด้านบน */
   .skin-a header .utility .sn,.skin-a header .utility .sync-time,.skin-a header .utility #syb,.skin-a header .utility #syo{display:none!important}
   .skin-a header #pt-ph{display:none!important}
-  /* โลโก้ INET IDC-3 (สไตล์แบบที่ 1 — Server Rack Badge + Midnight Sapphire & Electric Teal) */
-  html.skin-a header .ska-brand{order:2;display:inline-flex;align-items:center;gap:8px;padding:2px 4px 2px 0;background:none;border:0;box-shadow:none;color:#081632;flex:none;white-space:nowrap;line-height:1}
-  html.skin-a header .ska-brand .em{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#081a38;box-shadow:0 3px 10px -4px rgba(8,26,56,.45);flex:none}
-  html.skin-a header .ska-brand .em svg{width:20px;height:20px;display:block}
-  html.skin-a header .ska-brand .bt{font:800 14px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.4px;color:#081a38}
-  html.skin-a header .ska-brand .bt .lt{font-weight:500;color:#0e254d}
-  html.skin-a header .ska-brand .bt .ac{font-weight:800;color:#00b6c7}
-  html.skin-a header .ska-brand .bp{font:700 9.5px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.45px;padding:3.5px 7px;border-radius:99px;background:#e0f9fc;border:1.25px solid #00c4d4;color:#081a38}
+  /* โลโก้ INET IDC-3 (ใช้คลาส ska-* ทั้งหมดเพื่อไม่ให้ชนกับ .bt / .ac ของแอป) */
+  html.skin-a header .ska-brand{order:2;display:inline-flex!important;align-items:center;gap:8px;padding:0!important;margin:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;flex:none;white-space:nowrap;line-height:1}
+  html.skin-a header .ska-brand .ska-em{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#081a38;box-shadow:0 3px 10px -4px rgba(8,26,56,.4);flex:none}
+  html.skin-a header .ska-brand .ska-em svg{width:20px;height:20px;display:block}
+  html.skin-a header .ska-brand .ska-wm{all:unset;display:inline-flex;align-items:baseline;font:800 14.5px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.3px;color:#081a38;background:none;border:0;padding:0;margin:0;box-shadow:none}
+  html.skin-a header .ska-brand .ska-lt{all:unset;font-weight:500;color:#1e355e;margin-left:4.5px;background:none;border:0;padding:0}
+  html.skin-a header .ska-brand .ska-num{all:unset;font-weight:800;color:#00a8ba;background:none;border:0;padding:0}
+  html.skin-a header .ska-brand .ska-ph{font:700 9.5px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.45px;padding:4px 7px;border-radius:99px;background:#e6f9fb;border:1px solid #00bfd1;color:#081a38;white-space:nowrap}
+  /* ปุ่มสลับโหมดมืด/สว่างบนมือถือ */
+  html.skin-a header .ska-th-btn{order:3;margin-left:auto;width:34px;height:34px;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:15px;display:grid;place-items:center;cursor:pointer;flex:none;touch-action:manipulation}
+  html.skin-a header:not(:has(#q:not([hidden]))) h1{margin-left:0!important}
+  /* Dark mode polish */
+  html.skin-a[data-theme=dark] header .ska-brand .ska-em{background:#0f274d;box-shadow:0 0 0 1px rgba(56,189,248,.35),0 4px 12px -4px rgba(0,196,212,.45)}
+  html.skin-a[data-theme=dark] header .ska-brand .ska-wm{color:#f1f5f9}
+  html.skin-a[data-theme=dark] header .ska-brand .ska-lt{color:#cbd5e1}
+  html.skin-a[data-theme=dark] header .ska-brand .ska-num{color:#22d3ee}
+  html.skin-a[data-theme=dark] header .ska-brand .ska-ph{background:rgba(34,211,238,.14);border-color:rgba(34,211,238,.5);color:#cffafe}
   /* ซ่อนกล่อง utility บนมือถือเมื่อไม่ได้เปิดช่องค้นหา */
   html.skin-a header:not(:has(#q:not([hidden]))) .utility{display:none!important}
   html.skin-a header:not(:has(#q:not([hidden]))) h1{margin-left:auto}
@@ -173,12 +197,13 @@ st.textContent = `.ska-user,.ska-brand,.ska-av-pop,.nav-av{display:none}
   html.skin-a .ska-av-pop .acts button{flex:1;min-height:36px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
   html.skin-a .ska-av-pop .acts .out{color:var(--rd)}
 }
-@media(max-width:360px){
+@media(max-width:380px){
   html.skin-a header .ska-brand{gap:6px}
-  html.skin-a header .ska-brand .em{width:25px;height:25px;border-radius:7px}
-  html.skin-a header .ska-brand .em svg{width:18px;height:18px}
-  html.skin-a header .ska-brand .bt{font-size:12.5px}
-  html.skin-a header .ska-brand .bp{font-size:8.5px;padding:3px 6px}
+  html.skin-a header .ska-brand .ska-em{width:25px;height:25px;border-radius:7px}
+  html.skin-a header .ska-brand .ska-em svg{width:18px;height:18px}
+  html.skin-a header .ska-brand .ska-wm{font-size:12.5px}
+  html.skin-a header .ska-brand .ska-ph{font-size:8.5px;padding:3px 5.5px}
+  html.skin-a header .ska-th-btn{width:32px;height:32px;font-size:14px}
 }
 @media(min-width:1100px){
   .skin-a header .ska-user{display:flex;flex-direction:column;gap:8px;flex:none;margin-top:auto;position:sticky;bottom:-16px;z-index:5;padding:10px;border:1px solid var(--line);border-radius:18px;background:var(--cardsolid);box-shadow:0 -8px 20px -14px var(--sh)}
@@ -199,8 +224,40 @@ document.head.appendChild(st);
 const brand = document.createElement('div');
 brand.className = 'ska-brand';
 brand.setAttribute('aria-label', 'INET IDC-3 ' + phaseLbl);
-brand.innerHTML = `<span class="em" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3.5" width="18" height="4.8" rx="1.6" fill="#eef6ff"/><rect x="3" y="9.6" width="18" height="4.8" rx="1.6" fill="#eef6ff"/><rect x="3" y="15.7" width="18" height="4.8" rx="1.6" fill="#eef6ff"/><circle cx="6.2" cy="5.9" r="1.25" fill="#00c4d4"/><circle cx="6.2" cy="12" r="1.25" fill="#00c4d4"/><circle cx="6.2" cy="18.1" r="1.25" fill="#00c4d4"/><rect x="12.2" y="5.2" width="6.2" height="1.4" rx=".7" fill="#00b6c7"/><rect x="12.2" y="11.3" width="6.2" height="1.4" rx=".7" fill="#00b6c7"/><rect x="12.2" y="17.4" width="6.2" height="1.4" rx=".7" fill="#00b6c7"/></svg></span><span class="bt">INET <span class="lt">IDC-</span><span class="ac">3</span></span><span class="bp">${phaseLbl}</span>`;
+brand.innerHTML = `<span class="ska-em" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3.5" width="18" height="4.8" rx="1.6" fill="#eef6ff"/><rect x="3" y="9.6" width="18" height="4.8" rx="1.6" fill="#eef6ff"/><rect x="3" y="15.7" width="18" height="4.8" rx="1.6" fill="#eef6ff"/><circle cx="6.2" cy="5.9" r="1.25" fill="#00c4d4"/><circle cx="6.2" cy="12" r="1.25" fill="#00c4d4"/><circle cx="6.2" cy="18.1" r="1.25" fill="#00c4d4"/><rect x="12.2" y="5.2" width="6.2" height="1.4" rx=".7" fill="#00b6c7"/><rect x="12.2" y="11.3" width="6.2" height="1.4" rx=".7" fill="#00b6c7"/><rect x="12.2" y="17.4" width="6.2" height="1.4" rx=".7" fill="#00b6c7"/></svg></span><span class="ska-wm">INET<span class="ska-lt">IDC-</span><span class="ska-num">3</span></span><span class="ska-ph">${phaseLbl}</span>`;
 head.append(brand);
+
+/* ปุ่มสลับโหมดสว่าง / มืด */
+const thBtn = document.createElement('button');
+thBtn.type = 'button';
+thBtn.className = 'ska-th-btn';
+const syncThBtn = () => {
+  const dark = window.SkaTheme && window.SkaTheme.get() === 'dark';
+  const desk = innerWidth >= 1100;
+  thBtn.textContent = desk ? (dark ? '☀ โหมดสว่าง' : '☾ โหมดมืด') : (dark ? '☀' : '☾');
+  thBtn.title = dark ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด';
+  thBtn.setAttribute('aria-label', thBtn.title);
+};
+thBtn.onclick = () => { window.SkaTheme && window.SkaTheme.toggle(); syncThBtn(); };
+addEventListener('ska-theme', syncThBtn);
+addEventListener('resize', syncThBtn);
+const ctrlRow = document.createElement('div');
+ctrlRow.className = 'ska-ctrl-row';
+const h1El = head.querySelector('h1');
+const placeCtrl = () => {
+  if (innerWidth >= 1100) {
+    if (!ctrlRow.isConnected) head.append(ctrlRow);
+    if (thBtn.parentNode !== ctrlRow) ctrlRow.append(thBtn);
+    if (h1El && h1El.parentNode !== ctrlRow) ctrlRow.append(h1El);
+  } else {
+    if (thBtn.parentNode !== head) head.append(thBtn);
+    if (h1El && h1El.parentNode !== head) head.append(h1El);
+    if (ctrlRow.isConnected) ctrlRow.remove();
+  }
+  syncThBtn();
+};
+addEventListener('resize', placeCtrl);
+placeCtrl();
 
 const card = document.createElement('div');
 card.className = 'ska-user';
@@ -293,12 +350,45 @@ st.textContent = `@media(min-width:1100px){
 html.skin-a body{padding-left:268px}
 ${H}{top:10px;bottom:10px;left:10px;width:248px;gap:6px;padding:12px!important;border:1px solid var(--line);border-radius:22px;background:var(--cardsolid);box-shadow:0 14px 34px -18px var(--sh)}
 ${H}>*{flex:none;order:5}
-${H} #pt-back{order:0;width:100%;height:30px;font-size:14px;border:1px solid var(--line);border-radius:10px}
-${H} #pt-back::after{content:"\\00a0กลับ"}
-${H}.has-back #pt-back{display:none}
-${H} #pt-ph{display:none}
-${H} h1{order:1}
-${H} .utility{order:2}
+/* ซ่อนปุ่ม Back ซ้ำบนจอคอมเมื่อฝังอยู่ใน Portal (ใช้ปุ่มกลับของ Portal แทน) */
+${H} #pt-back{display:none!important}
+${H} #hd-back{order:0;width:100%;height:32px;font-size:13px;border:1px solid var(--line);border-radius:10px;justify-content:center}
+${H} #pt-ph{display:none!important}
+/* โลโก้บริษัทด้านบนซ้ายสไตล์ KINORA */
+${H} .ska-brand{order:0;display:flex!important;align-items:center;gap:9px;padding:6px 4px 10px!important;margin:0 0 2px!important;background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important;white-space:nowrap;width:100%}
+${H} .ska-brand .ska-em{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:#081a38;box-shadow:0 4px 12px -4px rgba(8,26,56,.45);flex:none}
+${H} .ska-brand .ska-em svg{width:22px;height:22px;display:block}
+${H} .ska-brand .ska-wm{all:unset;display:inline-flex;align-items:baseline;font:800 15px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.3px;color:var(--ink)}
+${H} .ska-brand .ska-lt{all:unset;font-weight:500;color:var(--mut);margin-left:4.5px}
+${H} .ska-brand .ska-num{all:unset;font-weight:800;color:#00a8ba}
+${H} .ska-brand .ska-ph{margin-left:auto;font:700 9px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.45px;padding:4px 6.5px;border-radius:99px;background:#e6f9fb;border:1px solid #00bfd1;color:#081a38}
+/* แถวควบคุมกระชับใต้โลโก้: ปุ่มสลับโหมดมืด/สว่าง + ปุ่มไฟ ในแถวเดียวกัน (ไม่เหลือแถวโล่ง) */
+${H} .ska-ctrl-row{order:1;display:flex;align-items:center;gap:6px;width:100%;margin:4px 0 2px}
+${H} .ska-ctrl-row .ska-th-btn{flex:1;display:flex!important;align-items:center;justify-content:center;gap:6px;height:36px;margin:0;border-radius:11px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:600 12.5px/1 "IBM Plex Sans Thai",system-ui,sans-serif;cursor:pointer;transition:background .2s}
+${H} .ska-ctrl-row .ska-th-btn:hover{background:var(--dualbg)}
+${H} .ska-ctrl-row h1{flex:none;margin:0!important;display:flex!important;align-items:center;min-height:0}
+${H} .ska-ctrl-row h1>i,${H} .ska-ctrl-row h1>.identity{display:none!important}
+${H} .ska-ctrl-row h1 #rpw-btn{margin:0!important;width:36px!important;height:36px!important;border-radius:11px!important}
+${H} .ska-th-btn{order:1;display:flex!important;align-items:center;justify-content:center;gap:6px;width:100%;height:36px;margin:4px 0 2px;border-radius:11px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:600 12.5px/1 "IBM Plex Sans Thai",system-ui,sans-serif;cursor:pointer;transition:background .2s}
+${H} .ska-th-btn:hover{background:var(--dualbg)}
+${H} h1{order:1;display:flex!important;align-items:center;justify-content:flex-end;margin:0!important;min-height:0}
+${H} h1>i,${H} h1>.identity{display:none!important}
+${H} .utility{order:2;margin:0 0 2px}
+${H} .utility:not(:has(#q:not([hidden]))) #sy{margin:0;padding:0 4px}
+/* Dark mode overrides for KINORA-style sleek obsidian look */
+html.skin-a[data-theme=dark]{color-scheme:dark;--bg1:#090d16;--bg2:#0e1525;--ink:#e5ecf7;--mut:#8fa0bd;--line:rgba(255,255,255,.09);--hi:rgba(255,255,255,.06);--card:#121a28;--card2:#0e1420;--cardsolid:#111827;--dual:#38bdf8;--dualbg:rgba(56,189,248,.16);--hdbg:rgba(13,19,31,.88);--navbg:rgba(17,24,39,.92);--sh:rgba(0,0,0,.55);--emp:rgba(255,255,255,.08)}
+html.skin-a[data-theme=dark] body{background:#090d16;color:var(--ink)}
+html.skin-a[data-theme=dark] body::before{background:radial-gradient(600px 420px at 85% -5%,rgba(14,165,233,.14),transparent 70%),radial-gradient(500px 460px at -10% 45%,rgba(34,211,238,.08),transparent 70%),linear-gradient(180deg,#0b1120,#090d16 70%)}
+html.skin-a[data-theme=dark] header{background:#0f1623!important;border-color:rgba(255,255,255,.09)!important}
+html.skin-a[data-theme=dark] header .ska-brand .ska-em{background:#0b2347;box-shadow:0 0 0 1px rgba(34,211,238,.4),0 4px 14px -4px rgba(0,196,212,.45)}
+html.skin-a[data-theme=dark] header .ska-brand .ska-wm{color:#f1f5f9}
+html.skin-a[data-theme=dark] header .ska-brand .ska-lt{color:#94a3b8}
+html.skin-a[data-theme=dark] header .ska-brand .ska-num{color:#22d3ee}
+html.skin-a[data-theme=dark] header .ska-brand .ska-ph{background:rgba(34,211,238,.14);border-color:rgba(34,211,238,.45);color:#cffafe}
+html.skin-a[data-theme=dark] header nav a.on{background:linear-gradient(135deg,#0891b2,#2563eb)!important;color:#fff!important}
+html.skin-a[data-theme=dark] header .ska-tools button{color:#cbd5e1}
+html.skin-a[data-theme=dark] header .ska-tools button:hover{background:rgba(56,189,248,.12);color:#fff}
+html.skin-a[data-theme=dark] .ska-av-pop{background:#111827;border-color:rgba(255,255,255,.12)}
 ${H} nav{order:3;gap:0;padding:0;border:0;background:none;box-shadow:none}
 ${H} nav a{min-height:36px;border-radius:12px}
 ${H} #pt-ai{order:4;flex-direction:row;justify-content:flex-start;gap:10px;width:100%;height:38px;padding:0 14px;border-radius:12px;font-size:14px}
@@ -312,9 +402,8 @@ ${H} .ska-user .who{align-items:center}
 ${H} .ska-user .av{width:48px;height:48px}
 ${H} .ska-user .who>div:last-child{flex:1}
 ${H} .ska-user .nm{white-space:normal;overflow-wrap:anywhere;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-${H} h1{display:flex!important;align-items:center;gap:9px}
-${H} h1 i{display:grid!important}
-${H} h1 .identity{display:block!important;flex:1;min-width:0}
+${H} h1{display:flex!important;align-items:center;gap:8px;justify-content:flex-end}
+${H} h1 i,${H} h1 .identity{display:none!important}
 main .ska-dup{display:none!important}
 }`;
 document.head.appendChild(st);
