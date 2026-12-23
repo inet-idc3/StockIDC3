@@ -766,7 +766,7 @@ dash(){const use=R.filter(r=>r.st=='use'),rk=use.filter(r=>r.risk),S=R.reduce((a
  const sn=rk.filter(r=>r.d==0).length,mx=rk.length-sn,nf=n=>n.toLocaleString('en-US');
  const useCard=`<div class="cb tb"><span class="sub">Rack ใช้งาน</span><b class="big">${use.length}</b><div class="dt"><div class="tot">รวม <b>${nf(S+D)}</b> เครื่อง</div><div class="split"><i class="s">Single ${nf(S)}</i><i class="d">Dual ${nf(D)}</i></div></div></div>`;
  return `<a class="layout-entry" href="#hall/plan">เปิดผังห้อง (Layout)<span>ดูทุกโซน →</span></a><div class="g2">${hero}</div>
- <div class="g4">${useCard}${kp('Rack เสี่ยง',rk.length,'ty',`${pc}% ของใช้งาน`,'#rk')}${kp('Single ทั้ง Rack',sn,'tr','ไม่มี Dual','#rk/single')}${kp('Dual + Single',mx,'ty','มี Dual ปนอยู่','#rk/mix')}</div>
+ <div class="g4" style="grid-template-columns:1fr">${useCard}${kp('Rack เสี่ยง',rk.length,'ty',`${pc}% ของใช้งาน`,'#rk')}</div>
  <h2>แยกตามโซน</h2><div class="sub" style="margin:-4px 0 8px">กดเพื่อดูผังห้อง</div><div class="g2">${zs.replace(/<a class="cb" href="#hall\/Network-Telecom">/,'<a class="cb" style="grid-column:1/-1;min-height:0" href="#hall/Network-Telecom">')}</div>
  <h2>Customer ที่มี Rack เสี่ยงมากที่สุด</h2><div class="lg">${tc.map(([n,k,u])=>`<a href="#c/${enc(n)}"><b>${esc(n)}</b><span class="sub">เสี่ยง ${k}/${u} Rack</span></a>`).join('')}</div>
  <h2>Rack กั้นกรง ${cgl.length} Rack</h2><div class="sub" style="margin:-4px 0 8px">ลูกค้าเช่าพื้นที่เพื่อกั้นกรง</div><div class="lg">${Object.entries(cgm).sort((a,b)=>b[1].length-a[1].length).map(([n,l])=>`<a href="#c/${enc(n)}"><b>${esc(n)}</b><span class="sub">${l.length} Rack${l.some(r=>r.cg=='buy')?' (รวมเช่าเพิ่ม)':''}</span></a>`).join('')}</div>
@@ -1023,5 +1023,6 @@ $('#q').oninput=()=>render();addEventListener('hashchange',()=>render());
 <script src="rack3d.js"></script>
 <script src="rack-hall3d.js"></script>
 <script src="rack-export.js"></script>
+<script src="rack-topbar.js"></script>
 </body>
 </html>
