@@ -133,27 +133,103 @@ nav.after(box);
 if (!document.documentElement.classList.contains('skin-a')) return;
 const head = document.querySelector('header'), sy = document.querySelector('#sy');
 if (!head || !sy) return;
+const nav = head.querySelector('#nav') || head.querySelector('nav');
+const isP2 = /\/rack2\//.test(location.pathname) || /Phase\s*2/i.test(document.title);
+const phaseLbl = isP2 ? 'PHASE 2' : 'PHASE 1';
+
 const st = document.createElement('style');
-st.textContent = `.ska-user{display:none}
+st.textContent = `.ska-user,.ska-brand,.ska-av-pop,.nav-av{display:none}
+@media(max-width:1099px){
+  /* ซ่อนชื่อผู้ดูแลและปุ่มซ้ำบนบาร์ด้านบน */
+  .skin-a header .utility .sn,.skin-a header .utility .sync-time,.skin-a header .utility #syb,.skin-a header .utility #syo{display:none!important}
+  .skin-a header #pt-ph{display:none!important}
+  /* ตราสัญลักษณ์ทางการของบริษัทบนบาร์ด้านบน */
+  html.skin-a header .ska-brand{order:2;display:inline-flex;align-items:center;gap:7px;padding:4px 9px 4px 6px;border-radius:99px;background:linear-gradient(135deg,#0d2149 0%,#153b7e 100%);border:1px solid rgba(110,165,255,.35);box-shadow:0 4px 12px -4px rgba(13,33,73,.45),inset 0 1px 0 rgba(255,255,255,.18);color:#fff;flex:none;white-space:nowrap;line-height:1}
+  html.skin-a header .ska-brand .em{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(145deg,#38bdf8,#2563eb);box-shadow:inset 0 1px 0 rgba(255,255,255,.45);flex:none}
+  html.skin-a header .ska-brand .em svg{width:15px;height:15px;display:block}
+  html.skin-a header .ska-brand .bt{font:800 12px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.5px;color:#fff}
+  html.skin-a header .ska-brand .dv{width:1px;height:12px;background:rgba(255,255,255,.28)}
+  html.skin-a header .ska-brand .bp{font:700 10px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.5px;padding:3px 6px;border-radius:99px;background:rgba(56,189,248,.22);border:1px solid rgba(125,211,252,.45);color:#bae6fd}
+  /* ซ่อนกล่อง utility บนมือถือเมื่อไม่ได้เปิดช่องค้นหา */
+  html.skin-a header:not(:has(#q:not([hidden]))) .utility{display:none!important}
+  html.skin-a header:not(:has(#q:not([hidden]))) h1{margin-left:auto}
+  /* บาร์แทบล่าง: 4 แทบ + รูปพนักงาน (ไม่มีชื่อ) */
+  html.skin-a header nav{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr)) 46px;align-items:center}
+  html.skin-a header nav .ind{width:calc((100% - 10px - 46px)/4)}
+  html.skin-a header nav .nav-av{grid-column:5;justify-self:center;position:relative;z-index:2;display:grid;place-items:center;width:38px;height:38px;padding:0;margin-left:2px;border-radius:50%;border:2px solid var(--dual);background:var(--dualbg) center 15%/cover no-repeat;color:var(--dual);font:700 12.5px/1 "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 10px -4px rgba(0,0,0,.3);touch-action:manipulation;-webkit-appearance:none;appearance:none;transition:transform .15s,box-shadow .2s}
+  html.skin-a header nav .nav-av:active{transform:scale(.92)}
+  html.skin-a header nav .nav-av.open{box-shadow:0 0 0 3px var(--dualbg)}
+  html.skin-a header nav .nav-av[hidden]{display:none!important}
+  /* ป๊อปอัปข้อมูลผู้ดูแลเมื่อแตะรูปพนักงาน */
+  html.skin-a .ska-av-pop{position:fixed;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:60;width:min(264px,calc(100vw - 24px));padding:12px;border-radius:18px;background:var(--cardsolid);border:1px solid var(--line);box-shadow:0 18px 40px -12px rgba(0,6,28,.45);display:none;flex-direction:column;gap:10px}
+  html.skin-a .ska-av-pop.open{display:flex}
+  html.skin-a .ska-av-pop .who{display:flex;align-items:center;gap:10px;min-width:0}
+  html.skin-a .ska-av-pop .av{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--dual);background:var(--dualbg) center 15%/cover no-repeat;color:var(--dual);display:grid;place-items:center;font-weight:700;font-size:15px}
+  html.skin-a .ska-av-pop .nm{font-weight:600;font-size:14px;color:var(--ink);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html.skin-a .ska-av-pop .rl{font-size:12px;color:var(--mut)}
+  html.skin-a .ska-av-pop .tm{font-size:11.5px;color:var(--mut);padding:6px 8px;border-radius:10px;background:var(--card2);border:1px solid var(--line)}
+  html.skin-a .ska-av-pop .acts{display:flex;gap:6px}
+  html.skin-a .ska-av-pop .acts button{flex:1;min-height:36px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
+  html.skin-a .ska-av-pop .acts .out{color:var(--rd)}
+}
+@media(max-width:360px){
+  html.skin-a header .ska-brand{gap:5px;padding:3px 7px 3px 5px}
+  html.skin-a header .ska-brand .em{width:22px;height:22px}
+  html.skin-a header .ska-brand .bt{font-size:11px}
+  html.skin-a header .ska-brand .bp{font-size:9.5px;padding:2px 5px}
+}
 @media(min-width:1100px){
-.skin-a header .ska-user{display:flex;flex-direction:column;gap:8px;flex:none;margin-top:auto;position:sticky;bottom:-16px;z-index:5;padding:10px;border:1px solid var(--line);border-radius:18px;background:var(--cardsolid);box-shadow:0 -8px 20px -14px var(--sh)}
-.skin-a header .ska-user[hidden]{display:none}
-.ska-user .who{display:flex;align-items:center;gap:10px;min-width:0}
-.ska-user .av{flex:none;width:46px;height:46px;border-radius:50%;border:2px solid var(--dual);background:var(--dualbg) center/cover;color:var(--dual);display:grid;place-items:center;font-weight:600;font-size:17px;background-position:center 15%}
-.ska-user .nm{min-width:0;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ska-user .rl{font-size:12px;color:var(--mut)}
-.ska-user .acts{display:flex;gap:6px}
-.ska-user .acts button{flex:1;min-height:36px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}
-.ska-user .acts .out{color:var(--rd)}
-.skin-a header .utility .sn,.skin-a header .utility #syb,.skin-a header .utility #syo{display:none}
-.skin-a header .ska-tools button{min-height:36px}
+  .skin-a header .ska-user{display:flex;flex-direction:column;gap:8px;flex:none;margin-top:auto;position:sticky;bottom:-16px;z-index:5;padding:10px;border:1px solid var(--line);border-radius:18px;background:var(--cardsolid);box-shadow:0 -8px 20px -14px var(--sh)}
+  .skin-a header .ska-user[hidden]{display:none}
+  .ska-user .who{display:flex;align-items:center;gap:10px;min-width:0}
+  .ska-user .av{flex:none;width:46px;height:46px;border-radius:50%;border:2px solid var(--dual);background:var(--dualbg) center/cover;color:var(--dual);display:grid;place-items:center;font-weight:600;font-size:17px;background-position:center 15%}
+  .ska-user .nm{min-width:0;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ska-user .rl{font-size:12px;color:var(--mut)}
+  .ska-user .acts{display:flex;gap:6px}
+  .ska-user .acts button{flex:1;min-height:36px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}
+  .ska-user .acts .out{color:var(--rd)}
+  .skin-a header .utility .sn,.skin-a header .utility #syb,.skin-a header .utility #syo{display:none}
+  .skin-a header .ska-tools button{min-height:36px}
 }`;
 document.head.appendChild(st);
+
+/* ตราสัญลักษณ์บริษัทบนบาร์ด้านบน (มือถือ) */
+const brand = document.createElement('div');
+brand.className = 'ska-brand';
+brand.setAttribute('aria-label', 'INET IDC-3 ' + phaseLbl);
+brand.innerHTML = `<span class="em" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5L20 6.2v5.4c0 5-3.4 9.2-8 10.4-4.6-1.2-8-5.4-8-10.4V6.2L12 2.5z" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/><rect x="8.2" y="8" width="7.6" height="2.8" rx="1" fill="#fff"/><rect x="8.2" y="12.2" width="7.6" height="2.8" rx="1" fill="#fff" opacity=".88"/><circle cx="10" cy="9.4" r=".75" fill="#2563eb"/><circle cx="10" cy="13.6" r=".75" fill="#2563eb"/></svg></span><span class="bt">INET IDC-3</span><span class="dv" aria-hidden="true"></span><span class="bp">${phaseLbl}</span>`;
+head.append(brand);
+
 const card = document.createElement('div');
 card.className = 'ska-user';
 card.innerHTML = '<div class="who"><div class="av" aria-hidden="true"></div><div style="min-width:0"><div class="nm"></div><div class="rl"></div></div></div><div class="acts"><button type="button" class="ref">รีเฟรช</button><button type="button" class="out">ออกจากระบบ</button></div>';
 head.append(card);
 const $c = s => card.querySelector(s), av = $c('.av');
+
+/* ปุ่มรูปพนักงานในบาร์แทบล่าง (มือถือ) + ป๊อปอัป */
+const navAv = document.createElement('button');
+navAv.type = 'button';
+navAv.className = 'nav-av';
+navAv.setAttribute('aria-label', 'ผู้ดูแลระบบ');
+navAv.setAttribute('aria-expanded', 'false');
+if (nav) nav.append(navAv);
+
+const pop = document.createElement('div');
+pop.className = 'ska-av-pop';
+pop.innerHTML = '<div class="who"><div class="av" aria-hidden="true"></div><div style="min-width:0"><div class="nm"></div><div class="rl"></div></div></div><div class="tm" hidden></div><div class="acts"><button type="button" class="ref">รีเฟรช</button><button type="button" class="out">ออกจากระบบ</button></div>';
+document.body.append(pop);
+const $p = s => pop.querySelector(s), pav = $p('.av');
+const closePop = () => { pop.classList.remove('open'); navAv.classList.remove('open'); navAv.setAttribute('aria-expanded', 'false'); };
+navAv.onclick = e => {
+  e.stopPropagation();
+  const open = !pop.classList.contains('open');
+  pop.classList.toggle('open', open);
+  navAv.classList.toggle('open', open);
+  navAv.setAttribute('aria-expanded', String(open));
+};
+document.addEventListener('click', e => { if (!pop.contains(e.target) && e.target !== navAv) closePop(); });
+addEventListener('hashchange', closePop);
+
 /* รหัสพนักงานอยู่ใน token ของ session (ช่อง e) */
 const empId = () => {
   for (const k of ['idc3_session_v4', 'idc3_rack_session_v1', 'idc3_rack2_session_v1']) {
@@ -176,18 +252,30 @@ const loadPhoto = id => {
 const draw = () => {
   const sn = sy.querySelector('.sn');
   card.hidden = !sn;
-  if (!sn) return;
+  navAv.hidden = !sn;
+  if (!sn) { closePop(); return; }
   const [name, role] = sn.textContent.split(' · ');
-  $c('.nm').textContent = name; $c('.nm').title = name; $c('.rl').textContent = role || '';
   const id = empId(); loadPhoto(id);
   const p = found[id];
-  av.style.backgroundImage = p ? 'url("' + p + '")' : '';
-  av.textContent = p ? '' : name.trim().split(/\s+/).slice(0, 2).map(w => w.replace(/^[เแโใไ]/, '').charAt(0)).join('').toUpperCase();
+  const ini = name.trim().split(/\s+/).slice(0, 2).map(w => w.replace(/^[เแโใไ]/, '').charAt(0)).join('').toUpperCase();
+  const bg = p ? 'url("' + p + '")' : '';
+  const txt = p ? '' : ini;
+  $c('.nm').textContent = name; $c('.nm').title = name; $c('.rl').textContent = role || '';
+  av.style.backgroundImage = bg; av.textContent = txt;
+  $p('.nm').textContent = name; $p('.rl').textContent = role || '';
+  pav.style.backgroundImage = bg; pav.textContent = txt;
+  navAv.style.backgroundImage = bg; navAv.textContent = txt; navAv.title = name;
+  const stEl = sy.querySelector('.sync-time');
+  const tmEl = $p('.tm');
+  if (stEl && stEl.textContent.trim()) { tmEl.hidden = false; tmEl.textContent = 'อัปเดตล่าสุด: ' + stEl.textContent.trim(); }
+  else { tmEl.hidden = true; }
   /* เข้าผ่าน Portal จะไม่มีปุ่มออกจากระบบในหน้านี้ (ออกที่ Portal) */
-  $c('.out').hidden = !sy.querySelector('#syo');
+  const noOut = !sy.querySelector('#syo');
+  $c('.out').hidden = noOut;
+  $p('.out').hidden = noOut;
 };
-$c('.ref').onclick = () => sy.querySelector('#syb')?.click();
-$c('.out').onclick = () => sy.querySelector('#syo')?.click();
+$c('.ref').onclick = $p('.ref').onclick = () => { closePop(); sy.querySelector('#syb')?.click(); };
+$c('.out').onclick = $p('.out').onclick = () => { closePop(); sy.querySelector('#syo')?.click(); };
 new MutationObserver(draw).observe(sy, { childList: true, subtree: true });
 draw();
 })();
