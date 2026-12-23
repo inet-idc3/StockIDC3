@@ -6,7 +6,7 @@
  * ════════════════════════════════════════════════════════════════ */
 (() => {
 'use strict';
-const S = { d: null, tab: 'sum', q: '', up: null, busy: false, hist: null, err: '', ok: '', sel: null, onlyHot: false };   // sel = Rack ที่เปิดดูรายเบรกเกอร์
+const S = { d: null, tab: 'sum', q: '', up: null, busy: false, hist: null, err: '', ok: '', sel: null, onlyHot: false, flt: 'all' };   // sel = Rack ที่เปิดดูรายเบรกเกอร์
 let root = null;
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -95,7 +95,7 @@ function close() { root.hidden = true; document.body.style.overflow = ''; }
 function head() {
   const d = S.d, age = d && !d.empty ? (d.stale ? '<span class="pill rd">ข้อมูลเก่า ' + fmt(d.age_h, 0) + ' ชม.</span>' : '<span class="pill gr">ล่าสุด</span>') : '';
   return '<div class="top"><div><h2>⚡ กระแส / กำลังไฟ</h2><div class="mut">' + (d && !d.empty ? 'ข้อมูล ณ ' + thTs(d.ts) + ' ' + age : 'ยังไม่มีข้อมูล') + '</div></div>' +
-    '<span><button data-a="hub">⚡ Power Hub</button> <button data-a="close">ปิด ✕</button></span></div>' +
+    '<span><button data-a="refresh" title="รีเฟรชข้อมูล">↻ รีเฟรช</button> <button data-a="csv" title="ดาวน์โหลด CSV">⬇ CSV</button> <button data-a="hub">⚡ Power Hub</button> <button data-a="close">ปิด ✕</button></span></div>' +
     '<div class="tabs">' + [['sum', 'สรุป'], ['brk', 'รายเบรกเกอร์'], ['racks', 'ทุก Rack']].map(t => '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>' +
     (S.ok ? '<div class="warn" style="border-color:var(--grf);background:var(--grbg)">✓ ' + esc(S.ok) + '</div>' : '') +
     (S.err ? '<div class="err">' + esc(S.err) + '</div>' : '');
@@ -114,15 +114,17 @@ function vSum() {
     .map(b => '<tr class="cl" data-src="' + esc(b.id) + '"><td>' + esc(b.id) + '</td><td>' + fmt(b.a, 2) + '</td><td>' + pctPill(b.pct) + '</td><td>' + fmt(b.kw, 2) + '</td><td style="text-align:left">' + rackLinks(b.racks) + '</td></tr>').join('');
   const cv = d.coverage, noSrc = cv.racks_no_source;
   return '<h3>ภาพรวมกำลังไฟ</h3><div class="grid">' +
-    '<div class="card"><div class="mut">รวมทั้งไซต์ (ทุกเบรกเกอร์)</div><div class="big">' + fmt(d.site.kw) + ' kW</div><div>' + fmt(d.site.a) + ' A · ' + d.n_sources + ' เบรกเกอร์</div></div>' +
-    '<div class="card"><div class="mut">ใช้ไป เทียบ Design ' + lim().limit + ' A ต่อเบรกเกอร์ที่ใช้งานอยู่</div><div class="big ' + lvlCls(use) + '">' + (use == null ? '–' : fmt(use, 0) + '%') + '</div><div class="mut">' + fmt(d.site.a, 0) + ' / ' + fmt(d.site.cap, 0) + ' A</div><div class="bar"><i style="width:' + Math.min(use || 0, 100) + '%"></i></div></div>' +
-    '<div class="card"><div class="mut">เบรกเกอร์เกิน Design ' + lim().limit + ' A (breaker ' + (d.limits ? d.limits.breaker : 32) + ' A)</div><div class="big ' + (nCrit ? 'rd' : ov.length ? 'yl' : 'gr') + '">' + nCrit + ' เกิน · ' + (ov.length - nCrit) + ' ใกล้</div><div class="mut">เตือนที่ ≥' + lim().warn + '% (' + fmt(lim().limit * lim().warn / 100, 2) + ' A)</div></div></div>' +
-    '<details><summary>เบรกเกอร์โหลดสูงสุด 10 อันดับ</summary><div class="card sc"><table><tr><th>Source</th><th>A</th><th>% ของ ' + lim().limit + ' A</th><th>kW</th><th style="text-align:left">Rack</th></tr>' + hot + '</table><p class="mut" style="margin:8px 0 0">กดแถวเพื่อดูแนวโน้มของเบรกเกอร์นั้น · ดูครบทุกตัวที่แท็บ "รายเบรกเกอร์"</p></div></details>' +
-    '<details><summary>ความครบถ้วนของข้อมูล</summary><div class="grid">' +
-    '<div class="card"><div class="mut">Rack ที่โยงกับ source ได้</div><div class="big">' + cv.racks_with_power + ' / ' + cv.racks_on + '</div><div class="mut">Rack ที่มีเครื่อง ON</div></div>' +
-    '<div class="card"><div class="mut">โหลดที่ไม่มีเจ้าของ (ไม่มี Rack อ้างถึงเบรกเกอร์)</div><div class="big ' + (un.kw > d.site.kw * 0.05 ? 'yl' : '') + '">' + fmt(un.kw) + ' kW</div><div>' + fmt(un.a) + ' A · ' + un.n + ' เบรกเกอร์</div></div>' +
-    '<div class="card"><div class="mut">ต้องตรวจ</div><div>เครื่อง ON ที่อ่านช่อง RPP ไม่ได้ <b>' + d.unparsed.length + '</b></div><div>เบรกเกอร์ที่อ้างถึงแต่ไม่มีในไฟล์ <b>' + d.unknown.length + '</b></div><div>เบรกเกอร์ที่หลาย Rack อ้างร่วม <b>' + d.shared.length + '</b></div></div></div></details>' +
-    overBlk(ov) + '<details><summary>Rack ที่ใช้กำลังไฟสูงสุด 5 อันดับ</summary><div class="card sc"><table><tr><th>Rack</th><th>kW</th><th>A รวม</th><th>เบรกเกอร์สูงสุด</th></tr>' + top + '</table></div></details>' +
+    '<div class="card hero"><div class="mut">รวมทั้งไซต์ (ทุกเบรกเกอร์)</div><div class="big">' + fmt(d.site.kw) + ' kW</div><div>' + fmt(d.site.a) + ' A · ' + d.n_sources + ' เบรกเกอร์</div></div>' +
+    '<div class="card"><div class="mut">ใช้ไปเทียบ Design ' + lim().limit + ' A</div><div class="big ' + lvlCls(use) + '">' + (use == null ? '–' : fmt(use, 0) + '%') + '</div><div class="mut">' + fmt(d.site.a, 0) + ' / ' + fmt(d.site.cap, 0) + ' A</div><div class="bar"><i style="width:' + Math.min(use || 0, 100) + '%"></i></div></div>' +
+    '<div class="card"><div class="mut">เบรกเกอร์เกิน/ใกล้ Design ' + lim().limit + ' A</div><div class="big ' + (nCrit ? 'rd' : ov.length ? 'yl' : 'gr') + '">' + nCrit + ' เกิน · ' + (ov.length - nCrit) + ' ใกล้</div><div class="mut">เตือนที่ ≥' + lim().warn + '% (' + fmt(lim().limit * lim().warn / 100, 2) + ' A)</div></div></div>' +
+    overBlk(ov) +
+    '<div class="rpw-2col">' +
+      '<div class="card sc"><h3 style="margin-top:0">เบรกเกอร์โหลดสูงสุด 10 อันดับ</h3><table><tr><th>Source</th><th>A</th><th>% Design</th><th>kW</th></tr>' +
+      (d.breakers || []).slice(0, 10).map(b => '<tr class="cl" data-src="' + esc(b.id) + '"><td>' + esc(b.id) + '</td><td>' + fmt(b.a, 2) + '</td><td>' + pctPill(b.pct) + '</td><td>' + fmt(b.kw, 2) + '</td></tr>').join('') +
+      '</table><p class="mut" style="margin:8px 0 0">กดแถวเพื่อดูแนวโน้มของเบรกเกอร์</p></div>' +
+      '<div class="card sc"><h3 style="margin-top:0">Rack ที่ใช้ไฟสูงสุด 5 อันดับ</h3><table><tr><th>Rack</th><th>kW</th><th>A รวม</th><th>สูงสุด</th></tr>' + top + '</table>' +
+      '<div class="mut" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">ความครบถ้วน: โยง Rack ได้ <b>' + cv.racks_with_power + '/' + cv.racks_on + '</b> · โหลดไร้เจ้าของ <b>' + fmt(un.kw) + ' kW</b> (' + un.n + ' เบรกเกอร์)</div></div>' +
+    '</div>' +
     '<h3>รายการที่ต้องตรวจ</h3>' + audit(d, noSrc);
 }
 
@@ -150,11 +152,15 @@ function audit(d, noSrc) {
 function vBrk() {
   const d = S.d; if (!d || d.empty) return '';
   const q = S.q.trim().toLowerCase();
-  let ls = (d.breakers || []).filter(b => (!q || b.id.toLowerCase().includes(q) || b.racks.some(r => rn(r).toLowerCase().includes(q))) && (!S.onlyHot || b.pct >= lim().warn));
+  let ls = (d.breakers || []).filter(b => (!q || b.id.toLowerCase().includes(q) || b.racks.some(r => rn(r).toLowerCase().includes(q))) && (S.flt === 'crit' ? b.pct >= lim().crit : S.flt === 'warn' ? b.pct >= lim().warn : (!S.onlyHot || b.pct >= lim().warn)));
   const n = ls.length; ls = ls.slice(0, 300);
   const rows = ls.map(b => '<tr class="cl" data-src="' + esc(b.id) + '"><td>' + esc(b.id) + '</td><td>' + b.phase + '</td><td>' + fmt(b.a, 2) + '</td><td>' + pctPill(b.pct) + '</td><td style="min-width:70px">' + bar(b.pct) + '</td><td>' + fmt(b.kw, 2) + '</td><td style="text-align:left">' + rackLinks(b.racks) + '</td></tr>').join('');
-  return '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="search" data-q placeholder="ค้นหาเบรกเกอร์ (เช่น RPP1-A5) หรือ Rack" value="' + esc(S.q) + '">' +
-    '<label class="mut"><input type="checkbox" data-hot ' + (S.onlyHot ? 'checked' : '') + '> เฉพาะ ≥' + lim().warn + '% ของ Design</label></div>' +
+  return '<div class="rpw-toolbar"><input type="search" data-q placeholder="ค้นหาเบรกเกอร์ (เช่น RPP1-A5) หรือ Rack" value="' + esc(S.q) + '">' +
+    '<div class="rpw-chips">' +
+      '<button data-flt="all" class="' + (S.flt === 'all' ? 'on' : '') + '">ทั้งหมด</button>' +
+      '<button data-flt="warn" class="' + (S.flt === 'warn' ? 'on' : '') + '">ใกล้เกิน ≥' + lim().warn + '%</button>' +
+      '<button data-flt="crit" class="' + (S.flt === 'crit' ? 'on' : '') + '">เกิน ≥' + lim().crit + '%</button>' +
+    '</div></div>' +
     '<p class="mut">' + n + ' เบรกเกอร์ (แสดงสูงสุด 300) · เรียงจากกระแสมาก→น้อย · % = กระแสเทียบ ' + lim().limit + ' A · เฟสเป็นแค่ข้อมูลประกอบ ไม่ได้นำมารวม · กดแถวเพื่อดูแนวโน้ม</p>' +
     '<div class="card sc"><table><tr><th>Source</th><th>เฟส</th><th>A</th><th>% Design</th><th></th><th>kW</th><th style="text-align:left">Rack</th></tr>' + rows + '</table></div>' + (S.hist ? vHist() : '');
 }
@@ -213,11 +219,24 @@ function paint() {
 }
 
 // ───────────────────────── events ─────────────────────────
+function exportCsv() {
+  const d = S.d; if (!d || d.empty) return;
+  const rows = S.tab === 'racks'
+    ? [['Rack', 'kW', 'A', 'PctDesign', 'kWh', 'MaxSource', 'Breakers']].concat(Object.keys(d.racks).map(id => { const o = d.racks[id]; return [rn(id), fmt(o.kw, 2), fmt(o.a, 2), fmt(rackPctA(o), 1), fmt(o.kwh, 1), o.max ? o.max.source_id : '', o.n]; }))
+    : [['Source', 'Phase', 'A', 'PctDesign', 'kW', 'Racks']].concat((d.breakers || []).map(b => [b.id, b.phase, fmt(b.a, 2), fmt(b.pct, 1), fmt(b.kw, 2), (b.racks || []).map(rn).join(' ')]));
+  const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'facerack-power-' + (S.tab === 'racks' ? 'racks' : 'breakers') + '-' + (String(d.ts || '').slice(0, 10) || 'latest') + '.csv';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
 function onClick(e) {
-  const t = e.target.closest('[data-a],[data-tab],[data-rack],[data-src]'); if (!t) return;
+  const t = e.target.closest('[data-a],[data-tab],[data-rack],[data-src],[data-flt]'); if (!t) return;
   if (t.dataset.a === 'close') return close();
+  if (t.dataset.a === 'refresh') { S.d = null; return load(); }
+  if (t.dataset.a === 'csv') return exportCsv();
   if (t.dataset.a === 'save') return save();
   if (t.dataset.a === 'hub') { close(); try { parent.postMessage({ type: 'rack-open-powerhub' }, location.origin); } catch (_) { /* เปิดหน้าเดี่ยว ๆ */ } return; }
+  if (t.dataset.flt) { S.flt = t.dataset.flt; S.onlyHot = t.dataset.flt !== 'all'; return paint(); }
   if (t.dataset.tab) { S.tab = t.dataset.tab; S.hist = null; S.sel = null; return paint(); }
   if (t.dataset.src) { S.tab = 'brk'; S.sel = null; return hist({ source_id: t.dataset.src }); }
   if (t.dataset.rack) { S.tab = 'racks'; S.sel = t.dataset.rack; hist({ rack_id: t.dataset.rack }); }

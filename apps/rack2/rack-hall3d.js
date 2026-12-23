@@ -24,12 +24,12 @@ const css = `
 .h3-st.fs .h3-cv::before,.h3-st.fs .h3-cv::after{display:none}
 .h3-hud{position:absolute;left:14px;top:12px;font:600 11px/1.45 ui-monospace,Menlo,monospace;letter-spacing:.7px;color:#9fd0ff;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.95);z-index:2}
 .h3-hud b{color:#fff}
-.h3-fs{position:absolute;right:10px;top:10px;z-index:3;font:600 12px/1 "Plus Jakarta Sans",system-ui,sans-serif;padding:7px 13px;border-radius:99px;border:1px solid rgba(150,190,255,.45);background:rgba(8,16,42,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#e8f0ff;cursor:pointer;touch-action:manipulation}
+.h3-fs{position:absolute;right:10px;top:10px;z-index:3;font:600 12px/1 "Plus Jakarta Sans",system-ui,sans-serif;padding:7px 13px;border-radius:99px;border:1px solid rgba(150,190,255,.45);background:rgba(8,16,42,.78);color:#e8f0ff;cursor:pointer;touch-action:manipulation}
 .h3-pad{position:absolute;right:10px;bottom:52px;z-index:3;display:flex;flex-direction:column;gap:6px}
-.h3-pad button{width:40px;height:40px;padding:0;border-radius:14px;border:1px solid rgba(150,190,255,.42);background:rgba(8,16,42,.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#e8f0ff;font:700 19px/1 system-ui,sans-serif;cursor:pointer;display:grid;place-items:center;touch-action:manipulation;-webkit-appearance:none;appearance:none}
+.h3-pad button{width:40px;height:40px;padding:0;border-radius:14px;border:1px solid rgba(150,190,255,.42);background:rgba(8,16,42,.8);color:#e8f0ff;font:700 19px/1 system-ui,sans-serif;cursor:pointer;display:grid;place-items:center;touch-action:manipulation;-webkit-appearance:none;appearance:none}
 .h3-pad button.on{border-color:#78adff;background:linear-gradient(160deg,#4f86ff,#2f5fdc);color:#fff;box-shadow:0 6px 14px -5px rgba(60,110,255,.85)}
 .h3-pad button:active{transform:scale(.92)}
-.h3-card{position:absolute;left:10px;right:58px;bottom:52px;max-width:420px;padding:11px 13px;border-radius:16px;background:rgba(8,16,42,.88);border:1px solid rgba(120,170,255,.35);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#e8f0ff;display:none;gap:12px;font-size:13px;z-index:3}
+.h3-card{position:absolute;left:10px;right:58px;bottom:52px;max-width:420px;padding:11px 13px;border-radius:16px;background:rgba(8,16,42,.88);border:1px solid rgba(120,170,255,.35);color:#e8f0ff;display:none;gap:12px;font-size:13px;z-index:3}
 .h3-card.on{display:flex}.h3-card>div{flex:1;min-width:0}.h3-card small{color:#94a6cc}.h3-card .h3-bt{display:inline-block;margin:8px 6px 0 0;padding:7px 13px;border-radius:99px;border:1px solid rgba(150,190,255,.6);background:#2f5fdc;color:#fff;font:600 12.5px/1.2 "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer;-webkit-appearance:none;appearance:none;box-shadow:none;text-shadow:none;touch-action:manipulation}
 .h3-ub{display:grid;gap:1px;height:14px;margin-top:9px}.h3-ub i{border-radius:2px;background:rgba(130,170,255,.14)}.h3-ub i.Dual{background:#2fe3a0}.h3-ub i.Single{background:#ff5468}.h3-ub i.o{background:#94a6cc}
 .h3-ct{position:absolute;left:0;right:0;bottom:0;z-index:4;max-height:60%;overflow-y:auto;padding:9px 10px 11px;display:grid;gap:8px;background:rgba(6,12,32,.92);border-top:1px solid var(--line);transform:translateY(100%);visibility:hidden;transition:transform .28s cubic-bezier(.3,1.2,.4,1),visibility 0s .28s}
@@ -48,7 +48,7 @@ const css = `
 .h3-sw:has(#h3b.on) .sub{color:#064a2e}
 .h3-sw b::after{content:'OFF';margin-left:8px;padding:1px 8px;border-radius:99px;font-size:11px;vertical-align:2px;background:var(--emp)}
 .h3-sw:has(#h3b.on) b::after{content:'ON';background:#fff;color:#067a46}
-.h3-tab{position:absolute;left:50%;bottom:8px;z-index:5;transform:translateX(-50%);width:40px;height:40px;padding:0;border-radius:99px;border:1px solid rgba(150,190,255,.55);background:rgba(8,16,42,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#e8f0ff;font:600 13px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+.h3-tab{position:absolute;left:50%;bottom:8px;z-index:5;transform:translateX(-50%);width:40px;height:40px;padding:0;border-radius:99px;border:1px solid rgba(150,190,255,.55);background:rgba(8,16,42,.86);color:#e8f0ff;font:600 13px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;touch-action:manipulation}
 .h3-st.opt .h3-tab{display:none}
 .h3-close{justify-self:center;width:34px;height:34px;padding:0;border-radius:99px;border:1px solid rgba(150,190,255,.4);background:transparent;color:#cfe0ff;font:600 12px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 .h3-st.fs .h3-hud{top:calc(12px + var(--h3-sat));left:calc(14px + var(--h3-sal))}
@@ -137,13 +137,13 @@ function build(h) {
   const st = h.firstChild, cv = st.querySelector('canvas'), wrap = st.querySelector('.h3-cv'), hud = st.querySelector('.h3-hud'), card = st.querySelector('.h3-card'), rLens = st.querySelector('[data-r=lens]'), rSub = st.querySelector('[data-r=sub]'), rView = st.querySelector('[data-r=view]');
 
   /* ── Three.js ── */
-  const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'low-power' });
+  const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: innerWidth >= 700, powerPreference: 'high-performance' });
   rd.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.25 : 1.5));
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x050a18); sc.fog = new THREE.Fog(0x050a18, 280, 760);
   const cam = new THREE.PerspectiveCamera(40, 1, .5, 1100);
   const hemi = new THREE.HemisphereLight(0xbcd2ff, 0x101830, .95), dl = new THREE.DirectionalLight(0xffffff, .8); sc.add(hemi); dl.position.set(-20, 40, 25); sc.add(dl);
   const floorTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#0e172a'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#111c33'; g.fillRect(2, 2, 60, 60); g.fillRect(66, 66, 60, 60); g.strokeStyle = 'rgba(148,163,184,.22)'; g.lineWidth = 1.5; g.strokeRect(.5, .5, 63, 63); g.strokeRect(64.5, .5, 63, 63); g.strokeRect(.5, 64.5, 63, 63); g.strokeRect(64.5, 64.5, 63, 63); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(46, 38); return t; })();
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(56, 46), new THREE.MeshLambertMaterial({ map: floorTex })); floor.rotation.x = -Math.PI / 2; floor.position.z = 2; floor.receiveShadow = true; sc.add(floor);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(56, 46), new THREE.MeshLambertMaterial({ map: floorTex })); floor.rotation.x = -Math.PI / 2; floor.position.z = 2; sc.add(floor);
   const aisG = new THREE.PlaneGeometry(1.1, 13.8); aisG.rotateX(-Math.PI / 2);
   const aisM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .075, depthWrite: false });
   const aisIm = new THREE.InstancedMesh(aisG, aisM, 24), atm = new THREE.Object3D(); let ai = 0;
@@ -173,7 +173,7 @@ function build(h) {
 
   /* Rack: InstancedMesh พร้อมลายหน้ากากตู้ + แถบไฟ Status ด้านบน + รางสาย Overhead Cable Tray */
   const rackTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#d8e2f0'; g.fillRect(0, 0, 64, 128); g.strokeStyle = 'rgba(15,23,42,.55)'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 124); for (let y = 10; y < 118; y += 5) { g.fillStyle = y % 10 === 0 ? 'rgba(15,23,42,.42)' : 'rgba(15,23,42,.22)'; g.fillRect(8, y, 48, 3); } return new THREE.CanvasTexture(c); })();
-  const bg = new THREE.BoxGeometry(.9, RH, .7), body = new THREE.InstancedMesh(bg, new THREE.MeshLambertMaterial({ color: 0xffffff, map: rackTex }), N); body.castShadow = true; body.receiveShadow = true; sc.add(body);
+  const bg = new THREE.BoxGeometry(.9, RH, .7), body = new THREE.InstancedMesh(bg, new THREE.MeshLambertMaterial({ color: 0xffffff, map: rackTex }), N); sc.add(body);
   const beacon = new THREE.InstancedMesh(new THREE.BoxGeometry(.76, .08, .56), new THREE.MeshBasicMaterial({ color: 0xffffff }), N); sc.add(beacon);
   const tray = new THREE.InstancedMesh(new THREE.BoxGeometry(.42, .08, 31), new THREE.MeshLambertMaterial({ color: 0x334155 }), Math.max(1, NR));
   for (let r0 = 1; r0 <= NR; r0++) { tm.position.set((r0 - RC) * CX, RH + .38, 0); tm.scale.set(1, 1, 1); tm.updateMatrix(); tray.setMatrixAt(r0 - 1, tm.matrix); } sc.add(tray);
@@ -191,7 +191,7 @@ function build(h) {
   const ltex = (t, u) => { const k = t + '|' + u; let m = tc.get(k); if (!m) { const c = document.createElement('canvas'); c.width = 192; c.height = 96; const g = c.getContext('2d'); g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = '#050a18'; let f = 54; do { g.font = `700 ${f}px ui-monospace,Menlo,monospace`; f -= 4; } while (g.measureText(t).width > 176 && f > 20); g.fillStyle = '#fff'; g.strokeText(t, 96, u ? 52 : 66); g.fillText(t, 96, u ? 52 : 66); if (u) { g.font = '600 28px ui-monospace,Menlo,monospace'; g.fillStyle = '#9fd0ff'; g.strokeText(u, 96, 88); g.fillText(u, 96, 88); } m = new THREE.CanvasTexture(c); tc.set(k, m); } return m; };
   const spr = (m, w, hg, dt = true) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: m, transparent: true, depthWrite: false, depthTest: dt, fog: false })); s.scale.set(w, hg, 1); sc.add(s); return s; };
   ['Zone1', 'Zone2'].forEach((z, zi) => { const seen = {}; RK.forEach(r => { const ro = L.get(r.id).ro; if (r.zone == z && !seen[ro]) { seen[ro] = 1; spr(ltex(String(r.row || 'R' + ro), ''), 1.9, .95).position.set((ro - RC) * CX, .7, (zi ? 1 : -1) * .6); } }); });
-  const POOL = 320, pv = new THREE.Vector3(), pool = Array.from({ length: POOL }, () => { const s = spr(ltex('', ''), .9, .45, false); s.renderOrder = 10; s.visible = false; return s; });
+  const POOL = innerWidth < 700 ? 120 : 200, pv = new THREE.Vector3(), pool = Array.from({ length: POOL }, () => { const s = spr(ltex('', ''), .9, .45, false); s.renderOrder = 10; s.visible = false; return s; });
   function labels() {
     let k = 0;
     if (v.d < 34) {
@@ -292,15 +292,25 @@ function build(h) {
   rView.innerHTML = [['iso', 'ภาพรวม'], ['top', 'มุมบน'], ['site', 'ทั้งไซต์'], ['z1', 'Zone 1'], ['z2', 'Zone 2'], ['nl', 'Net/Tele ซ้าย'], ['nr', 'Net/Tele ขวา']].map(([k, t]) => bt('V' + k, t)).join('')
     + (SITE ? '<span style="flex:none;width:1px;margin:2px 3px;background:rgba(150,190,255,.3)"></span>' + [['day', '☀ กลางวัน'], ['dusk', '◐ ค่ำ'], ['night', '☾ กลางคืน']].map(([k, t]) => bt('T' + k, t, tod == k)).join('') + '<span style="flex:none;width:1px;margin:2px 3px;background:rgba(150,190,255,.3)"></span>' + bt('S', '🏢 เปลือกอาคาร', false) : '');
   const v = VW.iso(), iv = { a: 0, e: 0 }, cl = x => Math.min(1.52, Math.max(.3, x)), REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let raf = 0, tw = null, alive = true, drag = 0;
-  const go = to => { to = Object.assign({}, to); if (REDUCE) { Object.assign(v, to); return req(); } tw = { t0: performance.now(), from: Object.assign({}, v), to }; req(); };
-  const moving = () => tw || (!drag && (Math.abs(iv.a) > 1e-4 || Math.abs(iv.e) > 1e-4));
-  function draw() {
+  let raf = 0, tw = null, alive = true, drag = 0, lastT = 0, lastLbl = 0, zd = null, lastMove = 0;
+  const go = to => { zd = null; to = Object.assign({}, to); if (REDUCE) { Object.assign(v, to); return req(); } tw = { t0: performance.now(), from: Object.assign({}, v), to }; req(); };
+  const moving = () => tw || zd != null || (!drag && (Math.abs(iv.a) > 1e-4 || Math.abs(iv.e) > 1e-4));
+  function draw(now) {
     raf = 0; if (!alive) return;
-    if (tw) { const k = Math.min(1, (performance.now() - tw.t0) / 450), e = 1 - Math.pow(1 - k, 3); for (const p in tw.to) v[p] = tw.from[p] + (tw.to[p] - tw.from[p]) * e; if (k >= 1) tw = null; }
-    else if (!drag && moving()) { v.az += iv.a; v.el = cl(v.el + iv.e); iv.a *= .92; iv.e *= .92; }
+    const t = typeof now === 'number' ? now : performance.now();
+    const dt = lastT ? Math.min(0.05, Math.max(0.004, (t - lastT) / 1000)) : 1 / 60;
+    lastT = t;
+    if (tw) { const k = Math.min(1, (t - tw.t0) / 420), e = 1 - Math.pow(1 - k, 3); for (const p in tw.to) v[p] = tw.from[p] + (tw.to[p] - tw.from[p]) * e; if (k >= 1) tw = null; }
+    else if (!drag && (Math.abs(iv.a) > 1e-4 || Math.abs(iv.e) > 1e-4)) { const damp = Math.pow(0.9, dt * 60); v.az += iv.a * (dt * 60); v.el = cl(v.el + iv.e * (dt * 60)); iv.a *= damp; iv.e *= damp; }
+    if (zd != null) {
+      const alpha = 1 - Math.pow(0.001, dt);
+      v.d += (zd - v.d) * alpha;
+      if (Math.abs(zd - v.d) < 0.08) { v.d = zd; zd = null; }
+    }
     cam.position.set(v.tx + v.d * Math.cos(v.el) * Math.sin(v.az), v.d * Math.sin(v.el), v.tz + v.d * Math.cos(v.el) * Math.cos(v.az)); cam.lookAt(v.tx, 0, v.tz);
-    cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); SITE && SITE.update(v.d, shellMode, cam); labels(); rd.render(sc, cam);
+    cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); SITE && SITE.update(v.d, shellMode, cam);
+    if (!drag && !moving() || t - lastLbl > 75) { labels(); lastLbl = t; }
+    rd.render(sc, cam);
     hud.innerHTML = `<b>IDC3 · PHASE 2 · HALL</b><br>RACK ${N} · D+S ${RN2.filter(([r]) => imp(r) == 'risk').length} · SINGLE ${RN2.filter(([r]) => imp(r) == 'single').length}<br>AZ ${((v.az * 57.3 % 360 + 360) % 360 | 0)}° · EL ${v.el * 57.3 | 0}°${v.d < 34 ? '' : '<br>ซูมเข้า → เห็นเลข RACK'}`;
     if (moving()) req();
   }
@@ -368,8 +378,9 @@ function build(h) {
         panBy(dx, dy); iv.a = iv.e = 0;
       } else {
         const s = e.pointerType === 'touch' ? 0.0075 : 0.006;
-        iv.a = -dx * s; iv.e = dy * s;
+        iv.a = Math.max(-0.08, Math.min(0.08, -dx * s)); iv.e = Math.max(-0.08, Math.min(0.08, dy * s));
         v.az += iv.a; v.el = cl(v.el + iv.e);
+        lastMove = performance.now();
       }
     }
     req();
@@ -379,7 +390,7 @@ function build(h) {
     ps.delete(e.pointerId);
     if (ps.size === 1) { iv.a = iv.e = 0; }
     if (!ps.size) {
-      drag = 0;
+      drag = 0; if (performance.now() - lastMove > 80) { iv.a = iv.e = 0; }
       if (hadOne && !wasPinch && moved < 9 && e.type === 'pointerup') {
         const now = performance.now();
         if (now - lastTap < 300 && Math.hypot(e.clientX - lastTapP[0], e.clientY - lastTapP[1]) < 32) {
@@ -396,7 +407,17 @@ function build(h) {
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  cv.addEventListener('wheel', e => { e.preventDefault(); const to = tw ? tw.to : v, k = Math.exp(Math.max(-100, Math.min(100, e.deltaY)) * .0016); go({ d: Math.min(380, Math.max(8, to.d * k)) }); }, { passive: false });
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    tw = null;
+    const raw = e.deltaMode === 1 ? e.deltaY * 22 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    const dy = Math.max(-120, Math.min(120, raw));
+    const base = zd != null ? zd : v.d;
+    const k = Math.exp(dy * 0.0018);
+    zd = Math.min(380, Math.max(8, base * k));
+    if (REDUCE) { v.d = zd; zd = null; }
+    req();
+  }, { passive: false });
   const ray = new THREE.Raycaster(), nd = new THREE.Vector2();
   function hit(e) {
     const b = cv.getBoundingClientRect(); nd.set((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(nd, cam);

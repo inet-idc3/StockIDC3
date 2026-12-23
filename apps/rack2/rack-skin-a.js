@@ -97,22 +97,58 @@ new MutationObserver(draw).observe(main, { childList: true, subtree: true });
 draw();
 })();
 
-/* เครื่องมือในแถบซ้าย (จอคอม): เป็นทางลัดไปกดปุ่มเดิมของแอป จึงทำงานเหมือนของเดิมทุกอย่าง */
+/* แถบซ้าย (จอคอม): Dashboard ไม่มีเมนูย่อย · Layout เป็นหัวข้อใหญ่ (ซ่อนเมนูย่อยจนกว่าจะเปิด) · Hall 3D และ Export แยกสั้นกระชับ */
 (() => {
 if (!document.documentElement.classList.contains('skin-a')) return;
 const head = document.querySelector('header'), nav = head && head.querySelector('nav');
 if (!nav) return;
+
+const IC = {
+  plan: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M9 3v18M15 9h6M3 15h6"/></svg>',
+  normal: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><circle cx="8" cy="7" r=".7" fill="currentColor" stroke="none"/><circle cx="8" cy="17" r=".7" fill="currentColor" stroke="none"/></svg>',
+  power: '<svg viewBox="0 0 24 24"><path d="M13 2 4.5 13h6.5l-1 9 9.5-11H13z"/></svg>',
+  cust: '<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17.5l9 4.5 9-4.5"/></svg>',
+  h3d: '<svg viewBox="0 0 24 24"><path d="M12 2.5L20 7v10l-8 4.5L4 17V7l8-4.5z"/><path d="M12 12l8-5M12 12v9.5M12 12L4 7"/></svg>',
+  exp: '<svg viewBox="0 0 24 24"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5M12 18v-6M9.5 15.5L12 18l2.5-2.5"/></svg>',
+  chev: '<svg class="ska-cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>'
+};
+
 const st = document.createElement('style');
-st.textContent = `.ska-tools{display:none}
-@media(min-width:1100px){.skin-a header .ska-tools{display:flex;flex-direction:column;gap:4px;flex:none}
-.ska-tools small{color:var(--mut);font-size:12px;margin:8px 6px 2px}
-.ska-tools button{min-height:42px;text-align:left;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--cardsolid);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
-.ska-tools button:hover{border-color:var(--dual);color:var(--dual)}}`;
+st.textContent = `.ska-tools,.ska-sub,.ska-cv,.ska-sep{display:none}
+@media(min-width:1100px){
+  html.skin-a body header .ska-tools{display:flex;flex-direction:column;gap:2px;flex:none!important;min-height:0!important;overflow:visible!important;border-top:0!important;margin:2px 0 0;padding:0}
+  .skin-a header .ska-sep{display:block;height:1px;background:var(--line);margin:6px 4px}
+  .skin-a header .ska-tools .ska-sub{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px 16px;padding-left:10px;border-left:1.5px solid var(--line)}
+  .skin-a header .ska-tools .ska-sub[hidden]{display:none!important}
+  .skin-a header .ska-tools button{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;text-align:left;padding:0 14px;border-radius:12px;border:0;background:transparent;color:var(--ink);font:500 14px/1.2 "IBM Plex Sans Thai",system-ui,sans-serif;cursor:pointer;transition:background .15s,color .15s}
+  .skin-a header .ska-tools .ska-sub button{min-height:33px;padding:0 10px;border-radius:10px;font-size:13px}
+  .skin-a header .ska-tools button svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;opacity:.88}
+  .skin-a header .ska-tools .ska-sub button svg{width:15px;height:15px;opacity:.82}
+  .skin-a header .ska-tools button span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .skin-a header .ska-tools .ska-cv{display:block;width:14px;height:14px;margin-left:auto;opacity:.7;transform:rotate(-90deg);transition:transform .2s ease}
+  .skin-a header .ska-tools button[data-sk="plan"].open .ska-cv{transform:rotate(0deg)}
+  .skin-a header .ska-tools button:hover{background:var(--dualbg);color:var(--dual)}
+  .skin-a header .ska-tools button.on{background:var(--dualbg);color:var(--dual);font-weight:600}
+  .skin-a header .ska-tools button[data-sk="plan"].on{background:linear-gradient(160deg,#6c9fff,#2f5fdc);color:#fff}
+  .skin-a header .ska-tools button[data-sk="plan"].on svg{opacity:1}
+  .skin-a header .ska-tools button.sk3.on{background:#14d684;color:#03301d;font-weight:600}
+  .skin-a header .ska-tools button.sk3.on svg{opacity:1}
+  html.skin-a[data-theme=dark] header .ska-tools button{color:#cbd5e1}
+  html.skin-a[data-theme=dark] header .ska-tools button:hover{background:rgba(56,189,248,.14);color:#38bdf8}
+  html.skin-a[data-theme=dark] header .ska-tools button.on{background:rgba(56,189,248,.18);color:#38bdf8}
+  html.skin-a[data-theme=dark] header .ska-tools button[data-sk="plan"].on{background:linear-gradient(135deg,#0891b2,#2563eb);color:#fff}
+  html.skin-a[data-theme=dark] header .ska-tools button.sk3.on{background:#10b981;color:#022c22}
+}`;
 document.head.appendChild(st);
+
 const box = document.createElement('div');
 box.className = 'ska-tools';
+box.setAttribute('aria-label', 'ผังห้องและเครื่องมือ');
+
+const subPlan = document.createElement('div');
+subPlan.className = 'ska-sub';
+
 let timer;
-/* เปิดหน้าที่มีปุ่มนั้นก่อน (ถ้ายังไม่อยู่) แล้วค่อยกด */
 const press = (hash, sel) => {
   clearInterval(timer);
   const hit = () => { const el = document.querySelector('main ' + sel); if (el) { el.click(); el.scrollIntoView({ block: 'nearest' }); } return !!el; };
@@ -121,25 +157,64 @@ const press = (hash, sel) => {
   let n = 0;
   timer = setInterval(() => { if (hit() || ++n > 30) clearInterval(timer); }, 100);
 };
-const add = (title, items) => {
-  const h = document.createElement('small'); h.textContent = title; box.append(h);
-  items.forEach(([label, run]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = run; box.append(b); });
+const mk = (key, label, icon, run, extra = '') => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.sk = key;
+  b.innerHTML = `${icon}<span>${label}</span>${extra}`;
+  b.onclick = run;
+  return b;
 };
-add('ผังห้อง', [
-  ['Layout ผังห้อง', () => { location.hash = 'hall/plan'; }],
-  ['โหมดปกติ', () => press('hall/plan', '[data-pm="n"]')],
-  ['โหมดไฟฟ้า', () => press('hall/plan', '[data-pm="p"]')],
-  ['ลูกค้า / พื้นที่ว่าง', () => press('hall/plan', '[data-pm="cust"]')]
-]);
-add('เครื่องมือ', [
-  ['เปิด/ปิด Hall 3D', () => {
-    if (document.querySelector('main #h3b')) return press('dash', '#h3b');
-    location.hash = 'dash';   /* มาจากหน้าอื่น: พาไปดู ถ้าปิดอยู่จึงเปิด (ไม่สลับเป็นปิด) */
-    setTimeout(() => { const b = document.querySelector('main #h3b'); if (b && !b.classList.contains('on')) b.click(); }, 150);
-  }],
-  ['Export หลาย Rack', () => press('dash', '.rx-b')]
-]);
+
+let planManual = null;
+const btnPlan = mk('plan', 'Layout', IC.plan, e => {
+  if (e.target.closest('.ska-cv')) {
+    e.preventDefault(); e.stopPropagation();
+    planManual = subPlan.hidden ? true : false;
+    syncSubset();
+    return;
+  }
+  if (location.hash === '#hall/plan') {
+    planManual = subPlan.hidden ? true : false;
+    syncSubset();
+  } else {
+    planManual = true;
+    location.hash = 'hall/plan';
+  }
+}, IC.chev);
+
+subPlan.append(
+  mk('norm', 'ปกติ', IC.normal, () => press('hall/plan', '[data-pm="n"]')),
+  mk('pwr', 'ไฟฟ้า', IC.power, () => press('hall/plan', '[data-pm="p"]')),
+  mk('custm', 'ลูกค้า / ว่าง', IC.cust, () => press('hall/plan', '[data-pm="cust"]'))
+);
+
+const sep = document.createElement('div');
+sep.className = 'ska-sep';
+
+const btnH3d = mk('h3d', 'Hall 3D', IC.h3d, () => {
+  if (document.querySelector('main #h3b')) return press('dash', '#h3b');
+  location.hash = 'dash';
+  setTimeout(() => { const b = document.querySelector('main #h3b'); if (b && !b.classList.contains('on')) b.click(); }, 150);
+});
+btnH3d.classList.add('sk3');
+
+const btnExp = mk('exp', 'Export', IC.exp, () => press('dash', '.rx-b'));
+
+box.append(btnPlan, subPlan, sep, btnH3d, btnExp);
 nav.after(box);
+
+const syncSubset = () => {
+  const onPlan = location.hash === '#hall/plan';
+  const showPlan = planManual !== null ? planManual : onPlan;
+  subPlan.hidden = !showPlan;
+  btnPlan.classList.toggle('open', showPlan);
+  btnPlan.classList.toggle('on', onPlan);
+  /* ซ่อนไฮไลต์ Dashboard เมื่ออยู่ในหน้า Layout เพื่อให้ไฮไลต์ย้ายมาที่ Layout แทน */
+  if (onPlan) nav.querySelector('a[data-t="dash"]')?.classList.remove('on');
+};
+addEventListener('hashchange', () => { planManual = null; syncSubset(); });
+syncSubset();
 })();
 
 /* การ์ดผู้ใช้ล่างสุดของแถบซ้าย (จอคอม): ชื่อ สิทธิ์ รูปวงกลม รีเฟรช ออกจากระบบ
@@ -155,9 +230,14 @@ const phaseLbl = isP2 ? 'PHASE 2' : 'PHASE 1';
 const st = document.createElement('style');
 st.textContent = `.ska-user,.ska-brand,.ska-av-pop,.nav-av,.ska-ctrl-row{display:none}
 @media(max-width:1099px){
-  /* ซ่อนชื่อผู้ดูแลและปุ่มซ้ำบนบาร์ด้านบน */
+  /* ซ่อนชื่อผู้ดูแล โลโก้เก่า และปุ่มซ้ำบนบาร์ด้านบนให้เหลือแถวเดียวคมชัด */
   .skin-a header .utility .sn,.skin-a header .utility .sync-time,.skin-a header .utility #syb,.skin-a header .utility #syo{display:none!important}
   .skin-a header #pt-ph{display:none!important}
+  html.skin-a header h1>i,html.skin-a header h1>.identity{display:none!important}
+  html.skin-a header:not(:has(#q:not([hidden]))){display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important}
+  html.skin-a header:not(:has(#q:not([hidden]))) h1{order:4!important;flex:none!important;width:auto!important;margin:0!important;padding:0!important;min-height:0!important;display:flex!important;align-items:center!important}
+  html.skin-a header:not(:has(#q:not([hidden]))) h1 #rpw-btn{margin:0!important;width:34px!important;height:34px!important;border-radius:10px!important}
+  html.skin-a header nav a.on,html.skin-a header nav a.on svg{color:#fff!important}
   /* โลโก้ INET IDC-3 (ใช้คลาส ska-* ทั้งหมดเพื่อไม่ให้ชนกับ .bt / .ac ของแอป) */
   html.skin-a header .ska-brand{order:2;display:inline-flex!important;align-items:center;gap:8px;padding:0!important;margin:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;flex:none;white-space:nowrap;line-height:1}
   html.skin-a header .ska-brand .ska-em{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#081a38;box-shadow:0 3px 10px -4px rgba(8,26,56,.4);flex:none}
@@ -392,12 +472,12 @@ html.skin-a[data-theme=dark] .ska-av-pop{background:#111827;border-color:rgba(25
 ${H} nav{order:3;gap:0;padding:0;border:0;background:none;box-shadow:none}
 ${H} nav a{min-height:36px;border-radius:12px}
 ${H} #pt-ai{order:4;flex-direction:row;justify-content:flex-start;gap:10px;width:100%;height:38px;padding:0 14px;border-radius:12px;font-size:14px}
-${H} .ska-tools{flex:1 1 0;min-height:90px;overflow-y:auto;gap:0;border-top:1px solid var(--line)}
+${H} .ska-tools{flex:none!important;min-height:0!important;overflow:visible!important;gap:2px;border-top:0!important}
 ${H} .ska-tools small{margin:6px 6px 0}
 ${H} .ska-tools button{flex:none;min-height:34px;border:0;border-radius:12px;background:none}
 ${H} .ska-tools button:hover{background:var(--dualbg)}
 ${H} .ska-tools button.on{background:var(--dualbg);color:var(--dual);font-weight:600}
-${H} .ska-user{order:6;position:static;margin:0;padding:10px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:none}
+${H} .ska-user{order:6;position:static;margin:auto 0 0!important;padding:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:none}
 ${H} .ska-user .who{align-items:center}
 ${H} .ska-user .av{width:48px;height:48px}
 ${H} .ska-user .who>div:last-child{flex:1}
@@ -408,7 +488,7 @@ main .ska-dup{display:none!important}
 }`;
 document.head.appendChild(st);
 const btns = [...tools.querySelectorAll('button')];
-const by = label => btns.find(b => b.textContent === label);
+const by = label => btns.find(b => b.textContent.trim() === label);
 const sync = () => {
   main.querySelectorAll('.layout-entry').forEach(el => el.classList.add('ska-dup'));
   main.querySelectorAll('[data-pm]').forEach(a => a.parentElement.classList.add('ska-dup'));
@@ -417,11 +497,11 @@ const sync = () => {
   });
   /* แสดงในแถบซ้ายว่าตอนนี้เปิดอะไรอยู่ แทนปุ่มเดิมที่ซ่อนไป */
   const mode = main.querySelector('[data-pm].on')?.dataset.pm;
-  by('โหมดปกติ').classList.toggle('on', mode === 'n');
-  by('โหมดไฟฟ้า').classList.toggle('on', mode === 'p');
-  by('ลูกค้า / พื้นที่ว่าง').classList.toggle('on', mode === 'cust');
-  by('Layout ผังห้อง').classList.toggle('on', location.hash === '#hall/plan');
-  by('เปิด/ปิด Hall 3D').classList.toggle('on', main.querySelector('#h3b')?.getAttribute('aria-checked') === 'true');
+  by('ปกติ')?.classList.toggle('on', mode === 'n');
+  by('ไฟฟ้า')?.classList.toggle('on', mode === 'p');
+  by('ลูกค้า / ว่าง')?.classList.toggle('on', mode === 'cust');
+  by('Layout')?.classList.toggle('on', location.hash === '#hall/plan');
+  by('Hall 3D')?.classList.toggle('on', main.querySelector('#h3b')?.getAttribute('aria-checked') === 'true');
 };
 new MutationObserver(sync).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-checked'] });
 addEventListener('hashchange', sync);
@@ -453,7 +533,7 @@ html.skin-a body header .ska-tools button.sk3.on{background:#14d684;color:#03301
 }
 @media(prefers-reduced-motion:reduce){html.skin-a body header,html.skin-a body header nav{transition:none}}`;
 document.head.appendChild(st);
-[...document.querySelectorAll('.ska-tools button')].find(b => b.textContent === 'เปิด/ปิด Hall 3D')?.classList.add('sk3');
+[...document.querySelectorAll('.ska-tools button')].find(b => b.textContent.trim() === 'Hall 3D')?.classList.add('sk3');
 
 let last = scrollY;
 const show = () => root.classList.remove('bars-off');
@@ -514,6 +594,243 @@ html.skin-a main,html.skin-a main *{-webkit-backdrop-filter:none!important;backd
 html.skin-a::after{content:'';position:fixed;left:0;right:0;top:0;height:var(--sat-safe);z-index:9;pointer-events:none;background:linear-gradient(180deg,var(--cardsolid),transparent)}
 }
 html.skin-a body .h3-st.fs{box-sizing:border-box;padding-top:0}
-html.skin-a body .pv.map-open{box-sizing:border-box;padding-top:var(--sat-safe)}`;
+html.skin-a body .pv.map-open,html.skin-a body .pv:fullscreen{box-sizing:border-box;position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;z-index:120!important;padding-top:var(--sat-safe)}
+html.skin-a body .pv.map-open .map-full,html.skin-a body .pv:fullscreen .map-full{position:fixed!important;top:calc(12px + var(--sat-safe))!important;left:calc(12px + env(safe-area-inset-left,0px))!important;z-index:130!important;padding:10px 16px!important;min-height:42px;border-radius:99px!important;font-weight:700!important;font-size:14px!important;background:var(--cardsolid)!important;color:var(--ink)!important;border:1px solid var(--line)!important;box-shadow:0 8px 22px -6px rgba(0,0,0,.38)!important;touch-action:manipulation}
+html.skin-a body .pv.map-open .pz,html.skin-a body .pv:fullscreen .pz{position:fixed!important;top:calc(12px + var(--sat-safe))!important;right:calc(12px + env(safe-area-inset-right,0px))!important;z-index:130!important}
+html.skin-a body .pv.map-open .pm,html.skin-a body .pv:fullscreen .pm{position:fixed!important;left:calc(12px + env(safe-area-inset-left,0px))!important;bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;z-index:130!important}
+html.skin-a body:has(.pv.map-open) header,html.skin-a body:has(.pv.map-open) #pt-ai,html.skin-a body:has(.pv.map-open) .ska-av-pop{visibility:hidden!important;pointer-events:none!important}
+html.skin-a[data-theme=dark] body .pv.map-open,html.skin-a[data-theme=dark] body .pv:fullscreen{background:#090d16!important}
+html.skin-a[data-theme=dark] body .pv.map-open .map-full,html.skin-a[data-theme=dark] body .pv:fullscreen .map-full{background:#1e293b!important;color:#f1f5f9!important;border-color:rgba(255,255,255,.18)!important}`;
+document.head.appendChild(st);
+})();
+
+/* ธีมคู่ Bento Atmosphere (แรงบันดาลใจจาก Pinterest) + จัดระเบียบหน้าต่างไฟฟ้า (#rpw) */
+(() => {
+if (!document.documentElement.classList.contains('skin-a')) return;
+const st = document.createElement('style');
+st.id = 'ska-theme-duo';
+st.textContent = `
+/* ── LIGHT: Luminous Bento Sky (ไม่จืด ไม่ขาวโล่ง) ── */
+html.skin-a:not([data-theme=dark]){
+  color-scheme:light;
+  --bg1:#dce7f7;--bg2:#e8eef8;
+  --ink:#0f172a;--mut:#4f617a;
+  --line:rgba(15,43,92,.10);--hi:rgba(255,255,255,.72);
+  --card:rgba(255,255,255,.92);--card2:#eef4fc;--cardsolid:#ffffff;
+  --dual:#0052cc;--dualbg:rgba(0,82,204,.11);
+  --hdbg:rgba(255,255,255,.88);--navbg:rgba(255,255,255,.94);
+  --sh:rgba(15,43,92,.14);--emp:rgba(15,43,92,.09);
+  --gr:#059669;--grbg:#e6f9f1;--grf:rgba(5,150,105,.38);
+  --yl:#d97706;--ylbg:#fff4e2;--ylf:rgba(217,119,6,.38);
+  --rd:#e11d48;--rdbg:#ffe9ef;--rdf:rgba(225,29,72,.38);
+}
+html.skin-a:not([data-theme=dark]) body{background:#dce7f7;color:#0f172a;font-variant-numeric:tabular-nums}
+html.skin-a:not([data-theme=dark]) body::before{
+  background:
+    radial-gradient(680px 520px at 8% -4%,rgba(56,189,248,.34),transparent 65%),
+    radial-gradient(620px 500px at 94% 6%,rgba(99,102,241,.22),transparent 64%),
+    radial-gradient(560px 460px at 52% 98%,rgba(20,184,166,.22),transparent 64%),
+    linear-gradient(160deg,#e4eefb 0%,#d8e4f7 52%,#e3eef8 100%)!important;
+}
+html.skin-a:not([data-theme=dark]) header{
+  background:rgba(255,255,255,.88)!important;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.9)!important;
+  box-shadow:0 16px 38px -20px rgba(15,43,92,.24),0 0 0 1px rgba(15,43,92,.06)!important;
+}
+html.skin-a:not([data-theme=dark]) header nav a.on,
+html.skin-a:not([data-theme=dark]) header .ska-tools button.on{
+  background:linear-gradient(135deg,#0052cc,#0095c8)!important;
+  color:#ffffff!important;
+  box-shadow:0 6px 16px -6px rgba(0,82,204,.55)!important;
+}
+html.skin-a:not([data-theme=dark]) header .ska-tools button.on svg{color:#ffffff!important}
+html.skin-a:not([data-theme=dark]) header .ska-tools button.sk3.on{
+  background:linear-gradient(135deg,#059669,#00a8ba)!important;color:#ffffff!important;
+}
+html.skin-a:not([data-theme=dark]) header .ska-tools button:hover:not(.on){background:rgba(0,82,204,.08);color:#0052cc}
+html.skin-a:not([data-theme=dark]) header .ska-tools .ska-sub button.on{background:#e4efff!important;color:#0052cc!important;box-shadow:none!important}
+html.skin-a:not([data-theme=dark]) header .ska-tools .ska-sub button.on svg{color:#0052cc!important}
+html.skin-a:not([data-theme=dark]) header .ska-brand .ska-ph{background:#e0f7fa;border-color:#00a8ba;color:#083344}
+html.skin-a:not([data-theme=dark]) main .card,
+html.skin-a:not([data-theme=dark]) main .kpi,
+html.skin-a:not([data-theme=dark]) main .pn,
+html.skin-a:not([data-theme=dark]) main .pw,
+html.skin-a:not([data-theme=dark]) main .box{
+  background:rgba(255,255,255,.92)!important;
+  border:1px solid rgba(255,255,255,.95)!important;
+  border-radius:18px!important;
+  box-shadow:0 12px 28px -16px rgba(15,43,92,.2),0 0 0 1px rgba(15,43,92,.06)!important;
+}
+html.skin-a:not([data-theme=dark]) main .h3-sw{
+  background:linear-gradient(135deg,#082046 0%,#0052cc 58%,#00a8ba 100%)!important;
+  border:0!important;border-radius:18px!important;color:#ffffff!important;
+  box-shadow:0 14px 32px -14px rgba(0,82,204,.48)!important;
+}
+html.skin-a:not([data-theme=dark]) main .h3-sw b{color:#ffffff!important}
+html.skin-a:not([data-theme=dark]) main .h3-sw .sub{color:rgba(226,242,255,.86)!important}
+html.skin-a:not([data-theme=dark]) main #h3b.on{background:#10b981!important;box-shadow:0 0 0 2px rgba(255,255,255,.38)!important}
+html.skin-a:not([data-theme=dark]) body #pt-ai{
+  background:linear-gradient(135deg,#0052cc,#00a8ba)!important;
+  box-shadow:0 12px 26px -8px rgba(0,82,204,.55),0 0 0 3px rgba(255,255,255,.9)!important;
+}
+@media(max-width:1099px){
+  html.skin-a:not([data-theme=dark]) header nav{
+    background:rgba(255,255,255,.94)!important;
+    border:1px solid rgba(255,255,255,.95)!important;
+    box-shadow:0 14px 32px -14px rgba(15,43,92,.28),0 0 0 1px rgba(15,43,92,.07)!important;
+  }
+  html.skin-a:not([data-theme=dark]) header nav .ind{background:linear-gradient(135deg,#0052cc,#0095c8)!important;box-shadow:0 6px 14px -6px rgba(0,82,204,.5)!important}
+}
+
+/* ── DARK: Obsidian Cyber-NOC (Refined + มีมิติ) ── */
+html.skin-a[data-theme=dark]{
+  color-scheme:dark;
+  --bg1:#080d18;--bg2:#0e1729;
+  --ink:#e5edf9;--mut:#8fa5c4;
+  --line:rgba(148,163,184,.16);--hi:rgba(0,196,212,.09);
+  --card:rgba(15,24,42,.9);--card2:#0a1220;--cardsolid:#0f182a;
+  --dual:#00c4d4;--dualbg:rgba(0,196,212,.15);
+  --hdbg:rgba(8,13,24,.92);--navbg:rgba(13,21,36,.95);
+  --sh:rgba(0,0,0,.6);--emp:rgba(148,163,184,.14);
+  --gr:#10b981;--grbg:rgba(16,185,129,.15);--grf:rgba(16,185,129,.42);
+  --yl:#f59e0b;--ylbg:rgba(245,158,11,.15);--ylf:rgba(245,158,11,.42);
+  --rd:#f43f5e;--rdbg:rgba(244,63,94,.16);--rdf:rgba(244,63,94,.42);
+}
+html.skin-a[data-theme=dark] body{background:#080d18!important;color:#e5edf9!important;font-variant-numeric:tabular-nums}
+html.skin-a[data-theme=dark] body::before{
+  background:
+    radial-gradient(660px 440px at 86% -6%,rgba(0,196,212,.16),transparent 66%),
+    radial-gradient(560px 460px at -6% 40%,rgba(59,130,246,.12),transparent 66%),
+    radial-gradient(500px 420px at 55% 98%,rgba(16,185,129,.09),transparent 65%),
+    #080d18!important;
+}
+html.skin-a[data-theme=dark] header{
+  background:rgba(13,21,36,.92)!important;
+  border-color:rgba(148,163,184,.16)!important;
+  box-shadow:0 18px 40px -20px rgba(0,0,0,.75)!important;
+}
+html.skin-a[data-theme=dark] header .ska-brand .ska-em{background:#082038!important;box-shadow:0 0 0 1px rgba(0,196,212,.45),0 4px 12px -4px rgba(0,196,212,.35)!important}
+html.skin-a[data-theme=dark] header .ska-brand .ska-num{color:#00c4d4!important}
+html.skin-a[data-theme=dark] header .ska-brand .ska-ph{background:rgba(0,196,212,.14)!important;border-color:rgba(0,196,212,.45)!important;color:#a5f3fc!important}
+html.skin-a[data-theme=dark] header nav a.on,
+html.skin-a[data-theme=dark] header .ska-tools button.on{
+  background:linear-gradient(135deg,rgba(0,196,212,.24),rgba(37,99,235,.22))!important;
+  color:#a5f3fc!important;
+  box-shadow:inset 0 0 0 1px rgba(0,196,212,.5)!important;
+}
+html.skin-a[data-theme=dark] header nav a.on svg,
+html.skin-a[data-theme=dark] header .ska-tools button.on svg{color:#22d3ee!important}
+html.skin-a[data-theme=dark] header .ska-tools button.sk3.on{background:rgba(16,185,129,.2)!important;color:#6ee7b7!important;box-shadow:inset 0 0 0 1px rgba(16,185,129,.5)!important}
+html.skin-a[data-theme=dark] header .ska-tools button:hover:not(.on){background:rgba(148,163,184,.09)!important;color:#f1f5f9!important}
+html.skin-a[data-theme=dark] header .ska-tools .ska-sub button.on{background:rgba(0,196,212,.14)!important;color:#67e8f9!important;box-shadow:none!important}
+html.skin-a[data-theme=dark] header .ska-ctrl-row .ska-th-btn,
+html.skin-a[data-theme=dark] header .ska-th-btn{background:#0a1220!important;border-color:rgba(148,163,184,.2)!important;color:#e5edf9!important}
+html.skin-a[data-theme=dark] main .card,
+html.skin-a[data-theme=dark] main .kpi,
+html.skin-a[data-theme=dark] main .pn,
+html.skin-a[data-theme=dark] main .pw,
+html.skin-a[data-theme=dark] main .box{
+  background:linear-gradient(180deg,rgba(19,31,54,.92),rgba(13,21,36,.94))!important;
+  border:1px solid rgba(148,163,184,.15)!important;
+  border-radius:18px!important;
+  box-shadow:0 12px 30px -18px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.04)!important;
+  color:#e5edf9;
+}
+html.skin-a[data-theme=dark] main .h3-sw{
+  background:linear-gradient(135deg,#083344 0%,#0b2545 55%,#064e3b 100%)!important;
+  border:1px solid rgba(0,196,212,.35)!important;
+  border-radius:18px!important;color:#f1f5f9!important;
+  box-shadow:0 16px 34px -18px rgba(0,196,212,.32)!important;
+}
+html.skin-a[data-theme=dark] main .h3-sw .sub{color:#cbd5e1!important}
+html.skin-a[data-theme=dark] main #h3b.on{background:#10b981!important}
+html.skin-a[data-theme=dark] body #pt-ai{background:linear-gradient(135deg,#0891b2,#10b981)!important;box-shadow:0 12px 26px -8px rgba(0,196,212,.48),0 0 0 3px #0f182a!important}
+@media(max-width:1099px){
+  html.skin-a[data-theme=dark] header nav{background:rgba(13,21,36,.96)!important;border:1px solid rgba(148,163,184,.18)!important;box-shadow:0 14px 32px -12px rgba(0,0,0,.72)!important}
+  html.skin-a[data-theme=dark] header nav .ind{background:rgba(0,196,212,.22)!important;box-shadow:inset 0 0 0 1px rgba(0,196,212,.52)!important}
+}
+
+/* ── จัดระเบียบหน้าต่างไฟฟ้า (#rpw · ไอคอน ⚡) ให้เป็นระเบียบ & สวยขึ้นทั้งสอง Phase ── */
+#rpw{
+  background:var(--bg1)!important;
+  background-image:
+    radial-gradient(640px 420px at 90% -4%,rgba(0,196,212,.16),transparent 65%),
+    radial-gradient(560px 420px at 8% 10%,rgba(59,130,246,.12),transparent 65%)!important;
+  padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(36px + env(safe-area-inset-bottom,0px))!important;
+}
+#rpw .w{max-width:1080px!important}
+#rpw .top{
+  position:sticky;top:0;z-index:20;
+  padding:12px 16px;margin:-4px 0 14px;
+  border-radius:16px;
+  background:var(--cardsolid);border:1px solid var(--line);
+  box-shadow:0 10px 24px -16px var(--sh);
+  align-items:center;gap:10px;
+}
+#rpw .top h2{font-size:18px;font-weight:800;letter-spacing:-.2px;display:flex;align-items:center;gap:8px}
+#rpw .top h2::before,#rpw h3::before{display:none!important;content:none!important}
+#rpw .top>span{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#rpw .top button{border-radius:10px;padding:7px 12px;font-weight:600;font-size:13px;white-space:nowrap}
+#rpw .tabs{
+  display:inline-flex!important;gap:4px!important;padding:4px;
+  border-radius:13px;background:var(--card2);border:1px solid var(--line);
+  margin:0 0 14px!important;max-width:100%;overflow-x:auto;
+}
+#rpw .tabs button{border:0!important;background:transparent!important;border-radius:9px!important;padding:7px 14px!important;font-weight:600;font-size:13px;white-space:nowrap;color:var(--mut)}
+#rpw .tabs button.on{background:var(--dual)!important;color:#fff!important;box-shadow:0 4px 12px -4px rgba(0,82,204,.45)}
+html.skin-a[data-theme=dark] #rpw .tabs button.on{background:rgba(0,196,212,.22)!important;color:#a5f3fc!important;box-shadow:inset 0 0 0 1px rgba(0,196,212,.5)!important}
+#rpw h3{font-size:14.5px;font-weight:700;margin:16px 0 8px!important;display:flex;align-items:center;gap:8px}
+#rpw .grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important;gap:12px!important}
+#rpw .rpw-2col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+#rpw .card{
+  background:var(--cardsolid)!important;border:1px solid var(--line)!important;
+  border-radius:16px!important;padding:14px 16px!important;
+  box-shadow:0 8px 22px -16px var(--sh)!important;
+}
+#rpw .card.hero{
+  background:linear-gradient(135deg,#082046,#0052cc 65%,#00a8ba)!important;
+  color:#fff!important;border:0!important;
+}
+#rpw .card.hero .mut{color:rgba(226,242,255,.85)!important}
+#rpw .big{font-size:28px!important;font-weight:800!important;letter-spacing:-.5px;line-height:1.15;margin:4px 0}
+#rpw .bar{height:8px!important;border-radius:99px!important;background:var(--card2)!important;margin-top:10px!important}
+#rpw .bar i{border-radius:99px!important;background:linear-gradient(90deg,var(--dual),#10b981)!important}
+#rpw .rpw-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+#rpw .rpw-chips{display:inline-flex;gap:5px;flex-wrap:wrap}
+#rpw .rpw-chips button{padding:5px 11px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--cardsolid);color:var(--mut)}
+#rpw .rpw-chips button.on{background:var(--dualbg);border-color:var(--dual);color:var(--dual)}
+#rpw input[type=search]{
+  border-radius:11px!important;padding:8px 12px!important;
+  background:var(--cardsolid)!important;border:1px solid var(--line)!important;
+  font-size:13.5px!important;
+}
+#rpw table{font-size:13px!important;font-variant-numeric:tabular-nums}
+#rpw th{
+  font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;
+  color:var(--mut);padding:9px 8px!important;border-bottom:2px solid var(--line)!important;
+  background:var(--card2);
+}
+#rpw td{padding:9px 8px!important}
+#rpw tr.cl:hover td{background:var(--dualbg)!important}
+#rpw details{
+  background:var(--cardsolid);border:1px solid var(--line);
+  border-radius:14px;padding:10px 14px;margin:10px 0!important;
+  box-shadow:0 4px 14px -10px var(--sh);
+}
+#rpw details[open]>summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+#rpw details>summary{font-weight:600;font-size:13.5px;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#rpw details>summary::after{content:'▾';color:var(--mut);font-size:13px;transition:transform .2s}
+#rpw details:not([open])>summary::after{transform:rotate(-90deg)}
+#rpw details .card{border:0!important;box-shadow:none!important;padding:0!important;background:transparent!important}
+@media(max-width:780px){
+  #rpw .rpw-2col{grid-template-columns:1fr!important}
+  #rpw .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #rpw .big{font-size:22px!important}
+  #rpw .top{padding:10px 12px}
+  #rpw .tabs{display:flex!important;width:100%}
+  #rpw .tabs button{flex:1;padding:7px 8px!important;font-size:12.5px}
+}
+`;
 document.head.appendChild(st);
 })();
