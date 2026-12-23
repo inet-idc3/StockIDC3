@@ -3,12 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#07102a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e6edff" media="(prefers-color-scheme: light)">
 <meta name="color-scheme" content="light dark">
 <title>IDC3 Phase 2 Face Rack</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Anuphan:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{
+:root{--sat-safe:max(var(--sat,0px),env(safe-area-inset-top,0px));
  --bg1:#07102a;--bg2:#12306b;--glow1:rgba(70,120,255,.38);--glow2:rgba(120,90,255,.28);
  --ink:#eaf1ff;--mut:#94a6cc;--line:rgba(255,255,255,.13);--hi:rgba(255,255,255,.14);
  --card:rgba(255,255,255,.075);--card2:rgba(255,255,255,.035);--cardsolid:#13224a;
@@ -26,7 +31,7 @@ body{font:15px/1.45 "IBM Plex Sans Thai",system-ui,sans-serif;color:var(--ink);m
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(520px 420px at 85% -5%,var(--glow1),transparent 70%),radial-gradient(480px 460px at -10% 40%,var(--glow2),transparent 70%),radial-gradient(600px 500px at 90% 105%,var(--glow1),transparent 70%),linear-gradient(180deg,var(--bg2),var(--bg1) 70%)}
 a{color:inherit;text-decoration:none}
 /* ---------- header ---------- */
-header{position:sticky;top:0;z-index:10;background:var(--hdbg);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border-bottom:1px solid var(--line);box-shadow:0 10px 30px -14px var(--sh),inset 0 -1px 0 var(--hi);padding:10px 14px 12px}
+header{position:sticky;top:0;z-index:10;background:var(--hdbg);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border-bottom:1px solid var(--line);box-shadow:0 10px 30px -14px var(--sh),inset 0 -1px 0 var(--hi);padding:calc(10px + var(--sat-safe)) 14px 12px}
 header h1{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:600;margin-bottom:9px;letter-spacing:.2px}
 header h1 span{color:var(--mut);font-weight:400}
 header h1 i{width:26px;height:26px;border-radius:9px;flex:none;background:linear-gradient(150deg,#79a8ff,#2f5fdc);box-shadow:0 6px 14px -3px rgba(60,110,255,.7),inset 0 1px 0 rgba(255,255,255,.45);display:grid;place-items:center}
@@ -535,7 +540,7 @@ header nav svg{flex:none}
  header .utility{grid-column:1 / -1;grid-row:3;min-width:0}
 
  /* Embedded inside Portal iframe: hide duplicate title, merge [Back][Nav][Power] into row 1 */
- html.embedded header{grid-template-columns:auto minmax(0,1fr) auto;gap:4px 6px;padding:6px 8px 6px}
+ html.embedded header{grid-template-columns:auto minmax(0,1fr) auto;gap:4px 6px;padding:calc(6px + var(--sat-safe)) 8px 6px}
  html.embedded header h1{grid-column:3;grid-row:1;flex:none;justify-self:end;margin:0}
  html.embedded header h1 #rpw-btn{margin-left:0}
  html.embedded header #hd-back{grid-column:1;grid-row:1}
