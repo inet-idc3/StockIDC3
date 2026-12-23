@@ -291,3 +291,21 @@ addEventListener('scroll', () => {
 addEventListener('hashchange', show);
 head.addEventListener('focusin', show);
 })();
+
+/* ปุ่ม AI ลอยมุมขวาล่าง แบบปุ่มช่วยเหลือของเว็บทั่วไป */
+(() => {
+if (!document.documentElement.classList.contains('skin-a')) return;
+const ai = document.getElementById('pt-ai');
+if (!ai) return;
+document.body.append(ai);   /* ย้ายออกจากหัว/แถบซ้าย เพื่อให้ลอยอิสระ */
+const st = document.createElement('style');
+st.textContent = `
+html.skin-a body #pt-ai{position:fixed;right:16px;bottom:20px;z-index:15;width:58px;height:58px;min-width:0;padding:0;border-radius:50%;flex-direction:column;gap:0;font-size:10px;box-shadow:0 10px 24px -8px #2563eb,0 0 0 3px rgba(255,255,255,.85);transition:bottom .28s ease}
+html.skin-a body #pt-ai svg{width:22px;height:22px}
+@media(max-width:1099px){
+ html.skin-a body #pt-ai{right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+ html.skin-a.bars-off body #pt-ai{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+ html.skin-a.pt-merged body header h1{grid-area:1/3}
+}`;
+document.head.appendChild(st);
+})();

@@ -39,19 +39,16 @@ const css = `
 .h3-sw b::after{content:'OFF';margin-left:8px;padding:1px 8px;border-radius:99px;font-size:11px;vertical-align:2px;background:var(--emp)}
 .h3-sw:has(#h3b.on) b::after{content:'ON';background:#fff;color:#067a46}
 /* เวทีใหญ่เต็มตา + แผงตัวเลือกซ่อนได้ */
-.h3-st{position:relative;scroll-margin:12px;height:calc(100dvh - 115px);min-height:460px}
+.h3-st{position:relative;height:min(68dvh,660px);min-height:420px}
 .h3-st.fs{height:auto;min-height:0}
 .h3-ct{position:absolute;left:0;right:0;bottom:0;z-index:3;max-height:60%;overflow-y:auto;transform:translateY(100%);visibility:hidden;transition:transform .28s cubic-bezier(.3,1.2,.4,1),visibility 0s .28s}
 .h3-st.opt .h3-ct,.h3-ct:focus-within{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.3,1.2,.4,1)}
-.h3-tab{position:absolute;left:50%;bottom:8px;z-index:4;transform:translateX(-50%);min-height:34px;padding:6px 18px;border-radius:99px;border:1px solid rgba(150,190,255,.55);background:rgba(8,16,42,.85);color:#e8f0ff;font:600 12.5px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.h3-tab{position:absolute;left:50%;bottom:8px;z-index:4;transform:translateX(-50%);width:36px;height:36px;padding:0;border-radius:99px;border:1px solid rgba(150,190,255,.55);background:rgba(8,16,42,.85);color:#e8f0ff;font:600 12.5px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .h3-st.opt .h3-tab{display:none}
 .h3-card{bottom:50px;z-index:2}
-.h3-close{justify-self:center;min-height:28px;padding:3px 16px;border-radius:99px;border:1px solid rgba(150,190,255,.4);background:transparent;color:#cfe0ff;font:600 12px system-ui,sans-serif;cursor:pointer}
-@media(min-width:1100px){#h3w{width:calc(100vw - 300px);margin-left:calc(50% - (100vw - 300px)/2)}}
+.h3-close{justify-self:center;width:30px;height:30px;padding:0;border-radius:99px;border:1px solid rgba(150,190,255,.4);background:transparent;color:#cfe0ff;font:600 12px system-ui,sans-serif;cursor:pointer}
 @media(max-width:699px){
-#h3w{margin-inline:calc(50% - 50vw)}
-.h3-sw{margin-inline:10px}
-.h3-st{height:calc(100dvh - 76px);min-height:420px;border-radius:14px;border-inline:0}
+.h3-st{height:min(62dvh,560px);min-height:380px}
 .h3-st:not(.fs) .h3-cv canvas{touch-action:pan-y}
 }`;
 document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
@@ -131,7 +128,7 @@ function build(h) {
 
   /* ── Three.js ── */
   const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'low-power' });
-  rd.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 2));
+  rd.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.25 : 1.5));
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x050a18); sc.fog = new THREE.Fog(0x050a18, 280, 760);
   const cam = new THREE.PerspectiveCamera(40, 1, .5, 1100);
   const hemi = new THREE.HemisphereLight(0xbcd2ff, 0x101830, .95), dl = new THREE.DirectionalLight(0xffffff, .8); sc.add(hemi); dl.position.set(-20, 40, 25); sc.add(dl);
@@ -280,8 +277,8 @@ function build(h) {
   };
 
   /* ── กล้อง (orbit เอง) · วาดเมื่อจำเป็นเท่านั้น ── */
-  const asp = () => cv.clientWidth / Math.max(1, cv.clientHeight), tall = () => asp() < .9, fit = () => tall() ? Math.min(120, 50 / asp()) : Math.max(48, Math.min(100, 100 / asp()));
-  const SO = SITE ? SITE.offset : [0, 0], VW = { site: () => ({ az: 1, el: .7, d: 330, tx: -12 + SO[0], tz: -40 + SO[1] }), iso: () => tall() ? ({ az: Math.PI / 2, el: 1.02, d: fit(), tx: 2, tz: 0 }) : ({ az: .42, el: .68, d: fit(), tx: 0, tz: 2 }), top: () => ({ az: Math.PI / 2, el: 1.5, d: fit() * .95, tx: 0, tz: 2 }), z1: () => ({ az: 0, el: .5, d: 20, tx: 0, tz: -9 }), z2: () => ({ az: Math.PI, el: .5, d: 20, tx: 0, tz: 10 }), nl: () => ({ az: -1.2, el: .55, d: 20, tx: -23.6, tz: 0 }), nr: () => ({ az: 1.2, el: .55, d: 20, tx: 23.6, tz: 0 }) };
+  const asp = () => cv.clientWidth / Math.max(1, cv.clientHeight), tall = () => asp() < .9, fit = () => tall() ? Math.min(130, 66 / asp()) : Math.max(72, Math.min(105, 140 / asp()));
+  const SO = SITE ? SITE.offset : [0, 0], VW = { site: () => ({ az: 1, el: .7, d: 330, tx: -12 + SO[0], tz: -40 + SO[1] }), iso: () => tall() ? ({ az: Math.PI / 2, el: 1.02, d: fit(), tx: 2, tz: 0 }) : ({ az: .5, el: .68, d: fit(), tx: 0, tz: 2 }), top: () => ({ az: Math.PI / 2, el: 1.5, d: fit() * .95, tx: 0, tz: 2 }), z1: () => ({ az: 0, el: .5, d: 20, tx: 0, tz: -9 }), z2: () => ({ az: Math.PI, el: .5, d: 20, tx: 0, tz: 10 }), nl: () => ({ az: -1.2, el: .55, d: 20, tx: -23.6, tz: 0 }), nr: () => ({ az: 1.2, el: .55, d: 20, tx: 23.6, tz: 0 }) };
   rView.innerHTML = [['iso', 'ภาพรวม'], ['top', 'มุมบน'], ['site', 'ทั้งไซต์'], ['z1', 'Zone 1'], ['z2', 'Zone 2'], ['nl', 'Net/Tele ซ้าย'], ['nr', 'Net/Tele ขวา']].map(([k, t]) => bt('V' + k, t)).join('')
     + (SITE ? '<span style="flex:none;width:1px;margin:2px 3px;background:rgba(150,190,255,.3)"></span>' + [['day', '☀ กลางวัน'], ['dusk', '◐ ค่ำ'], ['night', '☾ กลางคืน']].map(([k, t]) => bt('T' + k, t, tod == k)).join('') + '<span style="flex:none;width:1px;margin:2px 3px;background:rgba(150,190,255,.3)"></span>' + bt('S', '🏢 เปลือกอาคาร', false) : '');
   const v = VW.iso(), iv = { a: 0, e: 0 }, cl = x => Math.min(1.52, Math.max(.12, x)), REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -294,7 +291,7 @@ function build(h) {
     else if (!drag && moving()) { v.az += iv.a; v.el = cl(v.el + iv.e); iv.a *= .92; iv.e *= .92; }
     cam.position.set(v.tx + v.d * Math.cos(v.el) * Math.sin(v.az), v.d * Math.sin(v.el), v.tz + v.d * Math.cos(v.el) * Math.cos(v.az)); cam.lookAt(v.tx, 0, v.tz);
     cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); SITE && SITE.update(v.d, shellMode, cam); labels(); rd.render(sc, cam);
-    hud.innerHTML = `<b>IDC3 · PHASE 2 · HALL</b><br>RACK ${N} · D+S ${RN2.filter(([r]) => imp(r) == 'risk').length} · SINGLE ${RN2.filter(([r]) => imp(r) == 'single').length}<br>AZ ${((v.az * 57.3 % 360 + 360) % 360 | 0)}° · EL ${v.el * 57.3 | 0}°${v.d < 34 ? '' : '<br>Ctrl+ล้อเมาส์ / บีบนิ้ว ซูมเข้า → เห็นเลข RACK'}`;
+    hud.innerHTML = `<b>IDC3 · PHASE 2 · HALL</b><br>RACK ${N} · D+S ${RN2.filter(([r]) => imp(r) == 'risk').length} · SINGLE ${RN2.filter(([r]) => imp(r) == 'single').length}<br>AZ ${((v.az * 57.3 % 360 + 360) % 360 | 0)}° · EL ${v.el * 57.3 | 0}°${v.d < 34 ? '' : '<br>ซูมเข้า → เห็นเลข RACK'}`;
     if (moving()) req();
   }
   const req = () => { if (!raf && alive) raf = requestAnimationFrame(draw); };
@@ -313,7 +310,7 @@ function build(h) {
   });
   const up = e => { const one = ps.size == 1; ps.delete(e.pointerId); if (!ps.size) drag = 0; if (one && moved < 6 && e.type == 'pointerup') hit(e); req(); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey && !st.classList.contains('fs')) return; /* ล้อเมาส์ธรรมดา = เลื่อนหน้า */ e.preventDefault(); v.d = Math.min(380, Math.max(8, v.d * (1 + Math.sign(e.deltaY) * .1))); req(); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); const to = tw ? tw.to : v, k = Math.exp(Math.max(-100, Math.min(100, e.deltaY)) * .0016); go({ d: Math.min(380, Math.max(8, to.d * k)) }); }, { passive: false });
   const ray = new THREE.Raycaster(), nd = new THREE.Vector2();
   function hit(e) {
     const b = cv.getBoundingClientRect(); nd.set((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(nd, cam);
@@ -330,11 +327,12 @@ function build(h) {
   let hideT = 0;
   const opt = on => { clearTimeout(hideT); hideT = 0; st.classList.toggle('opt', on); tab.setAttribute('aria-expanded', on); };
   const later = () => { if (!hideT && st.classList.contains('opt')) hideT = setTimeout(() => { hideT = 0; ct.contains(document.activeElement) && document.activeElement.blur(); opt(false); }, 600); };
-  tab.type = shut.type = 'button'; tab.className = 'h3-tab'; tab.textContent = '▲ ตัวเลือก'; shut.className = 'h3-close'; shut.textContent = '▼ ซ่อน';
+  tab.type = shut.type = 'button'; tab.className = 'h3-tab'; tab.textContent = '▲'; tab.title = 'ตัวเลือก'; tab.setAttribute('aria-label', 'แสดงตัวเลือก'); shut.className = 'h3-close'; shut.textContent = '▼'; shut.title = 'ซ่อน'; shut.setAttribute('aria-label', 'ซ่อนตัวเลือก');
   tab.onclick = () => {
     opt(true);
-    /* มือถือ/แท็บเล็ต: ซ่อนแถบเมนูและเลื่อนเวทีให้พ้น จะได้เห็นแผงตัวเลือกครบ */
-    if (innerWidth < 1100 && !st.classList.contains('fs')) { st.scrollIntoView({ block: 'end', behavior: 'smooth' }); setTimeout(() => document.documentElement.classList.add('bars-off'), 450); }
+    /* มือถือ/แท็บเล็ต: ถ้าแผงอยู่ใต้แถบเมนูล่าง ให้เลื่อนขึ้นมาให้พ้น */
+    const over = st.getBoundingClientRect().bottom - (innerHeight - 12);
+    if (innerWidth < 1100 && !st.classList.contains('fs') && over > -80) { scrollBy({ top: over, behavior: 'smooth' }); setTimeout(() => document.documentElement.classList.add('bars-off'), 450); }
   }; shut.onclick = () => { shut.blur(); opt(false); };
   ct.prepend(shut); st.append(tab); opt(false);
   st.addEventListener('pointermove', e => {
