@@ -143,13 +143,14 @@ st.textContent = `.ska-user,.ska-brand,.ska-av-pop,.nav-av{display:none}
   /* ซ่อนชื่อผู้ดูแลและปุ่มซ้ำบนบาร์ด้านบน */
   .skin-a header .utility .sn,.skin-a header .utility .sync-time,.skin-a header .utility #syb,.skin-a header .utility #syo{display:none!important}
   .skin-a header #pt-ph{display:none!important}
-  /* ตราสัญลักษณ์ทางการของบริษัทบนบาร์ด้านบน */
-  html.skin-a header .ska-brand{order:2;display:inline-flex;align-items:center;gap:7px;padding:4px 9px 4px 6px;border-radius:99px;background:linear-gradient(135deg,#0d2149 0%,#153b7e 100%);border:1px solid rgba(110,165,255,.35);box-shadow:0 4px 12px -4px rgba(13,33,73,.45),inset 0 1px 0 rgba(255,255,255,.18);color:#fff;flex:none;white-space:nowrap;line-height:1}
-  html.skin-a header .ska-brand .em{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(145deg,#38bdf8,#2563eb);box-shadow:inset 0 1px 0 rgba(255,255,255,.45);flex:none}
-  html.skin-a header .ska-brand .em svg{width:15px;height:15px;display:block}
-  html.skin-a header .ska-brand .bt{font:800 12px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.5px;color:#fff}
-  html.skin-a header .ska-brand .dv{width:1px;height:12px;background:rgba(255,255,255,.28)}
-  html.skin-a header .ska-brand .bp{font:700 10px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.5px;padding:3px 6px;border-radius:99px;background:rgba(56,189,248,.22);border:1px solid rgba(125,211,252,.45);color:#bae6fd}
+  /* โลโก้ INET IDC-3 (สไตล์แบบที่ 1 — Server Rack Badge + Midnight Sapphire & Electric Teal) */
+  html.skin-a header .ska-brand{order:2;display:inline-flex;align-items:center;gap:8px;padding:2px 4px 2px 0;background:none;border:0;box-shadow:none;color:#081632;flex:none;white-space:nowrap;line-height:1}
+  html.skin-a header .ska-brand .em{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#081a38;box-shadow:0 3px 10px -4px rgba(8,26,56,.45);flex:none}
+  html.skin-a header .ska-brand .em svg{width:20px;height:20px;display:block}
+  html.skin-a header .ska-brand .bt{font:800 14px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.4px;color:#081a38}
+  html.skin-a header .ska-brand .bt .lt{font-weight:500;color:#0e254d}
+  html.skin-a header .ska-brand .bt .ac{font-weight:800;color:#00b6c7}
+  html.skin-a header .ska-brand .bp{font:700 9.5px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.45px;padding:3.5px 7px;border-radius:99px;background:#e0f9fc;border:1.25px solid #00c4d4;color:#081a38}
   /* ซ่อนกล่อง utility บนมือถือเมื่อไม่ได้เปิดช่องค้นหา */
   html.skin-a header:not(:has(#q:not([hidden]))) .utility{display:none!important}
   html.skin-a header:not(:has(#q:not([hidden]))) h1{margin-left:auto}
@@ -173,10 +174,11 @@ st.textContent = `.ska-user,.ska-brand,.ska-av-pop,.nav-av{display:none}
   html.skin-a .ska-av-pop .acts .out{color:var(--rd)}
 }
 @media(max-width:360px){
-  html.skin-a header .ska-brand{gap:5px;padding:3px 7px 3px 5px}
-  html.skin-a header .ska-brand .em{width:22px;height:22px}
-  html.skin-a header .ska-brand .bt{font-size:11px}
-  html.skin-a header .ska-brand .bp{font-size:9.5px;padding:2px 5px}
+  html.skin-a header .ska-brand{gap:6px}
+  html.skin-a header .ska-brand .em{width:25px;height:25px;border-radius:7px}
+  html.skin-a header .ska-brand .em svg{width:18px;height:18px}
+  html.skin-a header .ska-brand .bt{font-size:12.5px}
+  html.skin-a header .ska-brand .bp{font-size:8.5px;padding:3px 6px}
 }
 @media(min-width:1100px){
   .skin-a header .ska-user{display:flex;flex-direction:column;gap:8px;flex:none;margin-top:auto;position:sticky;bottom:-16px;z-index:5;padding:10px;border:1px solid var(--line);border-radius:18px;background:var(--cardsolid);box-shadow:0 -8px 20px -14px var(--sh)}
@@ -197,7 +199,7 @@ document.head.appendChild(st);
 const brand = document.createElement('div');
 brand.className = 'ska-brand';
 brand.setAttribute('aria-label', 'INET IDC-3 ' + phaseLbl);
-brand.innerHTML = `<span class="em" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5L20 6.2v5.4c0 5-3.4 9.2-8 10.4-4.6-1.2-8-5.4-8-10.4V6.2L12 2.5z" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/><rect x="8.2" y="8" width="7.6" height="2.8" rx="1" fill="#fff"/><rect x="8.2" y="12.2" width="7.6" height="2.8" rx="1" fill="#fff" opacity=".88"/><circle cx="10" cy="9.4" r=".75" fill="#2563eb"/><circle cx="10" cy="13.6" r=".75" fill="#2563eb"/></svg></span><span class="bt">INET IDC-3</span><span class="dv" aria-hidden="true"></span><span class="bp">${phaseLbl}</span>`;
+brand.innerHTML = `<span class="em" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3.5" width="18" height="4.8" rx="1.6" fill="#eef6ff"/><rect x="3" y="9.6" width="18" height="4.8" rx="1.6" fill="#eef6ff"/><rect x="3" y="15.7" width="18" height="4.8" rx="1.6" fill="#eef6ff"/><circle cx="6.2" cy="5.9" r="1.25" fill="#00c4d4"/><circle cx="6.2" cy="12" r="1.25" fill="#00c4d4"/><circle cx="6.2" cy="18.1" r="1.25" fill="#00c4d4"/><rect x="12.2" y="5.2" width="6.2" height="1.4" rx=".7" fill="#00b6c7"/><rect x="12.2" y="11.3" width="6.2" height="1.4" rx=".7" fill="#00b6c7"/><rect x="12.2" y="17.4" width="6.2" height="1.4" rx=".7" fill="#00b6c7"/></svg></span><span class="bt">INET <span class="lt">IDC-</span><span class="ac">3</span></span><span class="bp">${phaseLbl}</span>`;
 head.append(brand);
 
 const card = document.createElement('div');
