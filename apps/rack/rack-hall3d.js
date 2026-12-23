@@ -31,7 +31,28 @@ const css = `
 .h3-sw b{display:block;font-size:15px}.h3-sw .sub{font-size:12px}
 #h3b{flex:none;position:relative;width:58px;height:32px;border-radius:99px;border:1px solid var(--line);background:rgba(120,130,160,.35);cursor:pointer;transition:background .25s,box-shadow .25s}
 #h3b i{position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#dfe6f7;box-shadow:0 2px 6px #0006;transition:transform .25s}
-#h3b.on{background:linear-gradient(160deg,#4cd6a0,#17956a);box-shadow:0 0 16px -2px rgba(76,214,160,.8)}#h3b.on i{transform:translateX(26px);background:#fff}`;
+#h3b.on{background:#05603a;border-color:rgba(255,255,255,.7)}#h3b.on i{transform:translateX(26px);background:#fff}
+.h3-sw{transition:background .25s,border-color .25s}
+.h3-sw:has(#h3b.on){background:linear-gradient(120deg,#22d67f,#0fb872);border-color:#0ea968;color:#032b1a;box-shadow:0 10px 24px -12px #0fb872}
+.h3-sw:has(#h3b.on) .sub{color:#064a2e}
+.h3-sw b::after{content:'OFF';margin-left:8px;padding:1px 8px;border-radius:99px;font-size:11px;vertical-align:2px;background:var(--emp)}
+.h3-sw:has(#h3b.on) b::after{content:'ON';background:#fff;color:#067a46}
+/* เวทีใหญ่เต็มตา + แผงตัวเลือกซ่อนได้ */
+.h3-st{position:relative;scroll-margin:12px;height:calc(100dvh - 115px);min-height:460px}
+.h3-st.fs{height:auto;min-height:0}
+.h3-ct{position:absolute;left:0;right:0;bottom:0;z-index:3;max-height:60%;overflow-y:auto;transform:translateY(100%);visibility:hidden;transition:transform .28s cubic-bezier(.3,1.2,.4,1),visibility 0s .28s}
+.h3-st.opt .h3-ct,.h3-ct:focus-within{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.3,1.2,.4,1)}
+.h3-tab{position:absolute;left:50%;bottom:8px;z-index:4;transform:translateX(-50%);min-height:34px;padding:6px 18px;border-radius:99px;border:1px solid rgba(150,190,255,.55);background:rgba(8,16,42,.85);color:#e8f0ff;font:600 12.5px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.h3-st.opt .h3-tab{display:none}
+.h3-card{bottom:50px;z-index:2}
+.h3-close{justify-self:center;min-height:28px;padding:3px 16px;border-radius:99px;border:1px solid rgba(150,190,255,.4);background:transparent;color:#cfe0ff;font:600 12px system-ui,sans-serif;cursor:pointer}
+@media(min-width:1100px){#h3w{width:calc(100vw - 300px);margin-left:calc(50% - (100vw - 300px)/2)}}
+@media(max-width:699px){
+#h3w{margin-inline:calc(50% - 50vw)}
+.h3-sw{margin-inline:10px}
+.h3-st{height:calc(100dvh - 76px);min-height:420px;border-radius:14px;border-inline:0}
+.h3-st:not(.fs) .h3-cv canvas{touch-action:pan-y}
+}`;
 document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
 
 let T3, cur = null;
@@ -40,11 +61,11 @@ const load3 = () => T3 || (T3 = window.THREE ? Promise.resolve() : new Promise((
 const SITE_SRC = (() => { try { return new URL('rack-site3d.js', document.currentScript.src).href; } catch (_) { return 'rack-site3d.js'; } })();
 let S3;
 const loadSite = () => window.H3Site ? Promise.resolve() : S3 || (S3 = new Promise(ok => { const s = document.createElement('script'); s.src = SITE_SRC; s.onload = ok; s.onerror = () => { S3 = 0; ok(); }; document.head.appendChild(s); }));
-const ON = 'h3dOn', sw = () => { try { return localStorage.getItem(ON) == '1'; } catch (_) { return false; } };
+const ON = 'h3dOn_v2', sw = () => { try { return localStorage.getItem(ON) != '0'; } catch (_) { return true; } };
 const odash = V.dash;
 V.dash = function (...a) {
   const on = sw();
-  return `<div id="h3w"><div class="h3-sw"><div><b>Hall 3D</b><span class="sub">ผังห้อง 3 มิติ · ระบุเลข Rack · เปิดเมื่อต้องการดู</span></div><button id="h3b" role="switch" aria-label="เปิด/ปิด 3D" aria-checked="${on}" class="${on ? 'on' : ''}"><i></i></button></div><div id="h3">${on ? '<p class="empty">กำลังโหลด 3D…</p>' : ''}</div></div>` + odash.apply(this, a);
+  return `<div id="h3w"><div class="h3-sw"><div><b>Hall 3D</b><span class="sub">ผังห้อง 3 มิติ · ระบุเลข Rack · กดสวิตช์เพื่อปิด</span></div><button id="h3b" role="switch" aria-label="เปิด/ปิด 3D" aria-checked="${on}" class="${on ? 'on' : ''}"><i></i></button></div><div id="h3">${on ? '<p class="empty">กำลังโหลด 3D…</p>' : ''}</div></div>` + odash.apply(this, a);
 };
 new MutationObserver(() => {
   const w = document.getElementById('h3w');
@@ -256,8 +277,8 @@ function build(h) {
   };
 
   /* ── กล้อง (orbit เอง) · วาดเมื่อจำเป็นเท่านั้น ── */
-  const asp = () => cv.clientWidth / Math.max(1, cv.clientHeight), fit = () => asp() < 1 ? 105 : 66;
-  const VW = { site: () => ({ az: 1, el: .7, d: 330, tx: -12, tz: -40 }), iso: () => ({ az: .55, el: .62, d: fit(), tx: 0, tz: 2 }), top: () => ({ az: Math.PI / 2, el: 1.5, d: fit() * .95, tx: 0, tz: 2 }), z1: () => ({ az: 0, el: .5, d: 20, tx: 0, tz: -9 }), z2: () => ({ az: Math.PI, el: .5, d: 20, tx: 0, tz: 10 }), nl: () => ({ az: -1.2, el: .55, d: 20, tx: -23.6, tz: 0 }), nr: () => ({ az: 1.2, el: .55, d: 20, tx: 23.6, tz: 0 }) };
+  const asp = () => cv.clientWidth / Math.max(1, cv.clientHeight), tall = () => asp() < .9, fit = () => tall() ? Math.min(120, 50 / asp()) : Math.max(48, Math.min(100, 100 / asp()));
+  const VW = { site: () => ({ az: 1, el: .7, d: 330, tx: -12, tz: -40 }), iso: () => tall() ? ({ az: Math.PI / 2, el: 1.02, d: fit(), tx: 2, tz: 0 }) : ({ az: .42, el: .68, d: fit(), tx: 0, tz: 2 }), top: () => ({ az: Math.PI / 2, el: 1.5, d: fit() * .95, tx: 0, tz: 2 }), z1: () => ({ az: 0, el: .5, d: 20, tx: 0, tz: -9 }), z2: () => ({ az: Math.PI, el: .5, d: 20, tx: 0, tz: 10 }), nl: () => ({ az: -1.2, el: .55, d: 20, tx: -23.6, tz: 0 }), nr: () => ({ az: 1.2, el: .55, d: 20, tx: 23.6, tz: 0 }) };
   rView.innerHTML = [['iso', 'ภาพรวม'], ['top', 'มุมบน'], ['site', 'ทั้งไซต์'], ['z1', 'Zone 1'], ['z2', 'Zone 2'], ['nl', 'Net/Tele ซ้าย'], ['nr', 'Net/Tele ขวา']].map(([k, t]) => bt('V' + k, t)).join('')
     + (SITE ? '<span style="flex:none;width:1px;margin:2px 3px;background:rgba(150,190,255,.3)"></span>' + [['day', '☀ กลางวัน'], ['dusk', '◐ ค่ำ'], ['night', '☾ กลางคืน']].map(([k, t]) => bt('T' + k, t, tod == k)).join('') + '<span style="flex:none;width:1px;margin:2px 3px;background:rgba(150,190,255,.3)"></span>' + bt('S', '🏢 เปลือกอาคาร', false) : '');
   const v = VW.iso(), iv = { a: 0, e: 0 }, cl = x => Math.min(1.52, Math.max(.12, x)), REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -270,7 +291,7 @@ function build(h) {
     else if (!drag && moving()) { v.az += iv.a; v.el = cl(v.el + iv.e); iv.a *= .92; iv.e *= .92; }
     cam.position.set(v.tx + v.d * Math.cos(v.el) * Math.sin(v.az), v.d * Math.sin(v.el), v.tz + v.d * Math.cos(v.el) * Math.cos(v.az)); cam.lookAt(v.tx, 0, v.tz);
     cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); SITE && SITE.update(v.d, shellMode, cam); labels(); rd.render(sc, cam);
-    hud.innerHTML = `<b>IDC3 · HALL</b><br>RACK ${N} · RISK ${RN2.filter(([r]) => imp(r) == 'risk').length} · SINGLE ${RN2.filter(([r]) => imp(r) == 'single').length}<br>AZ ${((v.az * 57.3 % 360 + 360) % 360 | 0)}° · EL ${v.el * 57.3 | 0}°${v.d < 34 ? '' : '<br>ซูมเข้า → เห็นเลข RACK'}`;
+    hud.innerHTML = `<b>IDC3 · HALL</b><br>RACK ${N} · RISK ${RN2.filter(([r]) => imp(r) == 'risk').length} · SINGLE ${RN2.filter(([r]) => imp(r) == 'single').length}<br>AZ ${((v.az * 57.3 % 360 + 360) % 360 | 0)}° · EL ${v.el * 57.3 | 0}°${v.d < 34 ? '' : '<br>Ctrl+ล้อเมาส์ / บีบนิ้ว ซูมเข้า → เห็นเลข RACK'}`;
     if (moving()) req();
   }
   const req = () => { if (!raf && alive) raf = requestAnimationFrame(draw); };
@@ -289,7 +310,7 @@ function build(h) {
   });
   const up = e => { const one = ps.size == 1; ps.delete(e.pointerId); if (!ps.size) drag = 0; if (one && moved < 6 && e.type == 'pointerup') hit(e); req(); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', e => { e.preventDefault(); v.d = Math.min(380, Math.max(8, v.d * (1 + Math.sign(e.deltaY) * .1))); req(); }, { passive: false });
+  cv.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey && !st.classList.contains('fs')) return; /* ล้อเมาส์ธรรมดา = เลื่อนหน้า */ e.preventDefault(); v.d = Math.min(380, Math.max(8, v.d * (1 + Math.sign(e.deltaY) * .1))); req(); }, { passive: false });
   const ray = new THREE.Raycaster(), nd = new THREE.Vector2();
   function hit(e) {
     const b = cv.getBoundingClientRect(); nd.set((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(nd, cam);
@@ -298,7 +319,29 @@ function build(h) {
   st.querySelector('.h3-fs').onclick = () => {
     const on = st.classList.toggle('fs');
     if (on) { st._ph = document.createComment(''); st.before(st._ph); document.body.append(st); document.body.style.overflow = 'hidden'; } else { st._ph.replaceWith(st); document.body.style.overflow = ''; }
+    requestAnimationFrame(() => { fitSize(); go(VW.iso()); });
   };
+
+  /* แผงตัวเลือก: ซ่อนเป็นค่าเริ่มต้น · เมาส์เข้าใกล้ขอบล่างแล้วเด้งขึ้น · จอสัมผัสแตะปุ่ม "ตัวเลือก" */
+  const ct = st.querySelector('.h3-ct'), tab = document.createElement('button'), shut = document.createElement('button');
+  let hideT = 0;
+  const opt = on => { clearTimeout(hideT); hideT = 0; st.classList.toggle('opt', on); tab.setAttribute('aria-expanded', on); };
+  const later = () => { if (!hideT && st.classList.contains('opt')) hideT = setTimeout(() => { hideT = 0; ct.contains(document.activeElement) && document.activeElement.blur(); opt(false); }, 600); };
+  tab.type = shut.type = 'button'; tab.className = 'h3-tab'; tab.textContent = '▲ ตัวเลือก'; shut.className = 'h3-close'; shut.textContent = '▼ ซ่อน';
+  tab.onclick = () => {
+    opt(true);
+    /* มือถือ/แท็บเล็ต: ซ่อนแถบเมนูและเลื่อนเวทีให้พ้น จะได้เห็นแผงตัวเลือกครบ */
+    if (innerWidth < 1100 && !st.classList.contains('fs')) { st.scrollIntoView({ block: 'end', behavior: 'smooth' }); setTimeout(() => document.documentElement.classList.add('bars-off'), 450); }
+  }; shut.onclick = () => { shut.blur(); opt(false); };
+  ct.prepend(shut); st.append(tab); opt(false);
+  st.addEventListener('pointermove', e => {
+    if (e.pointerType != 'mouse' || e.buttons) return;
+    const gap = st.getBoundingClientRect().bottom - e.clientY;
+    if (ct.contains(e.target) || (gap < 70 && !card.contains(e.target))) opt(true);
+    else if (gap > ct.offsetHeight + 40) later();
+  });
+  st.addEventListener('pointerleave', e => { if (e.pointerType == 'mouse') later(); });
+  cv.addEventListener('pointerdown', () => opt(false));
 
   ui(); paint(); fitSize(); req();
   /* โหลดข้อมูลไฟ (ถ้ายังไม่เคยโหลด) แล้ววาด Density ใหม่ */
