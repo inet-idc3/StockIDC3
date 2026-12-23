@@ -766,7 +766,7 @@ dash(){const use=R.filter(r=>r.st=='use'),rk=use.filter(r=>r.risk),S=R.reduce((a
  const sn=rk.filter(r=>r.d==0).length,mx=rk.length-sn,nf=n=>n.toLocaleString('en-US');
  const useCard=`<div class="cb tb"><span class="sub">Rack ใช้งาน</span><b class="big">${use.length}</b><div class="dt"><div class="tot">รวม <b>${nf(S+D)}</b> เครื่อง</div><div class="split"><i class="s">Single ${nf(S)}</i><i class="d">Dual ${nf(D)}</i></div></div></div>`;
  return `<a class="layout-entry" href="#hall/plan">เปิดผังห้อง (Layout)<span>ดูทุกโซน →</span></a><div class="g2">${hero}</div>
- <div class="g4" style="grid-template-columns:1fr">${useCard}${kp('Rack เสี่ยง',rk.length,'ty',`${pc}% ของใช้งาน`,'#rk')}</div>
+ <div class="g4" style="grid-template-columns:1fr 1fr">${useCard}${kp('Rack เสี่ยง',rk.length,'ty',`${pc}% ของใช้งาน`,'#rk')}</div>
  <h2>แยกตามโซน</h2><div class="sub" style="margin:-4px 0 8px">กดเพื่อดูผังห้อง</div><div class="g2">${zs.replace(/<a class="cb" href="#hall\/Network-Telecom">/,'<a class="cb" style="grid-column:1/-1;min-height:0" href="#hall/Network-Telecom">')}</div>
  <h2>Customer ที่มี Rack เสี่ยงมากที่สุด</h2><div class="lg">${tc.map(([n,k,u])=>`<a href="#c/${enc(n)}"><b>${esc(n)}</b><span class="sub">เสี่ยง ${k}/${u} Rack</span></a>`).join('')}</div>
  <h2>Rack กั้นกรง ${cgl.length} Rack</h2><div class="sub" style="margin:-4px 0 8px">ลูกค้าเช่าพื้นที่เพื่อกั้นกรง</div><div class="lg">${Object.entries(cgm).sort((a,b)=>b[1].length-a[1].length).map(([n,l])=>`<a href="#c/${enc(n)}"><b>${esc(n)}</b><span class="sub">${l.length} Rack${l.some(r=>r.cg=='buy')?' (รวมเช่าเพิ่ม)':''}</span></a>`).join('')}</div>
@@ -869,9 +869,10 @@ function planInit(p,rs){
  let vw,vh,fit,s,x=0,y=0,mv=0,g=null;const pt=new Map();
  const sz=()=>{vw=v.clientWidth;v.style.height=(mi?Math.ceil(H*vw/W):Math.round(Math.min(Math.max(innerHeight*.74,380),900)))+'px';vh=v.clientHeight;fit=Math.min(vw/W,vh/H)};
  let mm=()=>{};
- const ap=an=>{s=Math.max(fit,Math.min(3.2,s));const w=W*s,h=H*s;x=w<=vw?(vw-w)/2:Math.min(0,Math.max(vw-w,x));y=h<=vh?(vh-h)/2:Math.min(0,Math.max(vh-h,y));v.classList.toggle('an',!!an);if(CSS.supports('zoom','2')){
+ const ap=an=>{s=Math.max(fit,Math.min(3.2,s));const w=W*s,h=H*s;x=w<=vw?(vw-w)/2:Math.min(0,Math.max(vw-w,x));y=h<=vh?(vh-h)/2:Math.min(0,Math.max(vh-h,y));v.classList.toggle('an',!!an);if(s>=1&&CSS.supports('zoom','2')){
+   fp.style.transform='';
    fp.style.zoom=s;fp.style.left=(x/s)+'px';fp.style.top=(y/s)+'px';
- }else{fp.style.transform=`translate(${x}px,${y}px) scale(${s})`;}if(!mi){PL={s,x,y};mm()}};
+ }else{fp.style.zoom=fp.style.left=fp.style.top='';fp.style.transform=`translate(${x}px,${y}px) scale(${s})`;}if(!mi){PL={s,x,y};mm()}};
  sz();s=fit;ap();
  const me={rz:()=>{if(v.clientWidth!=vw||v.clientHeight!=vh){sz();ap()}}};PLV=me;
  const full=document.createElement('button');full.className='map-full';full.textContent='เต็มจอ';v.appendChild(full);
