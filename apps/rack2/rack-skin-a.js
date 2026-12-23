@@ -309,3 +309,30 @@ html.skin-a body #pt-ai svg{width:22px;height:22px}
 }`;
 document.head.appendChild(st);
 })();
+
+/* มือถือ: แถบบนแถวเดียวระดับเดียวกัน · ขยายขึ้นไปถึง Dynamic Island (--sat ส่งมาจาก Portal) · ลดเอฟเฟกต์เบลอที่ทำให้เลื่อนกระตุก */
+(() => {
+if (!document.documentElement.classList.contains('skin-a')) return;
+const st = document.createElement('style');
+const H = 'html.skin-a.pt-merged body header';
+st.textContent = `@media(max-width:699px){
+${H}{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:calc(8px + var(--sat,0px)) 10px 8px}
+${H} #pt-back,${H} #hd-back{order:1;flex:none;width:auto;min-width:32px;height:36px;margin:0}
+${H}.has-back #pt-back{display:none}
+${H} #pt-ph{order:2;flex:none}
+${H} .utility{order:3;flex:1 1 0;min-width:0;margin:0}
+${H} .utility #sy{margin:0}
+${H} h1{order:4;flex:none;margin:0}
+${H}:has(#q:not([hidden])){flex-wrap:wrap}
+${H}:has(#q:not([hidden])) .utility{order:5;flex-basis:100%}
+${H}:has(#q:not([hidden])) h1{margin-left:auto}
+}
+@media(max-width:479px){${H} .utility #sy .sync-time{display:none}}
+@media(min-width:700px) and (max-width:1099px){${H}{padding-top:calc(8px + var(--sat,0px))}}
+@media(max-width:1099px){
+html.skin-a main,html.skin-a main *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.skin-a::after{content:'';position:fixed;left:0;right:0;top:0;height:var(--sat,0px);z-index:9;pointer-events:none;background:linear-gradient(rgba(255,255,255,.92),rgba(255,255,255,.6))}
+}
+html.skin-a body .h3-st.fs,html.skin-a body .pv.map-open{box-sizing:border-box;padding-top:var(--sat,0px)}`;
+document.head.appendChild(st);
+})();

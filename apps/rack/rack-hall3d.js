@@ -278,7 +278,7 @@ function build(h) {
   const VW = { site: () => ({ az: 1, el: .7, d: 330, tx: -12, tz: -40 }), iso: () => tall() ? ({ az: Math.PI / 2, el: 1.02, d: fit(), tx: 2, tz: 0 }) : ({ az: .5, el: .68, d: fit(), tx: 0, tz: 2 }), top: () => ({ az: Math.PI / 2, el: 1.5, d: fit() * .95, tx: 0, tz: 2 }), z1: () => ({ az: 0, el: .5, d: 20, tx: 0, tz: -9 }), z2: () => ({ az: Math.PI, el: .5, d: 20, tx: 0, tz: 10 }), nl: () => ({ az: -1.2, el: .55, d: 20, tx: -23.6, tz: 0 }), nr: () => ({ az: 1.2, el: .55, d: 20, tx: 23.6, tz: 0 }) };
   rView.innerHTML = [['iso', 'ภาพรวม'], ['top', 'มุมบน'], ['site', 'ทั้งไซต์'], ['z1', 'Zone 1'], ['z2', 'Zone 2'], ['nl', 'Net/Tele ซ้าย'], ['nr', 'Net/Tele ขวา']].map(([k, t]) => bt('V' + k, t)).join('')
     + (SITE ? '<span style="flex:none;width:1px;margin:2px 3px;background:rgba(150,190,255,.3)"></span>' + [['day', '☀ กลางวัน'], ['dusk', '◐ ค่ำ'], ['night', '☾ กลางคืน']].map(([k, t]) => bt('T' + k, t, tod == k)).join('') + '<span style="flex:none;width:1px;margin:2px 3px;background:rgba(150,190,255,.3)"></span>' + bt('S', '🏢 เปลือกอาคาร', false) : '');
-  const v = VW.iso(), iv = { a: 0, e: 0 }, cl = x => Math.min(1.52, Math.max(.12, x)), REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const v = VW.iso(), iv = { a: 0, e: 0 }, cl = x => Math.min(1.52, Math.max(.3, x)), REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf = 0, tw = null, alive = true, drag = 0;
   const go = to => { to = Object.assign({}, to); if (REDUCE) { Object.assign(v, to); return req(); } tw = { t0: performance.now(), from: Object.assign({}, v), to }; req(); };
   const moving = () => tw || (!drag && (Math.abs(iv.a) > 1e-4 || Math.abs(iv.e) > 1e-4));
@@ -296,12 +296,17 @@ function build(h) {
   const ro = new ResizeObserver(fitSize); ro.observe(wrap);
 
   /* ── ลาก/ซูม/แตะ ── */
-  const ps = new Map(); let moved = 0, ld = 0, lc2 = [0, 0];
+  const ps = new Map(); let moved = 0, ld = 0, lc2 = [0, 0], from = [0, 0], axis = '';
   const pd = () => { const a = [...ps.values()]; return Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) || 1; }, pc = () => { const a = [...ps.values()]; return [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2]; };
-  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ps.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; drag = 1; iv.a = iv.e = 0; tw = null; if (ps.size == 2) { ld = pd(); lc2 = pc(); } });
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); from = [e.clientX, e.clientY]; axis = ''; ps.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; drag = 1; iv.a = iv.e = 0; tw = null; if (ps.size == 2) { ld = pd(); lc2 = pc(); } });
   cv.addEventListener('pointermove', e => {
     const o = ps.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; ps.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
-    if (ps.size == 1) { iv.a = -dx * .006; iv.e = dy * .006; v.az += iv.a; v.el = cl(v.el + iv.e); }
+    if (ps.size == 1 && e.pointerType == 'touch' && !st.classList.contains('fs')) {
+      /* รอให้รู้ทิศก่อน: แนวตั้ง = เลื่อนหน้า (ไม่วาด 3D ใหม่) · แนวนอน = หมุน */
+      if (!axis) { const ax = Math.abs(e.clientX - from[0]), ay = Math.abs(e.clientY - from[1]); if (Math.max(ax, ay) < 10) return; axis = ax > ay * 1.2 ? 'x' : 'y'; }
+      if (axis == 'y') return;
+      iv.a = -dx * .006; iv.e = 0; v.az += iv.a;
+    } else if (ps.size == 1) { iv.a = -dx * .006; iv.e = dy * .006; v.az += iv.a; v.el = cl(v.el + iv.e); }
     else { const d = pd(), c = pc(), s = v.d * .0012; v.d = Math.min(380, Math.max(8, v.d * ld / d)); ld = d; v.tx += (-(c[0] - lc2[0]) * Math.cos(v.az) - (c[1] - lc2[1]) * Math.sin(v.az)) * s; v.tz += ((c[0] - lc2[0]) * Math.sin(v.az) - (c[1] - lc2[1]) * Math.cos(v.az)) * s; lc2 = c; }
     req();
   });
