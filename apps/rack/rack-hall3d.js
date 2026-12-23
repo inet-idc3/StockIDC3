@@ -133,8 +133,8 @@ function build(h) {
   const st = h.firstChild, cv = st.querySelector('canvas'), wrap = st.querySelector('.h3-cv'), hud = st.querySelector('.h3-hud'), card = st.querySelector('.h3-card'), rLens = st.querySelector('[data-r=lens]'), rSub = st.querySelector('[data-r=sub]'), rView = st.querySelector('[data-r=view]');
 
   /* ── Three.js ── */
-  const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: innerWidth >= 700, powerPreference: 'high-performance' });
-  rd.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.25 : 1.5));
+  const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+  rd.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x050a18); sc.fog = new THREE.Fog(0x050a18, 280, 760);
   const cam = new THREE.PerspectiveCamera(40, 1, .5, 1100);
   const hemi = new THREE.HemisphereLight(0xbcd2ff, 0x101830, .95), dl = new THREE.DirectionalLight(0xffffff, .8); sc.add(hemi); dl.position.set(-20, 40, 25); sc.add(dl);
@@ -185,7 +185,8 @@ function build(h) {
 
   /* ป้ายเลข Rack: ชื่อแถวแสดงตลอด · เลข Rack (และชื่อเรียก) แสดงเมื่อซูมเข้า — ใช้สไปรต์ 320 ตัวสลับซ้ำ เลือกเฉพาะ Rack ที่อยู่ในกรอบจอ */
   const SY = new Array(N).fill(1), tc = new Map();
-  const ltex = (t, u) => { const k = t + '|' + u; let m = tc.get(k); if (!m) { const c = document.createElement('canvas'); c.width = 192; c.height = 96; const g = c.getContext('2d'); g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = '#050a18'; let f = 54; do { g.font = `700 ${f}px ui-monospace,Menlo,monospace`; f -= 4; } while (g.measureText(t).width > 176 && f > 20); g.fillStyle = '#fff'; g.strokeText(t, 96, u ? 52 : 66); g.fillText(t, 96, u ? 52 : 66); if (u) { g.font = '600 28px ui-monospace,Menlo,monospace'; g.fillStyle = '#9fd0ff'; g.strokeText(u, 96, 88); g.fillText(u, 96, 88); } m = new THREE.CanvasTexture(c); tc.set(k, m); } return m; };
+  const MAX_ANISO = Math.min(4, rd.capabilities.getMaxAnisotropy ? rd.capabilities.getMaxAnisotropy() : 1);
+  const ltex = (t, u) => { const k = t + '|' + u; let m = tc.get(k); if (!m) { const c = document.createElement('canvas'); c.width = 384; c.height = 192; const g = c.getContext('2d'); g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = '#050a18'; let f = 108; do { g.font = `700 ${f}px ui-monospace,Menlo,monospace`; f -= 8; } while (g.measureText(t).width > 352 && f > 40); g.fillStyle = '#fff'; g.strokeText(t, 192, u ? 104 : 132); g.fillText(t, 192, u ? 104 : 132); if (u) { g.font = '600 56px ui-monospace,Menlo,monospace'; g.fillStyle = '#9fd0ff'; g.strokeText(u, 192, 176); g.fillText(u, 192, 176); } m = new THREE.CanvasTexture(c); m.anisotropy = MAX_ANISO; m.minFilter = THREE.LinearMipmapLinearFilter; m.magFilter = THREE.LinearFilter; tc.set(k, m); } return m; };
   const spr = (m, w, hg, dt = true) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: m, transparent: true, depthWrite: false, depthTest: dt, fog: false })); s.scale.set(w, hg, 1); sc.add(s); return s; };
   ['Zone1', 'Zone2'].forEach((z, zi) => { const seen = {}; RK.forEach(r => { const ro = L.get(r.id).ro; if (r.zone == z && !seen[ro]) { seen[ro] = 1; spr(ltex(String(r.row || 'R' + ro), ''), 1.9, .95).position.set((ro - 6.5) * CX, .7, (zi ? 1 : -1) * .6); } }); });
   const POOL = innerWidth < 700 ? 120 : 200, pv = new THREE.Vector3(), pool = Array.from({ length: POOL }, () => { const s = spr(ltex('', ''), .9, .45, false); s.renderOrder = 10; s.visible = false; return s; });
@@ -312,7 +313,7 @@ function build(h) {
     if (moving()) req();
   }
   const req = () => { if (!raf && alive) raf = requestAnimationFrame(draw); };
-  const fitSize = () => { const w = wrap.clientWidth, hh = wrap.clientHeight; if (!w || !hh) return; rd.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); req(); };
+  const fitSize = () => { const w = wrap.clientWidth, hh = wrap.clientHeight; if (!w || !hh) return; rd.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); rd.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); req(); };
   const ro = new ResizeObserver(fitSize); ro.observe(wrap);
 
   /* ── ลาก/ซูม/แตะ (รองรับมือถือเต็มรูปแบบ: 1 นิ้วหมุนหรือเลื่อน, 2 นิ้วหนีบซูม+เลื่อน, แตะสองครั้งซูม, ปุ่ม +/−/⟲) ── */
