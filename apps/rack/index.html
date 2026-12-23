@@ -494,9 +494,127 @@ html .pw .pn i{font-size:11.5px;border-radius:999px;padding:2px 10px}
  header nav{margin:4px 0}
  html.embedded header h1>i,html.embedded header h1>.identity{display:none}
  @media(max-width:1023px){html.embedded header{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px}html.embedded header h1{grid-column:2;grid-row:1}html.embedded header nav{grid-column:1;grid-row:1}html.embedded .utility{grid-column:1/-1;grid-row:2}header nav a{font-size:12px}header{padding:6px 10px}}
+
+/* ================= Mobile & Header Back-Merge Fixes ================= */
+#hd-back{display:none;align-items:center;justify-content:center;gap:4px;min-width:34px;height:36px;padding:0 10px;border-radius:99px;border:1px solid var(--line);background:var(--cardsolid);color:var(--dual);font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px -6px var(--sh);cursor:pointer;flex:none;text-decoration:none}
+#hd-back svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#hd-back:active{transform:scale(.94)}
+html[data-skin=soft] #hd-back,html[data-skin=space] #hd-back{background:#fff;border:0;box-shadow:var(--clay-s,0 4px 10px rgba(0,0,0,.12))}
+header.has-back #hd-back{display:inline-flex}
+html.has-hd-back main>a.back{display:none!important}
+html.has-hd-back main>a.back+h2{margin-top:4px}
+
+/* Ensure single-line clean utility bar on all screens */
+.utility #sy{display:flex;align-items:center;flex-wrap:nowrap;gap:4px 6px;min-width:0;margin:2px 0}
+.utility #sy .dot{flex:none}
+.utility #sy .sn{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.utility #sy .sync-time{flex:none;font-size:11.5px;color:var(--mut)}
+.utility #sy .sync-actions{flex:none;margin-left:auto}
+.utility #q{width:100%;max-width:100%;box-sizing:border-box}
+
+/* Prevent nav tab wrapping & overlap */
+header nav{min-width:0;max-width:100%}
+header nav a{min-width:0;overflow:hidden;white-space:nowrap;text-decoration:none}
+header nav a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}
+header nav svg{flex:none}
+
+/* Header grid layout: desktop >= 1024px */
+@media(min-width:1024px){
+ header:has(.utility){display:grid;grid-template-columns:auto auto minmax(310px,1fr) minmax(240px,320px);grid-template-areas:"t b n y";align-items:center;column-gap:14px;padding-inline:24px}
+ header:not(.has-back):has(.utility){grid-template-columns:auto minmax(310px,1fr) minmax(240px,320px);grid-template-areas:"t n y"}
+ header #hd-back{grid-area:b}
+ header h1{grid-area:t}
+ header nav{grid-area:n}
+ header .utility{grid-area:y}
+ header nav a{flex-direction:row;justify-content:center;gap:6px;font-size:13.5px;padding:9px 4px}
+ header nav svg{width:19px;height:19px}
+}
+
+/* Tablet & Mobile < 1024px */
+@media(max-width:1023px){
+ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 6px;padding:6px 10px 8px}
+ header h1{grid-column:1 / -1;grid-row:1;display:flex;align-items:center;gap:8px;min-width:0;margin:0}
+ header h1 .identity{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ header #hd-back{grid-column:1;grid-row:2;justify-self:start}
+ header nav{grid-column:1 / -1;grid-row:2;margin:0;width:100%;padding:4px}
+ header.has-back nav{grid-column:2 / -1}
+ header .utility{grid-column:1 / -1;grid-row:3;min-width:0}
+
+ /* Embedded inside Portal iframe: hide duplicate title, merge [Back][Nav][Power] into row 1 */
+ html.embedded header{grid-template-columns:auto minmax(0,1fr) auto;gap:4px 6px;padding:6px 8px 6px}
+ html.embedded header h1{grid-column:3;grid-row:1;flex:none;justify-self:end;margin:0}
+ html.embedded header h1 #rpw-btn{margin-left:0}
+ html.embedded header #hd-back{grid-column:1;grid-row:1}
+ html.embedded header nav{grid-column:1 / 3;grid-row:1;margin:0;width:100%;padding:4px}
+ html.embedded header.has-back nav{grid-column:2}
+ html.embedded header .utility{grid-column:1 / -1;grid-row:2;min-width:0}
+}
+
+/* Phone < 700px: stack icon above label inside nav so Thai/English never overlap */
+@media(max-width:699px){
+ header nav{border-radius:18px;padding:3px}
+ header nav .ind{top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/4);border-radius:14px}
+ header nav a{flex-direction:column;justify-content:center;gap:2px;min-height:42px;padding:5px 2px 4px;font-size:10.5px;line-height:1.15}
+ header nav svg{width:17px;height:17px}
+ header #hd-back{height:36px;min-width:34px;padding:0 8px}
+ header #hd-back span{display:none}
+ #inf{top:8px}
+}
+
+/* Very small phones <= 420px */
+@media(max-width:420px){
+ header{padding:5px 8px 6px;gap:3px 5px}
+ html.embedded header{padding:5px 6px 5px;gap:3px 4px}
+ header nav a{font-size:10px;padding:5px 1px 4px;min-height:40px}
+ header nav svg{width:16px;height:16px}
+ header #hd-back{height:34px;min-width:32px;padding:0 6px}
+ header #rpw-btn{width:32px;height:32px}
+ .utility #sy .sync-actions>*{width:28px;height:28px}
+ .utility #sy .sync-time{font-size:10.5px}
+ .kpi{gap:6px}
+ .kpi>div,.kpi>a{padding:9px 8px;min-width:0}
+ .kpi b{font-size:20px}
+ .kpi small{font-size:10.5px}
+ .g3 .big{font-size:22px}
+ .g4 .big{font-size:22px}
+ .g2,.g3,.g4{gap:7px}
+}
+
+/* Card & text overlap safeguards on narrow screens */
+@media(max-width:639px){
+ main{padding:10px 10px 24px}
+ .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .g2,.g3,.g4,.kpi,.kpi.k3{min-width:0}
+ .cb,.rc,.rb,.dr,.kpi>div,.kpi>a,.ug a{min-width:0;overflow-wrap:anywhere}
+ .cb .ln{flex-wrap:wrap;white-space:normal;gap:2px 6px;line-height:1.25}
+ .rt{flex-wrap:wrap;gap:4px 8px}
+ .rt>b{min-width:0;overflow-wrap:anywhere}
+ .rowh{flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+ .gh{flex-wrap:wrap}
+ .gh>b{min-width:0;overflow-wrap:anywhere}
+ .t{overflow:hidden}
+ .hero .big{font-size:34px}
+ .ur span:first-child{width:auto;min-width:52px;flex:none}
+ .ur span:last-child{width:auto;min-width:44px;flex:none}
+}
+@media(max-width:380px){
+ .g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kpi.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .kpi b{font-size:18px}
+ .tiles{gap:4px}
+}
+/* Ensure coarse pointers don't trigger iOS auto-zoom on search */
+@media(pointer:coarse){
+ .utility #q{font-size:16px}
+}
+/* Ensure nav indicator matches pill radius per viewport */
+html[data-skin=soft] header nav .ind,html[data-skin=space] header nav .ind{border-radius:14px}
+@media(min-width:700px){html[data-skin=soft] header nav .ind,html[data-skin=space] header nav .ind{border-radius:99px}}
  </style><script>if(self!==top)document.documentElement.classList.add('embedded')</script></head>
 <body>
-<header><h1><i><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01"/></svg></i><strong class="identity">IDC3 · Phase 1 <span>Face Rack</span></strong></h1><div class="utility" role="group" aria-label="ค้นหาและสถานะข้อมูล"><div id="sy" class="sy"></div><input id="q" hidden type="search" placeholder="ค้นหาลูกค้า, Rack, ชื่อเครื่อง, S/N" autocomplete="off" aria-label="ค้นหาลูกค้า Rack ชื่อเครื่อง หรือ S/N"></div><nav id="nav"><span class="ind"></span><a href="#dash" data-t="dash"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Dashboard</span></a><a href="#cust" data-t="cust"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg><span>Customer</span></a><a href="#ups" data-t="ups"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>UPS</span></a><a href="#risk" data-t="risk"><svg viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 17.2v.1"/></svg><span>เสี่ยง</span></a></nav></header>
+<header><h1><i><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01"/></svg></i><strong class="identity">IDC3 · Phase 1 <span>Face Rack</span></strong></h1><div class="utility" role="group" aria-label="ค้นหาและสถานะข้อมูล"><div id="sy" class="sy"></div><input id="q" hidden type="search" placeholder="ค้นหาลูกค้า, Rack, ชื่อเครื่อง, S/N" autocomplete="off" aria-label="ค้นหาลูกค้า Rack ชื่อเครื่อง หรือ S/N"></div><a id="hd-back" href="#dash" hidden aria-label="กลับ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>กลับ</span></a><nav id="nav"><span class="ind"></span><a href="#dash" data-t="dash"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Dashboard</span></a><a href="#cust" data-t="cust"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg><span>Customer</span></a><a href="#ups" data-t="ups"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>UPS</span></a><a href="#risk" data-t="risk"><svg viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 17.2v.1"/></svg><span>เสี่ยง</span></a></nav></header>
 <main id="m"><p class="empty">กำลังโหลดข้อมูล…</p></main>
 
 <script src="config.js"></script>
@@ -839,12 +957,38 @@ function render0(){
  if(ti>=0)nv.style.setProperty('--k',ti);nv.querySelector('.ind').style.opacity=ti>=0?1:0;
  if(q.length>=2){const cs=Object.keys(C).filter(n=>n.toLowerCase().includes(q)).slice(0,8),rs=R.filter(r=>r.name.toLowerCase().includes(q)||r.id.toLowerCase().includes(q)||(r.lb||'').toLowerCase().includes(q)).slice(0,10),ds=[];
   R.forEach(r=>r.dv.forEach(v=>{if(ds.length<25&&(v[2].toLowerCase().includes(q)||snTxt(v).toLowerCase().includes(q)))ds.push([r,v])}));
-  M.className='';M.innerHTML=`<h2>ลูกค้า</h2>${cs.length?`<div class="lg">${cs.map(n=>`<a href="#c/${enc(n)}" onclick="clr()"><b>${esc(n)}</b><span class="sub">${C[n].length} Rack</span></a>`).join('')}</div>`:'<p class="sub">ไม่พบ</p>'}<h2>Rack</h2>${cards(rs).replace(/<a class="rc/g,'<a onclick="clr()" class="rc')}${window.PowerMap?PowerMap.searchBlock(rs,q):''}<h2>เครื่อง</h2>${ds.map(([r,v])=>`<a class="dr" style="display:block" href="#rack/${enc(r.id)}" onclick="clr()"><b>${esc(v[2])}</b><small>${esc(r.name)} / ${esc(r.c)} / ${esc(v[3])}</small>${snTxt(v)?`<small>S/N: ${esc(snTxt(v))}</small>`:''}</a>`).join('')||'<p class="sub">ไม่พบ</p>'}`;return}
+  M.className='';M.innerHTML=`<h2>ลูกค้า</h2>${cs.length?`<div class="lg">${cs.map(n=>`<a href="#c/${enc(n)}" onclick="clr()"><b>${esc(n)}</b><span class="sub">${C[n].length} Rack</span></a>`).join('')}</div>`:'<p class="sub">ไม่พบ</p>'}<h2>Rack</h2>${cards(rs).replace(/<a class="rc/g,'<a onclick="clr()" class="rc')}${window.PowerMap?PowerMap.searchBlock(rs,q):''}<h2>เครื่อง</h2>${ds.map(([r,v])=>`<a class="dr" style="display:block" href="#rack/${enc(r.id)}" onclick="clr()"><b>${esc(v[2])}</b><small>${esc(r.name)} / ${esc(r.c)} / ${esc(v[3])}</small>${snTxt(v)?`<small>S/N: ${esc(snTxt(v))}</small>`:''}</a>`).join('')||'<p class="sub">ไม่พบ</p>'}`;syncHeaderBack();return}
  const nh=h!==lastH;if(nh&&lastH!=null)SP[lastH]=curY;const ry=nh?(fwd?0:(SP[h]||0)):scrollY;fwd=0;M.innerHTML=(V[a]||V.dash)(p);after(a,p);if(a=='hall')planInit(p,!nh||/^rack\//.test(lastH||''));window.scrollTo(0,ry);curY=ry;
  if(nh){const c=!P?'pg-u':dp>P.dp?'pg-r':dp<P.dp?'pg-l':dp==0&&ti!=P.ti?(ti>P.ti?'pg-r':'pg-l'):'pg-u';M.className='';void M.offsetWidth;M.className=c+' pg-go';
   M.querySelectorAll('.cb,.rc,.rb,.dr,.lg,.box,.kpi>div,.ug a,.el,.rowh,.tiles,.gh').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,12)))}
  else M.className='';
- lastH=h;P={dp,ti}}
+ syncHeaderBack();lastH=h;P={dp,ti}}
+
+/* ---------- Merge sub-page .back button into <header> to save vertical space ---------- */
+function syncHeaderBack(){
+ const hb=$('#hd-back'),hd=document.querySelector('header');
+ if(!hb||!hd)return;
+ const b=M.querySelector(':scope > a.back');
+ if(!b){
+  hb.hidden=true;
+  hd.classList.remove('has-back');
+  document.documentElement.classList.remove('has-hd-back');
+  hb.onclick=null;
+  return;
+ }
+ const rawTxt=(b.textContent||'กลับ').replace(/^[‹<\s]+/,'').trim()||'กลับ';
+ const href=b.getAttribute('href')||'#dash';
+ const hasHistBack=(b.getAttribute('onclick')||'').includes('history.back');
+ hb.setAttribute('href',href);
+ hb.setAttribute('title','กลับ: '+rawTxt);
+ hb.setAttribute('aria-label','กลับไป '+rawTxt);
+ const sp=hb.querySelector('span');if(sp)sp.textContent=rawTxt;
+ hb.onclick=hasHistBack?(e)=>{if(history.length>1){e.preventDefault();history.back()}}:null;
+ hb.hidden=false;
+ hd.classList.add('has-back');
+ document.documentElement.classList.add('has-hd-back');
+}
+
 let lastH=null,P=null,SP={},curY=0,fwd=0;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 addEventListener('scroll',()=>{curY=scrollY},{passive:true});
@@ -874,6 +1018,7 @@ $('#q').oninput=()=>render();addEventListener('hashchange',()=>render());
 <script src="rack-power.js"></script>
 <script src="rack-cb.js"></script>
 <script src="rack-powermap.js"></script>
+<script src="rack-responsive.js"></script>
 <script src="rack-source.js"></script>
 <script src="rack3d.js"></script>
 <script src="rack-hall3d.js"></script>
