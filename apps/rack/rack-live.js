@@ -119,8 +119,11 @@ function chip() {
   if (!ME) { el.innerHTML = ''; return; }
   const t = LASTOK ? new Date(LASTOK).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '-';
   el.innerHTML = '<span class="dot ' + (ONLINE ? 'on' : 'off') + '"></span><span class="sn">' + esc(ME.name || ME.emp_id) + ' · ' + esc(ROLE[ME.role] || ME.role) + '</span>' +
-    '<span>' + (ONLINE ? 'อัปเดต ' + t : 'ออฟไลน์ · ข้อมูลเมื่อ ' + t) + '</span>' +
-    '<a href="#log" class="sl">ประวัติ</a><button id="syb" aria-label="รีเฟรชข้อมูล">รีเฟรช</button>' + (SRC === 'own' ? '<button id="syo">ออกจากระบบ</button>' : '');
+    '<span class="sync-time" title="' + (ONLINE ? 'อัปเดตล่าสุด' : 'ออฟไลน์ · ข้อมูลล่าสุด') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>' +
+    (ONLINE ? '<span class="sr-sync">อัปเดตล่าสุด </span>' : 'ออฟไลน์ · ') + t + '</span>' +
+    '<span class="sync-actions"><button type="button" id="search-toggle" title="ค้นหา" aria-label="ค้นหา" aria-controls="q" aria-expanded="' + String(!$('#q').hidden) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><a href="#log" class="sl" title="ประวัติ" aria-label="ประวัติ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v5l3 2"/></svg></a>' +
+    '<button type="button" id="syb" title="รีเฟรชข้อมูล" aria-label="รีเฟรชข้อมูล"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7a9 9 0 0 0-15-1L3 9m0-6v6h6m-5 8a9 9 0 0 0 15 1l2-3m0 6v-6h-6"/></svg></button>' +
+    (SRC === 'own' ? '<button type="button" id="syo" title="ออกจากระบบ" aria-label="ออกจากระบบ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg></button>' : '') + '</span>';
 }
 document.addEventListener('click', e => {
   if (e.target.closest('#syb')) manualRefresh();

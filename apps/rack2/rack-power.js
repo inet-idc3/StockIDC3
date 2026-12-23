@@ -122,17 +122,17 @@ function vSum() {
   const hot = (d.breakers || []).slice(0, 10)
     .map(b => { const bp = b.a != null ? b.a / DES_A * 100 : b.pct, blv = kwLv(b.kw || 0, 1); return '<tr class="cl" data-src="' + esc(b.id) + '"><td>' + esc(b.id) + '</td><td>' + side(b.phase) + '</td><td>' + fmt(b.a, 2) + '</td><td>' + fmt(b.kw, 2) + '</td><td>' + pctPill(bp, blv) + '</td><td style="text-align:left">' + rackLinks(b.racks) + '</td></tr>'; }).join('');
   const cv = d.coverage;
-  return '<div class="grid">' +
+  return '<h3>ภาพรวมกำลังไฟ</h3><div class="grid">' +
     '<div class="card"><div class="mut">รวมทั้งไซต์ (ทุกเบรกเกอร์ A+B)</div><div class="big">' + fmt(d.site.kw) + ' kW</div><div>' + fmt(d.site.a, 0) + ' A · ' + d.n_sources + ' เบรกเกอร์</div></div>' +
     '<div class="card"><div class="mut">ใช้ไป เทียบ 14.4 A ต่อ Source (100%)</div><div class="big ' + lvlCls(use) + '">' + (use == null ? '–' : fmt(use, 0) + '%') + '</div><div class="mut">' + fmt(siteA, 0) + ' / ' + fmt(siteCap, 0) + ' A</div><div class="bar"><i style="width:' + Math.min(use || 0, 100) + '%"></i></div></div>' +
     '<div class="card"><div class="mut">Rack เกิน Design (4 / 5.5 / 6.6 kW ต่อ 2 Src)</div><div class="big ' + (nBlink ? 'bl' : nCrit ? 'rd' : ov.length ? 'yl' : 'gr') + '">' + nCrit + ' แดง · ' + (ov.length - nCrit) + ' เหลือง</div><div class="mut">แดงกระพริบ: ' + nBlink + ' Rack</div></div></div>' +
     overBlk(ov) +
-    '<h3>เบรกเกอร์โหลดสูงสุด 10 อันดับ</h3><div class="card sc"><table><tr><th>Source</th><th>ฝั่ง</th><th>A</th><th>kW</th><th>% Quota Rack</th><th style="text-align:left">Rack</th></tr>' + hot + '</table><p class="mut" style="margin:8px 0 0">กดแถวเพื่อดูแนวโน้ม (กระแสของฝั่งนั้น) · ดูครบที่แท็บ "รายเบรกเกอร์"</p></div>' +
-    '<h3>Top 5 Rack (kW)</h3><div class="card sc"><table><tr><th>Rack</th><th>kW</th><th>Quota</th><th>% Quota</th><th>kW ฝั่ง A / B</th></tr>' + top + '</table></div>' +
-    '<h3>ความครบถ้วนของข้อมูล</h3><div class="grid">' +
+    '<details><summary>เบรกเกอร์โหลดสูงสุด 10 อันดับ</summary><div class="card sc"><table><tr><th>Source</th><th>ฝั่ง</th><th>A</th><th>kW</th><th>% Quota Rack</th><th style="text-align:left">Rack</th></tr>' + hot + '</table><p class="mut" style="margin:8px 0 0">กดแถวเพื่อดูแนวโน้ม (กระแสของฝั่งนั้น) · ดูครบที่แท็บ "รายเบรกเกอร์"</p></div></details>' +
+    '<details><summary>Rack ที่ใช้กำลังไฟสูงสุด 5 อันดับ</summary><div class="card sc"><table><tr><th>Rack</th><th>kW</th><th>Quota</th><th>% Quota</th><th>kW ฝั่ง A / B</th></tr>' + top + '</table></div></details>' +
+    '<details><summary>ความครบถ้วนของข้อมูล</summary><div class="grid">' +
     '<div class="card"><div class="mut">Rack ที่มีข้อมูลไฟ</div><div class="big">' + cv.racks_with_power + ' / ' + cv.racks_total + '</div><div class="mut">Rack ที่ใช้งาน/วางเครื่อง ' + cv.racks_on + '</div></div>' +
     '<div class="card"><div class="mut">โหลดที่ไม่มี Rack (ไม่อยู่ใน RackCB)</div><div class="big ' + (un.kw > d.site.kw * 0.05 ? 'yl' : '') + '">' + fmt(un.kw) + ' kW</div><div>' + un.n + ' เบรกเกอร์</div></div>' +
-    '<div class="card"><div class="mut">ต้องตรวจ</div><div>สถานะ Rack ไม่ตรงกับโหลดจริง <b>' + d.mismatch.length + '</b></div><div>เบรกเกอร์ใน RackCB ที่ไม่มีค่า <b>' + d.unknown.length + '</b></div><div>Rack ใช้งานแต่ไม่มีเบรกเกอร์ <b>' + cv.racks_no_source.length + '</b></div></div></div>' +
+    '<div class="card"><div class="mut">ต้องตรวจ</div><div>สถานะ Rack ไม่ตรงกับโหลดจริง <b>' + d.mismatch.length + '</b></div><div>เบรกเกอร์ใน RackCB ที่ไม่มีค่า <b>' + d.unknown.length + '</b></div><div>Rack ใช้งานแต่ไม่มีเบรกเกอร์ <b>' + cv.racks_no_source.length + '</b></div></div></div></details>' +
     '<h3>รายการที่ต้องตรวจ</h3>' + audit(d) + pueBlk(d);
 }
 

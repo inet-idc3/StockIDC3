@@ -57,7 +57,7 @@ const CSS = `
 .pwr-leg i.fA{background:#c4372b}.pwr-leg i.fB{background:#2368c4}.pwr-leg i.fC{background:#f0c419}.pwr-leg i.fD{background:#1c9c52}
 main:has(.pwr-bar.on) .kpi:not(.pwr-kpi),main:has(.pwr-bar.on) .leg:not(.pwr-leg){display:none}
 main:has(.pwr-grid){max-width:1240px}
-main:has(.pwr-bar.on) .pv.mi,main:has(.pwr-bar.on) .pv.mi + p.sub{display:none}
+main:has(.pwr-bar.on) .pv.mi{margin-block:8px}
 .pwr-d{opacity:.2}
 .pwr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
 .pwr-col{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:2px 6px 6px}
@@ -315,55 +315,54 @@ function wrapText(ctx, text, maxW) {
   });
   if (line) out.push(line); return out;
 }
-function blurInto(ctx, layer, px) {
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (typeof ctx.filter === 'string') { ctx.filter = 'blur(' + px + 'px)'; ctx.drawImage(layer, 0, 0); ctx.filter = 'none'; }
-  else {   /* Safari รุ่นเก่า (ไม่มี ctx.filter): ย่อ-ขยายซ้ำหลายรอบให้ได้ผลเบลอ */
-    let src = layer; const steps = 3;
-    for (let i = 0; i < steps; i++) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(src.width / 2)); c.height = Math.max(1, Math.round(src.height / 2)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); src = c; }
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, 0, 0, layer.width, layer.height);
-  }
-  ctx.restore();
-}
-async function sellRender() {
+async function sellRender(report, compactImage) {
   const fp = document.querySelector('.pv:not(.mi) .fp');
   if (!fp) throw new Error('ต้องอยู่ที่หน้าผังห้อง');
   if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (_) { /* ignore */ } }
-  const sel = selRacks(), grps = sellGroups(sel), idm = new Map(getR().map(r => [r.id, r]));
+  const sel = report.rows, selectedIds = new Set(sel.map(r => r.id)), grps = report.title === 'ผัง Rack ว่าง' ? [] : sellGroups(sel), idm = new Map(getR().map(r => [r.id, r]));
   const W = fp.offsetWidth, H = fp.offsetHeight, fpr = fp.getBoundingClientRect(), k = (fpr.width / W) || 1;
   const box = el => { const b = el.getBoundingClientRect(); return { x: (b.left - fpr.left) / k, y: (b.top - fpr.top) / k, w: b.width / k, h: b.height / k }; };
   const root = getComputedStyle(document.documentElement), body = getComputedStyle(document.body);
   const ff = body.fontFamily || 'sans-serif', ink = root.getPropertyValue('--ink').trim() || '#222', mut = root.getPropertyValue('--mut').trim() || '#777';
   const bg = root.getPropertyValue('--cardsolid').trim() || '#ffffff', emp = root.getPropertyValue('--emp').trim() || 'rgba(128,128,128,.2)';
   const PAD = 28, CW = W + PAD * 2, date = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
-  const cust = LF.sname.trim(), mode = LF.sbm;
+  const cust = report.customer, mode = report.mask;
+  const marker = report.title === 'ผัง Rack ว่าง' ? 'Rack ว่าง' : report.title === 'ผังตำแหน่ง Rack ลูกค้า' ? 'Rack ของลูกค้า' : 'ตำแหน่งที่เลือก';
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
 
   /* ส่วนหัว: ชื่อเรื่อง + ลูกค้า + วันที่ + รายการตำแหน่งที่เลือก */
   const tc = mk(10, 10).getContext('2d'), maxW = CW - PAD * 2;
   const lines = [];
-  lines.push({ t: 'ข้อเสนอตำแหน่ง Rack', f: '700 30px ' + ff, c: ink, h: 40 });
+  lines.push({ t: report.title, f: '700 30px ' + ff, c: ink, h: 40 });
   if (cust) lines.push({ t: cust, f: '600 20px ' + ff, c: ink, h: 30 });
   lines.push({ t: 'จัดทำเมื่อ ' + date, f: '400 13px ' + ff, c: mut, h: 24 });
-  lines.push({ t: 'ตำแหน่งที่เลือก ' + sel.length + ' Rack', f: '700 15px ' + ff, c: '#0284c7', h: 26 });
+  lines.push({ t: marker + ' · ' + sel.length + ' Rack', f: '700 15px ' + ff, c: '#0284c7', h: 26 });
   const gl = grps.map(([key, l]) => key + ':  ' + l.map(sellTag).join(', '));
   const para = gl.length > 8 ? [gl.join('    ·    ')] : gl;
   tc.font = '500 14px ' + ff;
   para.forEach(p => wrapText(tc, p, maxW).forEach(t => lines.push({ t, f: '500 14px ' + ff, c: ink, h: 22 })));
-  const headerH = PAD + lines.reduce((t, l) => t + l.h, 0) + 14 + 30;
+  const headerH = 50 + PAD + lines.reduce((t, l) => t + l.h, 0) + 14 + 30;
   const footH = 44, TH = headerH + H + footH;
-  let SC = 2; if (CW * TH * SC * SC > 26e6) SC = 1.5;
-
-  const cv = mk(CW * SC, TH * SC), ctx = cv.getContext('2d'), lay = mk(CW * SC, TH * SC), lx = lay.getContext('2d');
-  [ctx, lx].forEach(x => { x.scale(SC, SC); x.textBaseline = 'middle'; x.textAlign = 'left'; });
+  // Bound both dimensions and the backing store on mobile browsers.
+  const pixels = compactImage ? 4000000 : 16000000;
+  const maxSide = compactImage ? 4096 : 8192;
+  const SC = Math.min(4, Math.sqrt(pixels / (CW * TH)), maxSide / Math.max(CW, TH));
+  const cv = mk(CW * SC, TH * SC), ctx = cv.getContext('2d', {alpha:false});
+  ctx.scale(SC, SC); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   ctx.fillStyle = bg; ctx.fillRect(0, 0, CW, TH);
 
   /* หัวกระดาษ */
-  let y = PAD; lines.forEach(l => { ctx.font = l.f; ctx.fillStyle = l.c; ctx.fillText(l.t, PAD, y + l.h / 2); y += l.h; });
+  const band = ctx.createLinearGradient(0,0,CW,0);
+  band.addColorStop(0,'#102d45'); band.addColorStop(1,'#125a60');
+  ctx.fillStyle=band; ctx.fillRect(0,0,CW,headerH-36);
+  ctx.fillStyle='#5eead4'; ctx.fillRect(0,0,8,headerH-36);
+  ctx.font='700 16px '+ff; ctx.fillText('IDC3   /   PHASE 2',PAD,30);
+  ctx.textAlign='right'; ctx.fillText('RACK LAYOUT',CW-PAD,30); ctx.textAlign='left';
+  let y=50+PAD; lines.forEach(l=>{ctx.font=l.f;ctx.fillStyle='#f0fdfa';ctx.fillText(l.t,PAD,y+l.h/2,maxW);y+=l.h});
   /* legend */
   const ly = y + 14 + 6; let lxp = PAD;
   const leg = (draw, text) => { draw(lxp, ly); ctx.font = '500 12.5px ' + ff; ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.fillText(text, lxp + 30, ly); lxp += 30 + ctx.measureText(text).width + 22; };
-  leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); const g = ctx.createLinearGradient(0, yy - 9, 0, yy + 9); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#0284c7'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }, 'ตำแหน่งที่เลือก');
+  leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); const g = ctx.createLinearGradient(0, yy - 9, 0, yy + 9); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#0284c7'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }, marker);
   if (mode === 'owned') leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); ctx.fillStyle = emp; ctx.fill(); }, 'Rack ว่าง');
   leg((x, yy) => { rr(ctx, x, yy - 9, 24, 18, 4); ctx.fillStyle = 'rgba(148,163,184,.42)'; ctx.fill(); ctx.setLineDash([3, 2]); ctx.strokeStyle = mut; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]); }, mode === 'owned' ? 'Rack ที่มีผู้ใช้งาน (ปิดบัง)' : 'ส่วนที่ไม่ได้เลือก (ปิดบัง)');
 
@@ -373,11 +372,11 @@ async function sellRender() {
   fp.querySelectorAll('.fz').forEach(el => { const b = box(el), cs = getComputedStyle(el); tr(ctx); rr(ctx, b.x, b.y, b.w, b.h, parseFloat(cs.borderTopLeftRadius) || 6); ctx.fillStyle = cs.backgroundColor; ctx.fill(); ctx.restore(); });
 
   /* วาดช่อง Rack (คงลักษณะ layout และสีธีมเดิม) */
-  const cells = [...fp.querySelectorAll('.fc[data-rid]')].map(el => ({ el, r: idm.get(el.dataset.rid), b: box(el) })).filter(o => o.r);
+  const cells = [...fp.querySelectorAll('.fc[data-rid],.fc[data-layout-id]')].map(el => ({ el, r: idm.get(el.dataset.rid || el.dataset.layoutId), b: box(el) })).filter(o => o.r);
   const drawCell = (x, o, selected) => {
     const { el, r, b } = o, cs = getComputedStyle(el), rad = parseFloat(cs.borderTopLeftRadius) || 4;
     x.save(); x.translate(ox, oy);
-    if (selected) { x.shadowColor = 'rgba(14,165,233,.9)'; x.shadowBlur = 10; }
+
     rr(x, b.x, b.y, b.w, b.h, rad);
     if (selected) { const g = x.createLinearGradient(0, b.y, 0, b.y + b.h); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#0284c7'); x.fillStyle = g; x.fill(); x.shadowBlur = 0; x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke(); }
     else if (el.classList.contains('cage')) { x.fillStyle = bg; x.fill(); x.save(); x.clip(); x.strokeStyle = emp; x.lineWidth = 3; for (let i = -b.h; i < b.w; i += 6) { x.beginPath(); x.moveTo(b.x + i, b.y + b.h); x.lineTo(b.x + i + b.h, b.y); x.stroke(); } x.restore(); rr(x, b.x, b.y, b.w, b.h, rad); x.lineWidth = 1; x.strokeStyle = cs.borderTopColor; x.stroke(); }
@@ -402,9 +401,9 @@ async function sellRender() {
     x.lineWidth = 1; x.strokeStyle = 'rgba(148,163,184,.28)'; x.stroke();
     x.restore();
   };
-  const blurred = cells.filter(o => sellBlur(o.r)), clear = cells.filter(o => !sellBlur(o.r) && !LF.sel.has(o.r.id)), picked = cells.filter(o => LF.sel.has(o.r.id));
-  blurred.forEach(o => drawMasked(lx, o));
-  blurInto(ctx, lay, 4.5 * SC);
+  const masked = r => !selectedIds.has(r.id) && (mode !== 'owned' || !isPureEmpty(r));
+  const blurred=cells.filter(o=>masked(o.r)), clear=cells.filter(o=>!masked(o.r)&&!selectedIds.has(o.r.id)), picked=cells.filter(o=>selectedIds.has(o.r.id));
+  blurred.forEach(o => drawMasked(ctx, o));
 
   /* กรอบโซน · ป้าย Zone/Net · หัวคอลัมน์ Row (คมชัดทับบนส่วนที่เบลอ คงสีเดิม 100%) */
   fp.querySelectorAll('.fz').forEach(el => { const b = box(el), cs = getComputedStyle(el); tr(ctx); rr(ctx, b.x, b.y, b.w, b.h, parseFloat(cs.borderTopLeftRadius) || 6); ctx.lineWidth = parseFloat(cs.borderTopWidth) || 2; ctx.strokeStyle = cs.borderTopColor; ctx.stroke(); ctx.restore(); });
@@ -415,11 +414,29 @@ async function sellRender() {
 
   /* ท้ายกระดาษ */
   ctx.textAlign = 'left'; ctx.font = '400 12px ' + ff; ctx.fillStyle = mut;
-  const note = mode === 'owned' ? 'ส่วนที่ปิดบังคือ Rack ที่มีผู้ใช้งานแล้ว · ตำแหน่งสีฟ้าคือ Rack ที่เลือก' : 'ส่วนที่ปิดบังคือ Rack ที่ไม่ได้เลือก · ตำแหน่งสีฟ้าคือ Rack ที่เลือก';
+  const note = 'สีฟ้า · ' + marker + '   /   สีเทา · ' + (mode === 'owned' ? 'ปิดบัง Rack ที่มีผู้ใช้งาน' : 'ปิดบังตำแหน่งอื่น');
   ctx.fillText(note, PAD, headerH + H + 20); ctx.textAlign = 'right'; ctx.fillText('สร้างจากระบบ Face Rack · ' + date, CW - PAD, headerH + H + 20);
   return { cv, w: cv.width, h: cv.height };
 }
-function jpegToPdf(jpg, iw, ih) {
+async function layoutPdf(canvas) {
+  const iw = canvas.width, ih = canvas.height, ctx = canvas.getContext('2d');
+  // Stream lossless RGB strips to avoid a second full-size pixel buffer.
+  let row = 0;
+  const rgbStream = new ReadableStream({
+    pull(controller) {
+      if (row >= ih) { controller.close(); return; }
+      const count = Math.min(32, ih - row);
+      const pixels = ctx.getImageData(0, row, iw, count).data;
+      const rgb = new Uint8Array(iw * count * 3);
+      for (let i = 0, j = 0; i < pixels.length; i += 4) {
+        rgb[j++] = pixels[i]; rgb[j++] = pixels[i + 1]; rgb[j++] = pixels[i + 2];
+      }
+      row += count; controller.enqueue(rgb);
+    }
+  });
+  const compressed = typeof CompressionStream !== 'undefined';
+  const stream = compressed ? rgbStream.pipeThrough(new CompressionStream('deflate')) : rgbStream;
+  const rgbBytes = new Uint8Array(await new Response(stream).arrayBuffer());
   const land = iw > ih, PW = land ? 841.89 : 595.28, PH = land ? 595.28 : 841.89, M = 24;
   const sc = Math.min((PW - 2 * M) / iw, (PH - 2 * M) / ih), w = iw * sc, h = ih * sc, x = (PW - w) / 2, y = (PH - h) / 2;
   const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
@@ -429,7 +446,7 @@ function jpegToPdf(jpg, iw, ih) {
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
   obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW.toFixed(2) + ' ' + PH.toFixed(2) + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
-  offs[4] = len; str('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + iw + ' /Height ' + ih + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n'); push(jpg); str('\nendstream\nendobj\n');
+  offs[4] = len; str('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + iw + ' /Height ' + ih + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 ' + (compressed ? '/Filter /FlateDecode ' : '') + '/Length ' + rgbBytes.length + ' >>\nstream\n'); push(rgbBytes); str('\nendstream\nendobj\n');
   const cs = 'q ' + w.toFixed(2) + ' 0 0 ' + h.toFixed(2) + ' ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' cm /Im0 Do Q';
   obj(5, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream');
   const xr = len; let t = 'xref\n0 6\n0000000000 65535 f \n';
@@ -482,22 +499,70 @@ const fileBase = () => {
   const d = new Date(), p = n => String(n).padStart(2, '0'), safe = (LF.sname || '').trim().replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40);
   return 'Rack-Proposal' + (safe ? '_' + safe : '') + '_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
 };
+function mobileLayoutExport() {
+  return matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && matchMedia('(max-width: 1024px)').matches;
+}
+let releaseReadyFile = null;
+function showReadyImage(blob, name) {
+  if (releaseReadyFile) releaseReadyFile();
+  const host = document.querySelector('.lf-panel');
+  if (!host) return;
+  const panel = document.createElement('div');
+  panel.className = 'map-export'; panel.setAttribute('aria-label', 'ไฟล์ PNG พร้อมแล้ว');
+  const url = URL.createObjectURL(blob);
+  const file = new File([blob], name, {type:'image/png'});
+  const link = document.createElement('a');
+  link.className = 'sl-btn'; link.textContent = 'ดาวน์โหลด PNG';
+  link.href = url; link.download = name; link.target = '_blank'; link.rel = 'noopener';
+  panel.append(link);
+  if (navigator.canShare && navigator.canShare({files:[file]})) {
+    const share = document.createElement('button');
+    share.type = 'button'; share.textContent = 'บันทึก / แชร์รูป';
+    share.onclick = async () => {
+      try { await navigator.share({files:[file], title:name}); }
+      catch (err) { if (err.name !== 'AbortError') sellMsg('ใช้ปุ่มดาวน์โหลด PNG เพื่อบันทึกรูป'); }
+    };
+    panel.prepend(share);
+  }
+  host.prepend(panel);
+  // Keep the URL alive while the viewer is open. Release it when its panel is replaced.
+  const observer = new MutationObserver(() => { if (!panel.isConnected) clear(); });
+  function clear() {
+    observer.disconnect(); URL.revokeObjectURL(url); panel.remove();
+    if (releaseReadyFile === clear) releaseReadyFile = null;
+  }
+  releaseReadyFile = clear;
+  observer.observe(document.getElementById('m'), {childList:true, subtree:true});
+}
 let sellBusy = false;
+function layoutReport() {
+  if(LF.csub==='empty') return {title:'ผัง Rack ว่าง',customer:LF.emptyZone||'ทุกโซน',mask:'unsel',rows:getR().filter(r=>isPureEmpty(r)&&(!LF.emptyZone||r.zone===LF.emptyZone))};
+  if(LF.csub==='find') return {title:'ผังตำแหน่ง Rack ลูกค้า',customer:LF.cust,mask:'unsel',rows:getR().filter(r=>LF.cust&&r.c===LF.cust)};
+  return {title:'ข้อเสนอตำแหน่ง Rack',customer:LF.sname.trim(),mask:LF.sbm,rows:selRacks()};
+}
 async function sellExport(kind) {
   if (sellBusy) return;
-  if (!selRacks().length) { sellMsg('ยังไม่ได้เลือก Rack — แตะ Rack ว่างในผังก่อน'); return; }
+  const report=layoutReport();
+  if (!report.rows.length) { sellMsg('ยังไม่ได้เลือก Rack — แตะ Rack ว่างในผังก่อน'); return; }
   sellBusy = true; sellMsg('กำลังสร้างภาพ…');
+  if (releaseReadyFile) releaseReadyFile();
+  let canvas;
   try {
-    const { cv, w, h } = await sellRender(), base = fileBase();
+    const compactImage = ['png','share','copy'].includes(kind) && mobileLayoutExport();
+    const rendered = await sellRender(report, compactImage);
+    canvas = rendered.cv;
+    const {cv, w, h} = rendered, base = LF.csub==='sell' ? fileBase() : ('IDC3-P2_'+report.title+'_'+report.customer+'_'+new Date().toISOString().slice(0,10)).replace(/[\\/:*?"<>|]/g,'_');
     if (kind === 'pdf') {
-      const jb = await toBlob(cv, 'image/jpeg', .92), jpg = new Uint8Array(await jb.arrayBuffer());
-      saveBlob(jpegToPdf(jpg, w, h), base + '.pdf'); sellMsg('✓ ดาวน์โหลด PDF แล้ว');
+      saveBlob(await layoutPdf(cv), base + '.pdf'); sellMsg('✓ ดาวน์โหลด PDF แล้ว');
     } else if (kind === 'pptx') {
       const pb = await toBlob(cv, 'image/png'), png = new Uint8Array(await pb.arrayBuffer());
       saveBlob(pngToPptx(png, w, h), base + '.pptx'); sellMsg('✓ ดาวน์โหลด PowerPoint (.pptx) แล้ว');
     } else {
       const blob = await toBlob(cv, 'image/png');
-      if (kind === 'copy') {
+      cv.width = cv.height = 1; canvas = null;
+      if (compactImage && kind !== 'copy') {
+        showReadyImage(blob, base + '.png'); sellMsg('รูปพร้อมแล้ว เลือกบันทึกหรือดาวน์โหลด PNG');
+      } else if (kind === 'copy') {
         try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); sellMsg('✓ คัดลอกรูปแล้ว — กด Ctrl+V / วางในอีเมลได้เลย'); }
         catch (_) { saveBlob(blob, base + '.png'); sellMsg('เบราว์เซอร์นี้ไม่อนุญาตให้คัดลอกรูป — ดาวน์โหลดเป็นไฟล์ PNG ให้แทนแล้ว'); }
       } else if (kind === 'share') {
@@ -506,7 +571,7 @@ async function sellExport(kind) {
       } else { saveBlob(blob, base + '.png'); sellMsg('✓ ดาวน์โหลดภาพ PNG แล้ว'); }
     }
   } catch (err) { sellMsg('Export ไม่สำเร็จ: ' + (err && err.message || err)); }
-  sellBusy = false;
+  finally { if (canvas) canvas.width = canvas.height = 1; sellBusy = false; }
 }
 /* อัปเดตช่อง/แผงในที่เดิม (ไม่เรียก render ใหม่ เพราะผังจะรีเซ็ตซูมกลับเป็นภาพรวมทุกครั้ง) */
 function sellSync(el) {
@@ -520,6 +585,8 @@ function sellRefresh(all) {
   if (p) { const t = document.createElement('div'); t.innerHTML = sellPanel('plan'); p.replaceWith(t.firstElementChild); }
 }
 document.addEventListener('click', e => {
+  const exportBtn=e.target.closest('[data-layout-export]');
+  if(exportBtn){sellExport(exportBtn.dataset.layoutExport);return}
   if (LF.view !== 'cust' || LF.csub !== 'sell') return;
   const q = s => e.target.closest && e.target.closest(s);
   const c = q('.fc[data-rid]'), bm = q('[data-sbm]'), pv = q('[data-sprev]'), del = q('[data-sdel]'), clr = q('[data-sclr]'), xp = q('[data-sx]');
@@ -544,11 +611,12 @@ function lfPanel(c) {
   if (LF.view !== 'cust') return '';
   const rs = getR(), allPure = rs.filter(isPureEmpty);
   const subBar = '<div class="seg" style="margin-bottom:8px">' +
-    '<a data-csub="find" class="' + (LF.csub === 'find' ? 'on' : '') + '">👥 ตำแหน่งลูกค้า</a>' +
-    '<a data-csub="empty" class="' + (LF.csub === 'empty' ? 'on' : '') + '">🟩 ดู Rack ว่าง (' + allPure.length + ')</a>' +
-    '<a data-csub="sell" class="' + (LF.csub === 'sell' ? 'on' : '') + '">🛒 เลือกตำแหน่ง Rack ให้ลูกค้าใหม่' + (LF.sel.size ? ' (' + LF.sel.size + ')' : '') + '</a>' +
+    '<a data-csub="find" class="' + (LF.csub === 'find' ? 'on' : '') + '">ค้นหาลูกค้า</a>' +
+    '<a data-csub="empty" class="' + (LF.csub === 'empty' ? 'on' : '') + '">Rack ว่าง (' + allPure.length + ')</a>' +
+    '<a data-csub="sell" class="' + (LF.csub === 'sell' ? 'on' : '') + '">เสนอ Rack' + (LF.sel.size ? ' (' + LF.sel.size + ')' : '') + '</a>' +
   '</div>';
 
+  const exportActions = c === 'plan' && LF.csub!=='sell' && layoutReport().rows.length ? '<div class="map-export">ส่งออกผัง '+['png','pdf','pptx'].map(k=>'<button type="button" data-layout-export="'+k+'">'+k.toUpperCase()+'</button>').join('')+'<span id="sl-msg" role="status"></span></div>' : '';
   if (LF.csub === 'sell') {
     return '<div class="lf-panel sl-panel">' + subBar + sellPanel(c) + '</div>';
   }
@@ -556,15 +624,11 @@ function lfPanel(c) {
     const trackedEmpty = rs.filter(r => r.st === 'empty' && !isPureEmpty(r)).length;
     const zCounts = ['Zone1', 'Zone2', 'Network-Telecom'].map(z => [z, allPure.filter(r => r.zone === z).length]);
     const hits = allPure.filter(r => (c === 'plan' ? (!LF.emptyZone || r.zone === LF.emptyZone) : r.zone === c));
-    const grps = groupByRow(hits);
-    return '<div class="lf-panel">' + subBar +
+    return '<div class="lf-panel">' + subBar + exportActions +
       (c === 'plan' ? '<div class="seg" style="margin-bottom:6px"><a data-pez="" class="' + (!LF.emptyZone ? 'on' : '') + '">ทุกโซน (' + allPure.length + ')</a>' +
         zCounts.map(([z, n]) => '<a data-pez="' + esc(z) + '" class="' + (LF.emptyZone === z ? 'on' : '') + '">' + esc(z) + ' (' + n + ')</a>').join('') + '</div>' : '') +
       '<div class="lf-sum"><span>Rack ว่าง (ไม่มีชื่อลูกค้า Track): <b>' + hits.length + '</b> Rack</span>' +
       (trackedEmpty ? '<span>· ไม่นับ Rack ว่างที่มีชื่อลูกค้า Track อยู่ ' + trackedEmpty + ' Rack</span>' : '') + '</div>' +
-      (grps.length ? '<div class="lf-list">' + grps.map(([k, l]) =>
-        '<div class="lf-grp"><b>' + esc(k) + '</b>' + l.map(r => '<a class="lf-chip emp" href="#rack/' + encodeURIComponent(r.id) + '">R' + esc(r.n) + (r.lb ? '<small>(' + esc(r.lb) + ')</small>' : '') + '</a>').join('') + '</div>'
-      ).join('') + '</div>' : '<div class="lf-sum">ไม่มี Rack ว่าง (ที่ไม่มีชื่อลูกค้า Track) ในโซนนี้</div>') +
     '</div>';
   }
 
@@ -575,7 +639,7 @@ function lfPanel(c) {
   const allHits = LF.cust ? rs.filter(r => r.c === LF.cust) : [];
   const byZ = ['Zone1', 'Zone2', 'Network-Telecom'].map(z => [z, allHits.filter(r => r.zone === z).length]).filter(x => x[1] > 0);
   const grps = groupByRow(hits);
-  return '<div class="lf-panel">' + subBar +
+  return '<div class="lf-panel">' + subBar + exportActions +
     '<div class="lf-row">' +
       '<input type="search" data-pcq placeholder="พิมพ์ชื่อลูกค้าเพื่อไฮไลต์..." value="' + esc(LF.custQ) + '">' +
       '<select data-pcust><option value="">-- เลือกลูกค้า (' + filtC.length + ' ราย) --</option>' +
@@ -614,7 +678,7 @@ function modeBar(c) {
   let h = '<div class="pwr-bar' + (on() ? ' on' : '') + '"><div class="seg">' +
     '<a data-pm="n" class="' + (LF.view === 'n' ? 'on' : '') + '">ปกติ</a>' +
     '<a data-pm="p" class="' + (LF.view === 'p' ? 'on' : '') + '">⚡ ไฟฟ้า</a>' +
-    '<a data-pm="cust" class="' + (LF.view === 'cust' ? 'on' : '') + '">🔍 ตำแหน่งลูกค้า</a></div>' + lfPanel(c);
+    '<a data-pm="cust" class="' + (LF.view === 'cust' ? 'on' : '') + '">ลูกค้า / พื้นที่ว่าง</a></div>' + lfPanel(c);
   if (P.mode && !ok) h += '<p class="pwr-note">กำลังโหลดข้อมูลไฟฟ้า… (ต้องมีสิทธิ์ดูไฟฟ้า และมีไฟล์ที่อัปโหลดแล้ว)</p>';
   if (on()) {
     h += '<div class="kpi pwr-kpi">' + [['กำลังรวม', s.kw, s.a], ['Co-location', s.grp.co.kw, s.grp.co.a], ['Cloud', s.grp.cl.kw, s.grp.cl.a], ['Network / Telecom', s.grp.nt.kw, s.grp.nt.a]]
@@ -647,7 +711,7 @@ function custCell(r, html) {
 
 /* ── ผังห้อง: ทุกช่องใช้โครงเดียวกัน  [ เลข Rack | kW ] ── */
 function cell(r, base) {
-  const html = base(r);
+  const html = base(r).replace(/(class="fc [^"]*")/, '$1 data-layout-id="' + esc(r.id) + '"');
   if (!on() && LF.view === 'cust' && LF.csub === 'sell') return sellCell(r, html);
   if (!on() && LF.view === 'cust' && LF.csub === 'find') return custCell(r, html);
   if (!on()) { const lc = lfClass(r); return lc ? html.replace(/^<(a|span) class="fc ([^"]*)"/, '<$1 class="fc $2' + lc + '"') : html; }

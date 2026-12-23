@@ -113,16 +113,16 @@ function vSum() {
   const hot = (d.breakers || []).slice(0, 10)
     .map(b => '<tr class="cl" data-src="' + esc(b.id) + '"><td>' + esc(b.id) + '</td><td>' + fmt(b.a, 2) + '</td><td>' + pctPill(b.pct) + '</td><td>' + fmt(b.kw, 2) + '</td><td style="text-align:left">' + rackLinks(b.racks) + '</td></tr>').join('');
   const cv = d.coverage, noSrc = cv.racks_no_source;
-  return '<div class="grid">' +
+  return '<h3>ภาพรวมกำลังไฟ</h3><div class="grid">' +
     '<div class="card"><div class="mut">รวมทั้งไซต์ (ทุกเบรกเกอร์)</div><div class="big">' + fmt(d.site.kw) + ' kW</div><div>' + fmt(d.site.a) + ' A · ' + d.n_sources + ' เบรกเกอร์</div></div>' +
     '<div class="card"><div class="mut">ใช้ไป เทียบ Design ' + lim().limit + ' A ต่อเบรกเกอร์ที่ใช้งานอยู่</div><div class="big ' + lvlCls(use) + '">' + (use == null ? '–' : fmt(use, 0) + '%') + '</div><div class="mut">' + fmt(d.site.a, 0) + ' / ' + fmt(d.site.cap, 0) + ' A</div><div class="bar"><i style="width:' + Math.min(use || 0, 100) + '%"></i></div></div>' +
     '<div class="card"><div class="mut">เบรกเกอร์เกิน Design ' + lim().limit + ' A (breaker ' + (d.limits ? d.limits.breaker : 32) + ' A)</div><div class="big ' + (nCrit ? 'rd' : ov.length ? 'yl' : 'gr') + '">' + nCrit + ' เกิน · ' + (ov.length - nCrit) + ' ใกล้</div><div class="mut">เตือนที่ ≥' + lim().warn + '% (' + fmt(lim().limit * lim().warn / 100, 2) + ' A)</div></div></div>' +
-    '<h3>เบรกเกอร์โหลดสูงสุด 10 อันดับ</h3><div class="card sc"><table><tr><th>Source</th><th>A</th><th>% ของ ' + lim().limit + ' A</th><th>kW</th><th style="text-align:left">Rack</th></tr>' + hot + '</table><p class="mut" style="margin:8px 0 0">กดแถวเพื่อดูแนวโน้มของเบรกเกอร์นั้น · ดูครบทุกตัวที่แท็บ "รายเบรกเกอร์"</p></div>' +
-    '<h3>ความครบถ้วนของข้อมูล</h3><div class="grid">' +
+    '<details><summary>เบรกเกอร์โหลดสูงสุด 10 อันดับ</summary><div class="card sc"><table><tr><th>Source</th><th>A</th><th>% ของ ' + lim().limit + ' A</th><th>kW</th><th style="text-align:left">Rack</th></tr>' + hot + '</table><p class="mut" style="margin:8px 0 0">กดแถวเพื่อดูแนวโน้มของเบรกเกอร์นั้น · ดูครบทุกตัวที่แท็บ "รายเบรกเกอร์"</p></div></details>' +
+    '<details><summary>ความครบถ้วนของข้อมูล</summary><div class="grid">' +
     '<div class="card"><div class="mut">Rack ที่โยงกับ source ได้</div><div class="big">' + cv.racks_with_power + ' / ' + cv.racks_on + '</div><div class="mut">Rack ที่มีเครื่อง ON</div></div>' +
     '<div class="card"><div class="mut">โหลดที่ไม่มีเจ้าของ (ไม่มี Rack อ้างถึงเบรกเกอร์)</div><div class="big ' + (un.kw > d.site.kw * 0.05 ? 'yl' : '') + '">' + fmt(un.kw) + ' kW</div><div>' + fmt(un.a) + ' A · ' + un.n + ' เบรกเกอร์</div></div>' +
-    '<div class="card"><div class="mut">ต้องตรวจ</div><div>เครื่อง ON ที่อ่านช่อง RPP ไม่ได้ <b>' + d.unparsed.length + '</b></div><div>เบรกเกอร์ที่อ้างถึงแต่ไม่มีในไฟล์ <b>' + d.unknown.length + '</b></div><div>เบรกเกอร์ที่หลาย Rack อ้างร่วม <b>' + d.shared.length + '</b></div></div></div>' +
-    overBlk(ov) + '<h3>Top 5 Rack (kW)</h3><div class="card sc"><table><tr><th>Rack</th><th>kW</th><th>A รวม</th><th>เบรกเกอร์สูงสุด</th></tr>' + top + '</table></div>' +
+    '<div class="card"><div class="mut">ต้องตรวจ</div><div>เครื่อง ON ที่อ่านช่อง RPP ไม่ได้ <b>' + d.unparsed.length + '</b></div><div>เบรกเกอร์ที่อ้างถึงแต่ไม่มีในไฟล์ <b>' + d.unknown.length + '</b></div><div>เบรกเกอร์ที่หลาย Rack อ้างร่วม <b>' + d.shared.length + '</b></div></div></div></details>' +
+    overBlk(ov) + '<details><summary>Rack ที่ใช้กำลังไฟสูงสุด 5 อันดับ</summary><div class="card sc"><table><tr><th>Rack</th><th>kW</th><th>A รวม</th><th>เบรกเกอร์สูงสุด</th></tr>' + top + '</table></div></details>' +
     '<h3>รายการที่ต้องตรวจ</h3>' + audit(d, noSrc);
 }
 

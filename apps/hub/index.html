@@ -102,9 +102,9 @@ input[type=file]::file-selector-button{
   max-width:1100px;
   margin:0 auto;
   padding:
-    max(18px,env(safe-area-inset-top,0px))
+    env(safe-area-inset-top,0px)
     max(16px,env(safe-area-inset-right,0px))
-    calc(38px + env(safe-area-inset-bottom,0px))
+    env(safe-area-inset-bottom,0px)
     max(16px,env(safe-area-inset-left,0px));
 }
 h1,h2,h3,p{margin-top:0}
@@ -288,10 +288,10 @@ svg text{fill:var(--mut);font-size:11px}
 }
 @media(max-width:600px){
   #app{
-    padding-top:max(10px,env(safe-area-inset-top,0px));
+    padding-top:env(safe-area-inset-top,0px);
     padding-left:max(12px,env(safe-area-inset-left,0px));
     padding-right:max(12px,env(safe-area-inset-right,0px));
-    padding-bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom,0px));
+    padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px));
   }
   h1{font-size:20px}
   h2{font-size:15px;margin-top:22px}
@@ -629,13 +629,13 @@ html,#sroot{overflow-x:hidden;max-width:100%}
 #sroot .card.pc .pue-side svg.ring{width:68px;height:68px}
 #sroot .tabs button{padding:7px 8px;font-size:12.5px}}
 #sroot .top,#sroot .tabs,#sroot .inpbar{display:none!important}
-#sroot #sapp{max-width:none;margin:0;padding:0 0 12px}
+#sroot #sapp{max-width:none;margin:0;padding:0}
 #sroot #sapp>.tabs+*,#sroot #sapp>.inpbar+*{margin-top:0}
 body.fr-on #app{padding-bottom:0}
 
 /* ===== มือถือ / แท็บเล็ต (Hub) ===== */
 .top .ic{font-size:15px;line-height:1}
-.fw{display:none;max-width:1100px;margin:0 auto;padding:0 18px 34px}
+.fw{display:none;max-width:1100px;margin:0 auto;padding:0 18px env(safe-area-inset-bottom,0px)}
 .subtabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding:0 0 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .subtabs::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
 .subtabs button{flex:0 0 auto;min-height:40px;padding:8px 14px;border-radius:999px;white-space:nowrap;font-size:13px}
@@ -650,7 +650,7 @@ body.fr-on #app{padding-bottom:0}
   .brand .mut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
   .tabs{overflow-x:auto;overflow-y:hidden;gap:2px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
   .tabs button{flex:0 0 auto;min-width:76px;padding:10px 12px;white-space:nowrap;scroll-snap-align:center}
-  .fw{padding:0 12px calc(var(--nav-h) + 14px + env(safe-area-inset-bottom,0px))}
+  .fw{padding:0 12px calc(var(--nav-h) + env(safe-area-inset-bottom,0px))}
   body.fr-on #app{padding-bottom:0}
   main{margin-top:12px}
 }

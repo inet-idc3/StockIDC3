@@ -98,7 +98,7 @@ a.cb:active,a.rc:active,a.rb:active,.ug a:active{transform:scale(.965)}
 /* ผังห้อง: viewport ซูม/เลื่อนได้ (เริ่มที่ภาพกว้างทั้งห้อง) */
 .pv{position:relative;overflow:hidden;height:520px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(150deg,var(--card),var(--card2));touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .pv.dg{cursor:grabbing}
-.pv .fp{position:absolute;left:0;top:0;width:1180px;display:grid;grid-template-columns:96px minmax(0,1fr) 96px;grid-template-rows:auto auto;gap:14px 10px;align-items:start;transform-origin:0 0;will-change:transform}
+.pv .fp{position:absolute;left:0;top:0;width:1180px;display:grid;grid-template-columns:96px minmax(0,1fr) 96px;grid-template-rows:auto auto;gap:14px 10px;align-items:start;transform-origin:0 0}
 .pv.an .fp{transition:transform .5s cubic-bezier(.2,.85,.25,1)}
 main:has(.pv:not(.mi)){max-width:1240px}
 .pzs a{cursor:pointer}
@@ -453,9 +453,44 @@ html .pw .pn i{font-size:11.5px;border-radius:999px;padding:2px 10px}
 <!-- Christmas theme (ลบ 2 บรรทัดนี้ = ถอดธีมคริสต์มาสออกจากแอพนี้) -->
 <link rel="stylesheet" href="../../xmas/xmas-embed.css">
 <script src="../../xmas/xmas-fx.js"></script>
-</head>
+<style>
+ header{position:relative}
+ header h1{margin:0}
+ .layout-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#103949;color:white;border-radius:14px;padding:14px 18px;margin-bottom:14px;font-weight:650}
+ .layout-entry span{color:#a8e6dd;font-size:.85em}
+ main:has(.pv){width:100%;max-width:none}
+ header nav a{flex-direction:row;justify-content:center;min-height:36px}
+ header nav svg{width:17px;height:17px}
+ .layout-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+ .layout-tools select,.layout-tools button,.map-full,.map-export button{font:inherit;color:var(--ink);background:var(--cardsolid);border:1px solid var(--line);border-radius:9px;padding:7px 10px;cursor:pointer}
+ .map-full{position:absolute;left:8px;top:8px;z-index:3;font-size:13px}
+ .pv.mi .map-full{font-size:12px;padding:4px 7px}
+ .pv.map-open,.pv:fullscreen{inset:0;width:100%;height:100dvh!important;max-width:none;margin:0;border-radius:0;background:var(--cardsolid);z-index:100}
+ .pv.map-open{position:fixed}
+ body:has(.map-open){overflow:hidden}
+ main:has(.map-open){will-change:auto;transform:none;animation:none;overflow:visible}
+ .map-export{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
+ .layout-summary summary{padding:8px 0;cursor:pointer;font-weight:600}
+ header details summary,#rpw details>summary{cursor:pointer}
+ header details summary{font-size:13px;padding:5px 0;color:var(--mut)}
+ header .utility{grid-area:y;min-width:0}
+ #sy .sync-time,#sy .sync-actions{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+ .utility #q[hidden]{display:none}
+ .utility #sy{margin-block:2px;gap:2px 6px}
+ .utility #q:not([hidden]){margin-top:4px}
+ #sy .sync-actions{gap:2px}
+ #sy .sr-sync{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #sy svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+ #sy .sync-actions>*{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--ink);padding:0}
+ #sy .sync-actions>*:hover,#sy .sync-actions>*:focus-visible{background:var(--card2);outline:1px solid currentColor}
+ 
+ @media(min-width:1024px){header:has(.utility){grid-template-columns:auto minmax(310px,1fr) minmax(240px,320px);grid-template-areas:"t n y";padding-inline:24px}.utility #sy{margin:4px 0}}
+ header nav{margin:4px 0}
+ html.embedded header h1>i,html.embedded header h1>.identity{display:none}
+ @media(max-width:1023px){html.embedded header{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px}html.embedded header h1{grid-column:2;grid-row:1}html.embedded header nav{grid-column:1;grid-row:1}html.embedded .utility{grid-column:1/-1;grid-row:2}header nav a{font-size:12px}header{padding:6px 10px}}
+ </style><script>if(self!==top)document.documentElement.classList.add('embedded')</script></head>
 <body>
-<header><h1><i><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01"/></svg></i>IDC3 Phase 2 <span>Face Rack</span></h1><div id="sy" class="sy"></div><input id="q" type="search" placeholder="ค้นหาลูกค้า, Rack, ชื่อเครื่อง, S/N" autocomplete="off"><nav id="nav"><span class="ind"></span><a href="#dash" data-t="dash"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Dashboard</span></a><a href="#cust" data-t="cust"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg><span>Customer</span></a><a href="#ups" data-t="ups"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>UPS</span></a><a href="#single" data-t="single"><svg viewBox="0 0 24 24"><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/></svg><span>Single</span></a></nav></header>
+<header><h1><i><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01"/></svg></i><strong class="identity">IDC3 · Phase 2 <span>Face Rack</span></strong></h1><div class="utility" role="group" aria-label="ค้นหาและสถานะข้อมูล"><div id="sy" class="sy"></div><input id="q" hidden type="search" placeholder="ค้นหาลูกค้า, Rack, ชื่อเครื่อง, S/N" autocomplete="off" aria-label="ค้นหาลูกค้า Rack ชื่อเครื่อง หรือ S/N"></div><nav id="nav"><span class="ind"></span><a href="#dash" data-t="dash"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Dashboard</span></a><a href="#cust" data-t="cust"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg><span>Customer</span></a><a href="#ups" data-t="ups"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>UPS</span></a><a href="#single" data-t="single"><svg viewBox="0 0 24 24"><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/></svg><span>Single</span></a></nav></header>
 <main id="m"><p class="empty">กำลังโหลดข้อมูล…</p></main>
 
 <script src="config.js"></script>
@@ -602,7 +637,7 @@ dash(){const use=R.filter(r=>r.st=='use'),rk=use.filter(r=>r.s>0),S=R.reduce((a,
  const hero=`<div class="cb hero"><div class="hr"><div><span class="sub">Rack ทั้งหมด</span><b class="big">${tot}</b></div><div class="hl">${sg.map(([n,v,k])=>{const t={e:'empty',c:'cage',o:'off'}[k];return t?`<a class="lk" href="#st/${t}"><i class="k-${k}"></i>${n} <b>${pct(v)}</b> ›</a>`:`<span><i class="k-${k}"></i>${n} <b>${pct(v)}</b></span>`}).join('')}</div></div><div class="stk">${sg.map(([n,v,k])=>`<i class="k-${k}" style="flex:${v}"></i>`).join('')}</div></div>`;
  const sn=rk.filter(r=>r.d==0).length,mx=rk.length-sn,nf=n=>n.toLocaleString('en-US');
  const useCard=`<div class="cb tb"><span class="sub">Rack ใช้งาน</span><b class="big">${use.length}</b><div class="dt"><div class="tot">รวม <b>${nf(S+D)}</b> เครื่อง</div><div class="split"><i class="s">Single ${nf(S)}</i><i class="d">Dual ${nf(D)}</i></div></div></div>`;
- return `<div class="g2">${hero}</div>
+ return `<a class="layout-entry" href="#hall/plan">เปิดผังห้อง (Layout)<span>ดูทุกโซน →</span></a><div class="g2">${hero}</div>
  <div class="g4">${useCard}${kp('Single ทั้ง Rack',sn,'tr','ไม่มี Dual','#rk/single')}${kp('Dual + Single',mx,'ty','มี Dual ปนอยู่','#rk/mix')}${kp('Dual ล้วน',use.filter(r=>r.s==0&&r.d>0).length,'tg','ไม่มี Single')}</div>
  <h2>แยกตามโซน</h2><div class="sub" style="margin:-4px 0 8px">กดเพื่อดูผังห้อง</div><div class="g2">${zs.replace(/<a class="cb" href="#hall\/Network-Telecom">/,'<a class="cb" style="grid-column:1/-1;min-height:0" href="#hall/Network-Telecom">')}</div>
  <h2>Customer ที่มีเครื่อง Single มากที่สุด</h2><div class="lg">${tc.map(([n,k,u])=>`<a href="#c/${enc(n)}"><b>${esc(n)}</b><span class="sub">Single ${k} เครื่อง · ${u} Rack</span></a>`).join('')}</div>
@@ -694,7 +729,7 @@ function fnet(g,cls){
  const nm=g=='Network'?'Net':'Tele',box=(l,i,side)=>`<div class="fn"><em>${nm}-${i}</em>${l.map(fcell).join('')}</div>`;
  return [box(a,1,'l'),box(b,2,'r')]}
 let FM='',PL=null,PLV=null;
-const hseg=c=>`${window.PowerMap?PowerMap.modeBar(c):''}<div class="seg"><a href="#hall/plan" class="${c=='plan'?'on':''}">ผังห้อง</a>${ZN.map(n=>`<a href="#hall/L:${n}" class="${n==c?'on':''}">${n} (รายการ)</a>`).join('')}</div>`;
+const hseg=c=>`<div class="layout-tools"><label>มุมมอง <select onchange="location.hash=this.value"><option value="hall/plan">ผังห้อง</option>${ZN.map(n=>`<option value="hall/L:${n}" ${c===n?'selected':''}>รายการ · ${n}</option>`).join('')}</select></label></div>${window.PowerMap?PowerMap.modeBar(c):''}`;
 function fpHTML(){const n=fnet('Network'),t=fnet('Telecom'),sd=(c,i)=>FM?`<a class="fside ${c}${FM==NT?'':' dim'}" href="#hall/L:${NT}">${n[i]}${t[i]}</a>`:`<div class="fside ${c}">${n[i]}${t[i]}</div>`;return `<div class="fp">${fzone('Zone1','z1')}${fzone('Zone2','z2')}${sd('l',0)}${sd('r',1)}</div>`}
 /* ภาพรวมผังห้องแบบย่อ (ใช้ในหน้ารายการ Zone) — โซนปัจจุบันถูกไฮไลต์ */
 function hmini(z){FM=z;const h=fpHTML();FM='';return `<div class="pv mi" aria-label="ภาพรวมผังห้อง">${h}</div><p class="sub" style="text-align:center;margin:-2px 0 4px">ภาพรวมผังห้อง · โซนที่เลือกถูกไฮไลต์ · แตะโซนเพื่อสลับ</p>`}
@@ -705,9 +740,17 @@ function planInit(p,rs){
  let vw,vh,fit,s,x=0,y=0,mv=0,g=null;const pt=new Map();
  const sz=()=>{vw=v.clientWidth;v.style.height=(mi?Math.ceil(H*vw/W):Math.round(Math.min(Math.max(innerHeight*.74,380),900)))+'px';vh=v.clientHeight;fit=Math.min(vw/W,vh/H)};
  let mm=()=>{};
- const ap=an=>{s=Math.max(fit,Math.min(3.2,s));const w=W*s,h=H*s;x=w<=vw?(vw-w)/2:Math.min(0,Math.max(vw-w,x));y=h<=vh?(vh-h)/2:Math.min(0,Math.max(vh-h,y));v.classList.toggle('an',!!an);fp.style.transform=`translate(${x}px,${y}px) scale(${s})`;if(!mi){PL={s,x,y};mm()}};
+ const ap=an=>{s=Math.max(fit,Math.min(3.2,s));const w=W*s,h=H*s;x=w<=vw?(vw-w)/2:Math.min(0,Math.max(vw-w,x));y=h<=vh?(vh-h)/2:Math.min(0,Math.max(vh-h,y));v.classList.toggle('an',!!an);if(CSS.supports('zoom','2')){
+   fp.style.zoom=s;fp.style.left=(x/s)+'px';fp.style.top=(y/s)+'px';
+ }else{fp.style.transform=`translate(${x}px,${y}px) scale(${s})`;}if(!mi){PL={s,x,y};mm()}};
  sz();s=fit;ap();
- const me={rz:()=>{if(v.clientWidth!=vw){sz();ap()}}};PLV=me;
+ const me={rz:()=>{if(v.clientWidth!=vw||v.clientHeight!=vh){sz();ap()}}};PLV=me;
+ const full=document.createElement('button');full.className='map-full';full.textContent='เต็มจอ';v.appendChild(full);
+ const syncFull=()=>{const expanded=document.fullscreenElement===v||v.classList.contains('map-open');full.textContent=expanded?'ย่อผัง':'เต็มจอ';full.setAttribute('aria-pressed',String(expanded));sz();s=fit;ap()};
+ v.onfullscreenchange=syncFull;
+ full.onclick=async()=>{if(document.fullscreenElement===v){await document.exitFullscreen();return}
+   if(v.classList.contains('map-open')){v.classList.remove('map-open');syncFull();return}
+   try{await v.requestFullscreen()}catch(_){v.classList.add('map-open');syncFull()}};
  if(mi)return;
  const pm=document.createElement('div');pm.className='pm';pm.style.cssText=`width:84px;height:${Math.round(84*H/W)}px`;
  pm.innerHTML=[...fp.children].map(c=>`<b style="left:${c.offsetLeft/W*100}%;top:${c.offsetTop/H*100}%;width:${c.offsetWidth/W*100}%;height:${c.offsetHeight/H*100}%"></b>`).join('')+'<i></i>';v.appendChild(pm);
@@ -719,7 +762,7 @@ function planInit(p,rs){
  pm.onpointerdown=e=>{e.stopPropagation();const r=pm.getBoundingClientRect();x=vw/2-(e.clientX-r.left)/r.width*W*s;y=vh/2-(e.clientY-r.top)/r.height*H*s;ap(1)};
  const zs=$('.pzs');if(zs)zs.onclick=e=>{const k=e.target.dataset.z;if(!k)return;if(k=='all'){s=fit;ap(1)}else fo(fp.querySelector(FK[k]),1)};
  const pc=()=>{const[a,b]=[...pt.values()],r=v.getBoundingClientRect();return{d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,cx:(a[0]+b[0])/2-r.left,cy:(a[1]+b[1])/2-r.top}};
- v.addEventListener('pointerdown',e=>{if(e.target.closest('.pz,.pm'))return;pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size==2){mv=1;g=pc()}else mv=0});
+ v.addEventListener('pointerdown',e=>{if(e.target.closest('.pz,.pm,.map-full'))return;pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size==2){mv=1;g=pc()}else mv=0});
  v.addEventListener('pointermove',e=>{const o=pt.get(e.pointerId);if(!o)return;
   if(pt.size>=2){pt.set(e.pointerId,[e.clientX,e.clientY]);const n=pc();mv=1;if(g){x+=n.cx-g.cx;y+=n.cy-g.cy;za(n.cx,n.cy,s*n.d/g.d)}g=n;return}
   const dx=e.clientX-o[0],dy=e.clientY-o[1];if(!mv){if(Math.hypot(dx,dy)<6)return;mv=1;v.classList.add('dg');try{v.setPointerCapture(e.pointerId)}catch(_){}}
@@ -727,21 +770,23 @@ function planInit(p,rs){
  const up=e=>{pt.delete(e.pointerId);g=null;if(!pt.size){v.classList.remove('dg');setTimeout(()=>mv=0,60)}};
  v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
  /* แตะตอนภาพยังเล็ก = ซูมเข้าตรงจุดที่แตะก่อน (กันกดพลาด); ซูมใกล้แล้วค่อยเปิด Rack */
- v.addEventListener('click',e=>{if(e.target.closest('.pz,.pm'))return;if(mv){e.preventDefault();e.stopPropagation();return}
+ v.addEventListener('click',e=>{if(e.target.closest('.pz,.pm,.map-full'))return;if(mv){e.preventDefault();e.stopPropagation();return}
   if(s<.75){e.preventDefault();e.stopPropagation();const r=v.getBoundingClientRect();za(e.clientX-r.left,e.clientY-r.top,Math.max(1.3,s*2.4),1)}},true);
  v.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const r=v.getBoundingClientRect();za(e.clientX-r.left,e.clientY-r.top,s*Math.exp(-e.deltaY*.0025))},{passive:false});
  if(rs&&PL){s=PL.s;x=PL.x;y=PL.y;ap()}
  else{const k=v.dataset.f;if(k)setTimeout(()=>{if(PLV===me)fo(fp.querySelector(FK[k]),1)},200)}
 }
+addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('.map-open .map-full')?.click()});
 addEventListener('resize',()=>PLV&&PLV.rz());
 V.hall=function(z){
  const lst=/^L:/.test(z||''),zz=lst?z.slice(2):z;
  if(lst)return V.hall0(ZN.includes(zz)?zz:'Zone1');
  const use=R.filter(r=>r.st=='use');
  return `<a class="back" href="#dash">‹ Dashboard</a>${hseg('plan')}
+ <details class="layout-summary"><summary>สรุปห้องและคำอธิบายสี</summary>
  <div class="kpi"><div><b>${use.length}</b><span class="sub">Rack ใช้งาน</span></div><div class="ty"><b>${R.reduce((a,r)=>a+r.d,0)}</b><span class="sub">เครื่อง Dual</span></div><div class="tr"><b>${R.reduce((a,r)=>a+r.s,0)}</b><span class="sub">เครื่อง Single</span></div></div>
  <div class="leg"><span><i style="background:var(--gr)"></i>Dual ล้วน</span><span><i style="background:var(--yl)"></i>Dual+Single</span><span><i style="background:var(--rd)"></i>Single ล้วน</span><span><i style="background:var(--emp)"></i>ว่าง</span><span><i style="background:repeating-linear-gradient(135deg,var(--emp) 0 3px,transparent 3px 6px)"></i>กั้นกรง</span><span><i style="border:2px dashed var(--dual)"></i>วางเครื่องไม่ ON</span></div>
- <div class="seg pzs"><a data-z="all">ทั้งห้อง</a><a data-z="z1">Zone1</a><a data-z="z2">Zone2</a><a data-z="nl">Net/Tele 1</a><a data-z="nr">Net/Tele 2</a></div>
+ </details><div class="seg pzs"><a data-z="all">ทั้งห้อง</a><a data-z="z1">Zone1</a><a data-z="z2">Zone2</a><a data-z="nl">Net/Tele 1</a><a data-z="nr">Net/Tele 2</a></div>
  <div class="pv" data-f="${{Zone1:'z1',Zone2:'z2','Network-Telecom':'nl'}[z]||''}">${fpHTML()}</div>
  <p class="sub" style="text-align:center">บีบนิ้ว / ปุ่ม + − / Ctrl+ล้อเมาส์ เพื่อซูม · ลากเพื่อเลื่อน · แตะ Rack เพื่อดูรายละเอียด (ถ้าภาพยังเล็กจะซูมเข้าให้ก่อน) · หัวคอลัมน์ = Row · Zone1 ท้ายแถว (ขอบบน) คือ Rack 19</p>`};
 const snTxt=v=>v&&v[12]?String(v[12]):'';
@@ -792,7 +837,25 @@ let lastH=null,P=null,SP={},curY=0,fwd=0;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 addEventListener('scroll',()=>{curY=scrollY},{passive:true});
 document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('a[href^="#"]');if(l&&!e.defaultPrevented)fwd=1});
-function clr(){$('#q').value=''}
+function setRackSearch(open){
+ const input=$('#q'),button=$('#search-toggle');
+ input.hidden=!open;
+ if(button)button.setAttribute('aria-expanded',String(open));
+ if(open)input.focus();
+}
+function clr(){$('#q').value='';setRackSearch(false)}
+function closeRackSearch(){
+ const hadQuery=Boolean($('#q').value);
+ clr();if(hadQuery)render();
+ $('#search-toggle')?.focus();
+}
+document.addEventListener('click',e=>{
+ if(!e.target.closest('#search-toggle'))return;
+ if($('#q').hidden)setRackSearch(true);else closeRackSearch();
+});
+$('#q').addEventListener('keydown',e=>{
+ if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeRackSearch()}
+});
 $('#q').oninput=()=>render();addEventListener('hashchange',()=>render());
 </script>
 <script src="rack-live.js"></script>
