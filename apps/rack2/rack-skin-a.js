@@ -273,6 +273,9 @@ st.textContent = `.ska-user,.ska-brand,.ska-av-pop,.nav-av,.ska-ctrl-row{display
   html.skin-a .ska-av-pop .nm{font-weight:600;font-size:14px;color:var(--ink);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   html.skin-a .ska-av-pop .rl{font-size:12px;color:var(--mut)}
   html.skin-a .ska-av-pop .tm{font-size:11.5px;color:var(--mut);padding:6px 8px;border-radius:10px;background:var(--card2);border:1px solid var(--line)}
+  html.skin-a .rx-dash,html.skin-a .rx-grp [data-x="multi"]{display:none!important}
+  html.skin-a .ska-av-pop .export-multiple{font:inherit;border:0;cursor:pointer}
+  html.skin-a .ska-av-pop .movement-link,html.skin-a .ska-av-pop .export-multiple{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 12px;border-radius:12px;background:var(--card2);color:var(--ink);font-weight:600;text-decoration:none}
   html.skin-a .ska-av-pop .acts{display:flex;gap:6px}
   html.skin-a .ska-av-pop .acts button{flex:1;min-height:36px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
   html.skin-a .ska-av-pop .acts .out{color:var(--rd)}
@@ -355,10 +358,24 @@ if (nav) nav.append(navAv);
 
 const pop = document.createElement('div');
 pop.className = 'ska-av-pop';
-pop.innerHTML = '<div class="who"><div class="av" aria-hidden="true"></div><div style="min-width:0"><div class="nm"></div><div class="rl"></div></div></div><div class="tm" hidden></div><div class="acts"><button type="button" class="ref">รีเฟรช</button><button type="button" class="out">ออกจากระบบ</button></div>';
+pop.innerHTML = '<div class="who"><div class="av" aria-hidden="true"></div><div style="min-width:0"><div class="nm"></div><div class="rl"></div></div></div><div class="tm" hidden></div><a class="movement-link" href="#log/movement">ประวัตินำเครื่องเข้า–ออก<span aria-hidden="true">›</span></a><button type="button" class="export-multiple">Export หลาย Rack<span aria-hidden="true">›</span></button><div class="acts"><button type="button" class="ref">รีเฟรช</button><button type="button" class="out">ออกจากระบบ</button></div>';
 document.body.append(pop);
 const $p = s => pop.querySelector(s), pav = $p('.av');
 const closePop = () => { pop.classList.remove('open'); navAv.classList.remove('open'); navAv.setAttribute('aria-expanded', 'false'); };
+$p('.export-multiple').onclick = () => {
+  closePop();
+  navAv.focus();
+  const rack = document.querySelector('#rk-act .rx-grp') && location.hash.startsWith('#rack/')
+    ? decodeURIComponent(location.hash.slice(6)) : undefined;
+  window.RackExport.pick(rack);
+};
+$p('.movement-link').onclick = () => {
+  const hadQuery = Boolean(document.querySelector('#q').value);
+  clr();
+  closePop();
+  navAv.focus();
+  if (hadQuery && location.hash === '#log/movement') render();
+};
 navAv.onclick = e => {
   e.stopPropagation();
   const open = !pop.classList.contains('open');
