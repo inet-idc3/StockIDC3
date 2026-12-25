@@ -430,8 +430,9 @@ st.textContent = `@media(min-width:1100px){
 html.skin-a body{padding-left:268px}
 ${H}{top:10px;bottom:10px;left:10px;width:248px;gap:6px;padding:12px!important;border:1px solid var(--line);border-radius:22px;background:var(--cardsolid);box-shadow:0 14px 34px -18px var(--sh)}
 ${H}>*{flex:none;order:5}
-/* ซ่อนปุ่ม Back ซ้ำบนจอคอมเมื่อฝังอยู่ใน Portal (ใช้ปุ่มกลับของ Portal แทน) */
-${H} #pt-back{display:none!important}
+/* ทางกลับ Portal ในแถบด้านซ้าย */
+${H} #pt-back,${H} .portal-home{display:flex!important;align-items:center;justify-content:flex-start;order:0;gap:8px;width:100%;height:38px;padding:0 12px;border-radius:10px;background:var(--card2);color:var(--ink);font-family:inherit;font-size:14px;font-weight:600}
+${H} #pt-back .portal-caption{display:inline}
 ${H} #hd-back{order:0;width:100%;height:32px;font-size:13px;border:1px solid var(--line);border-radius:10px;justify-content:center}
 ${H} #pt-ph{display:none!important}
 /* โลโก้บริษัทด้านบนซ้ายสไตล์ KINORA */

@@ -563,16 +563,17 @@ async function histSheet(q) {
     wireUndo(box, logs);
   } catch (e) { const box = s.querySelector('#hl'); if (box && !e.quiet) box.innerHTML = '<p class="empty">' + esc(e.message) + '</p>'; }
 }
-async function mountLog() {
+async function mountLog(mode) {
   const box = $('#lgx'); if (!box) return;
   try {
-    const logs = await fetchLogs({ limit: 80 });
-    const b = $('#lgx'); if (!b) return;
+    const recent = await fetchLogs({ limit: 80 });
+    const logs = mode === 'movement' ? recent.filter(l => l.action === 'device_in' || l.action === 'device_out') : recent;
+    const b = $('#lgx'); if (b !== box) return;
     b.innerHTML = logs.length ? logs.map(l => logRow(l, true)).join('') : '<p class="empty">ยังไม่มีรายการ</p>';
     wireUndo(b, logs);
-  } catch (e) { const b = $('#lgx'); if (b && !e.quiet) b.innerHTML = '<p class="empty">' + esc(e.message) + '</p>'; }
+  } catch (e) { const b = $('#lgx'); if (b === box && !e.quiet) b.innerHTML = '<p class="empty">' + esc(e.message) + '</p>'; }
 }
-V.log = () => '<a class="back" href="#dash">‹ กลับ</a><h2>ความเคลื่อนไหวล่าสุด</h2><div id="lgx"><p class="empty">กำลังโหลด…</p></div>';
+V.log = mode => '<a class="back" href="#dash">‹ กลับ</a><h2>' + (mode === 'movement' ? 'ประวัตินำเครื่องเข้า–ออก' : 'ความเคลื่อนไหวล่าสุด') + '</h2>' + (mode === 'movement' ? '<p class="sub">แสดงรายการเข้า–ออกจาก 80 กิจกรรมล่าสุด</p>' : '') + '<div id="lgx"><p class="empty">กำลังโหลด…</p></div>';
 
 // ───────────── จัดการหลายเครื่องพร้อมกัน (แก้ Source / ชนิดไฟ + นำออก) ─────────────
 const upsSet = v => new Set(isP(v[3]) && v[4] ? String(v[4]).split(',').filter(Boolean) : []);
@@ -1234,7 +1235,7 @@ window.after = function (a, p) {
   after0(a, p);
   if (a === 'rack' && byId[p]) mountRack(byId[p]);
   else if (a === 'st') mountOffList();
-  else if (a === 'log') mountLog();
+  else if (a === 'log') mountLog(p);
 };
 
 // ───────────── boot ─────────────

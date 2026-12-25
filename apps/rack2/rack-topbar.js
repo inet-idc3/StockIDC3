@@ -2,7 +2,14 @@
  * ใช้คู่กับ FaceRack.jsx ที่ซ่อนแถบบนของ Portal และรับข้อความ rack-back / rack-ai */
 (() => {
 'use strict';
-if (window.self === window.top) return;
+if (window.self === window.top) {
+  const link = document.createElement('a');
+  link.className = 'portal-home';
+  link.href = window.RACK_CONFIG?.PORTAL_URL || '../../';
+  link.textContent = '‹ กลับ Portal';
+  document.querySelector('header').prepend(link);
+  return;
+}
 const hd = document.querySelector('header');
 const ph = /\/rack2\//.test(location.pathname) ? 'P2' : 'P1';
 const send = type => window.parent.postMessage({ type }, location.origin);
@@ -11,7 +18,7 @@ function add(tag, id, html, label, type) {
   if (type) { e.type = 'button'; e.setAttribute('aria-label', label); e.onclick = () => send(type); }
   hd.appendChild(e);
 }
-add('button', 'pt-back', '‹', 'กลับ', 'rack-back');
+add('button', 'pt-back',  '<span aria-hidden="true">‹</span><span class="portal-caption">กลับ Portal</span>', 'กลับ Portal', 'rack-back' );
 add('span', 'pt-ph', ph);
 add('button', 'pt-ai', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8zM18 14l.9 2.6 2.6.9-2.6.9L18 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg><span>AI ช่วย</span>', 'AI ผู้ช่วย Rack', 'rack-ai');
 const css = document.createElement('style');
