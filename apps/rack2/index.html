@@ -104,7 +104,8 @@ a.cb:active,a.rc:active,a.rb:active,.ug a:active{transform:scale(.965)}
 .pv{position:relative;overflow:hidden;height:520px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(150deg,var(--card),var(--card2));touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .pv.dg{cursor:grabbing}
 .pv .fp{position:absolute;left:0;top:0;width:1180px;display:grid;grid-template-columns:96px minmax(0,1fr) 96px;grid-template-rows:auto auto;gap:14px 10px;align-items:start;transform-origin:0 0}
-.pv.an .fp{transition:transform .5s cubic-bezier(.2,.85,.25,1)}
+.pv .fpw{position:absolute;left:0;top:0;transform-origin:0 0}
+.pv.an .fpw{transition:transform .5s cubic-bezier(.2,.85,.25,1)}
 main:has(.pv:not(.mi)){max-width:1240px}
 .pzs a{cursor:pointer}
 .pz{position:absolute;right:8px;top:8px;z-index:5;display:flex;flex-direction:column;gap:6px}
@@ -868,10 +869,16 @@ function planInit(p,rs){
  let vw,vh,fit,s,x=0,y=0,mv=0,g=null;const pt=new Map();
  const sz=()=>{vw=v.clientWidth;v.style.height=(mi?Math.ceil(H*vw/W):Math.round(Math.min(Math.max(innerHeight*.74,380),900)))+'px';vh=v.clientHeight;fit=Math.min(vw/W,vh/H)};
  let mm=()=>{};
- const ap=an=>{s=Math.max(fit,Math.min(3.2,s));const w=W*s,h=H*s;x=w<=vw?(vw-w)/2:Math.min(0,Math.max(vw-w,x));y=h<=vh?(vh-h)/2:Math.min(0,Math.max(vh-h,y));v.classList.toggle('an',!!an);if(s>=1&&CSS.supports('zoom','2')){
-   fp.style.transform='';
-   fp.style.zoom=s;fp.style.left=(x/s)+'px';fp.style.top=(y/s)+'px';
- }else{fp.style.zoom=fp.style.left=fp.style.top='';fp.style.transform=`translate(${x}px,${y}px) scale(${s})`;}if(!mi){PL={s,x,y};mm()}};
+ // ระหว่างซูม/ลาก ขยับชั้น .fpw ด้วย transform (ลื่น) · หยุดนิ่งแล้วค่อยวาดใหม่ด้วย zoom (คม)
+ const wr=document.createElement('div');wr.className='fpw';fp.before(wr);wr.appendChild(fp);
+ let z=1,raf=0,idle=0;
+ const draw=()=>{raf=0;wr.style.transform=`translate(${x}px,${y}px) scale(${s/z})`;if(!mi)mm()};
+ const sharp=()=>{if(pt.size){idle=setTimeout(sharp,180);return}
+   const nz=s>1&&CSS.supports('zoom','2')?s:1;if(nz!==z){z=nz;fp.style.zoom=z>1?z:''}
+   v.classList.remove('an');wr.style.willChange='';draw()};
+ const ap=an=>{s=Math.max(fit,Math.min(3.2,s));const w=W*s,h=H*s;x=w<=vw?(vw-w)/2:Math.min(0,Math.max(vw-w,x));y=h<=vh?(vh-h)/2:Math.min(0,Math.max(vh-h,y));v.classList.toggle('an',!!an);
+   wr.style.willChange='transform';if(!raf)raf=requestAnimationFrame(draw);if(!mi)PL={s,x,y};
+   clearTimeout(idle);idle=setTimeout(sharp,an?540:180)};
  sz();s=fit;ap();
  const me={rz:()=>{if(v.clientWidth!=vw||v.clientHeight!=vh){sz();ap()}}};PLV=me;
  const full=document.createElement('button');full.className='map-full';full.textContent='เต็มจอ';v.appendChild(full);
@@ -956,7 +963,7 @@ function render0(){
  if(ti>=0)nv.style.setProperty('--k',ti);nv.querySelector('.ind').style.opacity=ti>=0?1:0;
  if(q.length>=2){const cs=Object.keys(C).filter(n=>n.toLowerCase().includes(q)).slice(0,8),rs=R.filter(r=>r.name.toLowerCase().includes(q)||r.id.toLowerCase().includes(q)||(r.lb||'').toLowerCase().includes(q)).slice(0,10),ds=[];
   R.forEach(r=>r.dv.forEach(v=>{if(ds.length<25&&(v[2].toLowerCase().includes(q)||String(v[12]||'').toLowerCase().includes(q)||v.bays?.slots.some(s=>s && s[1].toLowerCase().includes(q))))ds.push([r,v])}));
-  M.className='';M.innerHTML=`<h2>ลูกค้า</h2>${cs.length?`<div class="lg">${cs.map(n=>`<a href="#c/${enc(n)}" onclick="clr()"><b>${esc(n)}</b><span class="sub">${C[n].length} Rack</span></a>`).join('')}</div>`:'<p class="sub">ไม่พบ</p>'}<h2>Rack</h2>${cards(rs).replace(/<a class="rc/g,'<a onclick="clr()" class="rc')}${window.PowerMap&&PowerMap.searchBlock?PowerMap.searchBlock(rs,q):''}<h2>เครื่อง</h2>${ds.map(([r,v])=>`<a class="dr" style="display:block" href="#rack/${enc(r.id)}" onclick="clr()"><b>${esc(v[2])}</b>${v[12]?`<small>S/N: ${esc(v[12])}</small>`:''}<small>${esc(r.name)} / ${esc(r.c)} / ${esc(v[3])}</small></a>`).join('')||'<p class="sub">ไม่พบ</p>'}`;syncHeaderBack();return}
+  M.className='';M.innerHTML=`<h2>ลูกค้า</h2>${cs.length?`<div class="lg">${cs.map(n=>`<a href="#c/${enc(n)}" onclick="clr()"><b>${esc(n)}</b><span class="sub">${C[n].length} Rack</span></a>`).join('')}</div>`:'<p class="sub">ไม่พบ</p>'}<h2>Rack</h2>${cards(rs).replace(/<a class="rc/g,'<a onclick="clr()" class="rc')}${window.PowerMap&&PowerMap.searchBlock?PowerMap.searchBlock(rs,q):''}<h2>เครื่อง</h2>${ds.map(([r,v])=>`<a class="dr" style="display:block" href="#rack/${enc(r.id)}" data-di="${r.dv.indexOf(v)}" onclick="clr()"><b>${esc(v[2])}</b>${v[12]?`<small>S/N: ${esc(v[12])}</small>`:''}<small>${esc(r.name)} / ${esc(r.c)} / ${esc(v[3])}</small></a>`).join('')||'<p class="sub">ไม่พบ</p>'}`;syncHeaderBack();return}
  const nh=h!==lastH;if(nh&&lastH!=null)SP[lastH]=curY;const ry=nh?(fwd?0:(SP[h]||0)):scrollY;fwd=0;M.innerHTML=(V[a]||V.dash)(p);after(a,p);if(a=='hall')planInit(p,!nh||/^rack\//.test(lastH||''));window.scrollTo(0,ry);curY=ry;
  if(nh){const c=!P?'pg-u':dp>P.dp?'pg-r':dp<P.dp?'pg-l':dp==0&&ti!=P.ti?(ti>P.ti?'pg-r':'pg-l'):'pg-u';M.className='';void M.offsetWidth;M.className=c+' pg-go';
   M.querySelectorAll('.cb,.rc,.rb,.dr,.lg,.box,.kpi>div,.ug a,.el,.rowh,.tiles,.gh').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,12)))}
@@ -1023,5 +1030,6 @@ $('#q').oninput=()=>render();addEventListener('hashchange',()=>render());
 <script src="rack-export.js"></script>
 <script src="rack-topbar.js"></script>
 <script src="rack-skin-a.js"></script>
+<script src="rack-find.js"></script>
 </body>
 </html>
