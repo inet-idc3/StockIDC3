@@ -38,14 +38,14 @@ function label(slot) {
 function face(v) {
   const data=v.bays;
   if (!data?.slots.length) return '';
-  const cells=data.slots.map((slot,i)=>'<span class="bay-cell" title="'+esc(label(slot))+'"><b>'+ (i+1) +'</b> '+esc(label(slot))+'</span>');
+  const cells=data.slots.map((slot,i)=>'<span class="bay-cell'+(slot?'':' empty')+'" title="'+esc(label(slot))+'"><b>'+ (i+1) +'</b> '+esc(label(slot))+'</span>');
   if (cells.length%2) cells.push('<span aria-hidden="true"></span>');
   if (data.power) cells.push('<span class="bay-power">Main Power</span>','<span class="bay-power">Main Power</span>');
   const footer=[v[2],v[12] && 'S/N: '+v[12],Number(v[6])>0 && v[6]+' kg'].filter(Boolean).join(' · ');
   const rows=Math.ceil(data.slots.length/2)+1+Number(data.power);
   const compact=(Number(v[0])-Number(v[1])+1)*20 < rows*9;
   if (compact) {
-    const markers=data.slots.map((slot,i)=>'<span class="bay-marker" title="'+esc(label(slot))+'">'+(i+1)+'</span>');
+    const markers=data.slots.map((slot,i)=>'<span class="bay-marker'+(slot?'':' empty')+'" title="'+esc(label(slot))+'">'+(i+1)+'</span>');
     return '<span class="bay-face compact" aria-label="'+esc(footer)+'"><b>'+esc(v[2])+'</b>'+markers.join('')+'</span>';
   }
   return '<span class="bay-face">'+cells.join('')+'<span class="bay-base">'+esc(footer)+'</span></span>';
