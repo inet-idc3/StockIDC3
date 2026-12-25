@@ -376,13 +376,84 @@ function devForm(r, v, pre) {
   setTimeout(() => g(E ? 'f_name' : 'f_name').focus(), 60);
 }
 
+// ───────────── ย้ายเครื่องข้าม Phase (นำเข้าปลายทางก่อน แล้วจึงนำออกจากต้นทาง) ─────────────
+async function phaseMoveForm(r, v) {
+  const url = CFG.OTHER_GAS_URL, label = CFG.OTHER_PHASE;
+  if (!url) return toast('ยังไม่ได้ตั้งค่า OTHER_GAS_URL ใน config.js', true);
+  let j;
+  try { j = await post(url, { action: 'get_data', token: TOKEN }); } catch (e) { return toast(label + ': ' + e.message, true); }
+  if (!j.ok) return toast(label + ': ' + (j.reason || 'โหลดข้อมูลไม่สำเร็จ'), true);
+  if (j.me.role !== 'admin' && j.me.role !== 'editor') return toast('ไม่มีสิทธิ์แก้ไขใน ' + label, true);
+  const h = v[0] - v[1] + 1;
+  const s = sheetOpen('<h3>ย้ายไป ' + esc(label) + '</h3><p class="sub">' + esc(v[2]) + ' (' + h + 'U) จาก ' + esc(r.id) + '<br>ปลายทางจะเป็นสถานะ “' + esc(CFG.OTHER_OFF) + '” และต้องกำหนด UPS / RPP ใหม่</p>' +
+    '<div class="fl"><label for="m_rack">Rack ปลายทาง</label><select id="m_rack">' + j.data.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name + ' · ' + x.id) + '</option>').join('') + '</select></div>' +
+    '<div class="fl"><label for="m_top">U บน</label><input id="m_top" type="number" min="' + h + '" max="42" value="' + v[0] + '"></div>' +
+    '<p class="er" id="f_err" role="alert"></p><div class="fb"><button type="button" class="bt" id="f_x">ยกเลิก</button><button type="button" class="bt p" id="f_ok">ย้าย</button></div>');
+  const g = id => s.querySelector('#' + id);
+  g('f_x').onclick = () => sheetClose();
+  g('f_ok').onclick = ev => run(ev.currentTarget, async () => {
+    const er = m => { throw new Err(m); };
+    const id = g('m_rack').value, t = Number(g('m_top').value), b = t - h + 1;
+    if (!Number.isInteger(t) || b < 1 || t > 42) er('U บนต้องอยู่ระหว่าง ' + h + '-42');
+    const fresh = await post(url, { action: 'get_data', token: TOKEN });
+    if (!fresh.ok) er(fresh.reason || 'โหลดปลายทางไม่สำเร็จ');
+    const rk = fresh.data.find(x => x.id === id);
+    if (!rk) er('ไม่พบ Rack ปลายทาง');
+    const o = rk.dv.find(x => x[1] <= t && x[0] >= b && !(window.RackSlots && RackSlots.sibling(v[2], x[2])));
+    if (o) er('ซ้อนกับ "' + o[2] + '" (' + uTxt(o[0], o[1]) + ') กรุณาเลือกตำแหน่งอื่น');
+    if (!(await load())) er('โหลดข้อมูลต้นทางไม่สำเร็จ');
+    const now = byId[r.id] && byId[r.id].dv.find(x => x[7] === v[7]);
+    if (!now || now[8] !== v[8]) er('ข้อมูลเครื่องนี้เปลี่ยนไปแล้ว กรุณาเปิดรายการใหม่');
+    const body = { action: 'device_in', token: TOKEN, rack_id: id, name: v[2], sn: v.bayRecord || v[12] || '', val: Number(v[6]) || 0, power: CFG.OTHER_OFF, ups: '', rpp: '', u_top: t, u_bottom: b, note: 'ย้ายจาก Phase อื่น ' + r.id };
+    let res = await post(url, body);
+    if (!res.ok && res.code === 'SN_DUPLICATE') {
+      er('S/N นี้มีอยู่แล้วใน ' + label + ' กรุณาตรวจสอบก่อนย้าย');
+    }
+    if (!res.ok) er(label + ': ' + (res.reason || 'นำเข้าไม่สำเร็จ'));
+    try { await write({ action: 'device_out', dev_id: v[7], rev: v[8], note: 'ย้ายไป ' + label + ' ' + id }); }
+    catch (e) { er('นำเข้า ' + label + ' แล้ว แต่ยังนำออกจากต้นทางไม่สำเร็จ (' + e.message + ') กรุณานำออกเอง ห้ามกดย้ายซ้ำ'); }
+    sheetClose(true); toast('ย้ายไป ' + label + ' ' + id + ' แล้ว'); await afterWrite();
+  });
+}
+
+// ───────────── ย้ายเครื่องไป Rack อื่น ─────────────
+function rackMoveForm(r, v) {
+  const h = v[0] - v[1] + 1;
+  const list = Object.values(byId).filter(x => x.id !== r.id);
+  const s = sheetOpen('<h3>ย้ายไป Rack อื่น</h3><p class="sub">' + esc(v[2]) + ' (' + h + 'U) จาก ' + esc(r.id) + '</p>' +
+    '<div class="fl"><label for="m_rack">Rack ปลายทาง</label><select id="m_rack">' + list.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name + ' · ' + x.id) + '</option>').join('') + '</select></div>' +
+    '<div class="fl"><label for="m_top">U บน</label><input id="m_top" type="number" inputmode="numeric" min="' + h + '" max="42" value="' + v[0] + '"></div>' +
+    '<div class="sub" id="m_free" style="margin-top:8px"></div>' +
+    '<div class="fl"><label for="m_note">หมายเหตุ (บันทึกในประวัติ)</label><input id="m_note" maxlength="200"></div>' +
+    '<p class="er" id="f_err" role="alert"></p><div class="fb"><button type="button" class="bt" id="f_x">ยกเลิก</button><button type="button" class="bt p" id="f_ok">ย้าย</button></div>');
+  const g = id => s.querySelector('#' + id);
+  const free = () => {
+    const f = freeRanges(g('m_rack').value, v[7]).filter(x => x[1] - x[0] + 1 >= h);
+    g('m_free').textContent = f.length ? 'ช่วงว่างที่ใส่ได้: ' + f.map(x => uTxt(x[1], x[0])).join(', ') : 'Rack นี้ไม่มีช่วงว่างพอ';
+    return f;
+  };
+  const pick = () => { const f = free(); if (f.length && !f.some(x => v[1] >= x[0] && v[0] <= x[1])) g('m_top').value = f[0][1]; else g('m_top').value = v[0]; };
+  g('m_rack').onchange = pick; pick();
+  g('f_x').onclick = () => sheetClose();
+  g('f_ok').onclick = ev => run(ev.currentTarget, async () => {
+    const id = g('m_rack').value, t = Number(g('m_top').value), b = t - h + 1;
+    if (!byId[id]) throw new Err('กรุณาเลือก Rack ปลายทาง');
+    if (!Number.isInteger(t) || b < 1 || t > 42) throw new Err('U บนต้องอยู่ระหว่าง ' + h + '-42');
+    const fields = {}; if (t !== v[0]) fields.u_top = t; if (b !== v[1]) fields.u_bottom = b;
+    await write({ action: 'device_edit', dev_id: v[7], rev: v[8], to_rack_id: id, fields, note: g('m_note').value.trim() });
+    sheetClose(true); toast('ย้ายเครื่องไป ' + id + ' แล้ว'); await afterWrite();
+  });
+}
+
 // ───────────── จัดการเครื่อง (เลือกแก้ไข/ย้าย/นำออก) ─────────────
 function manage(r, v) {
   const s = sheetOpen('<h3>' + esc(v[2]) + '</h3>' + (v[12] ? '<p class="sub"><b>S/N:</b> ' + esc(v[12]) + '</p>' : '') + (Number(v[6]) > 0 ? '<p class="sub"><b>น้ำหนัก:</b> ' + esc(Number(v[6]).toLocaleString('th-TH', { maximumFractionDigits: 2 })) + ' kg</p>' : '') + '<p class="sub">' + esc(r.name) + ' / ' + esc(devSub(v)) + (v[5] ? ' / RPP ' + esc(v[5]) : '') + '</p>' +
-    '<div class="mg">' + (CAN && isP(v[3]) ? '<button class="bt d" data-k="off">OFF เครื่องนี้ (เปลี่ยนเป็น วางเครื่องไม่ ON)</button>' : CAN && v[3] === 'วางเครื่องไม่ ON' ? '<button class="bt p" data-k="on">ON เครื่องนี้</button>' : '') + '<button class="bt p" data-k="edit">แก้ไข / ย้าย Rack</button><button class="bt d" data-k="out">นำออกจาก Rack</button><button class="bt" data-k="hist">ประวัติเครื่องนี้</button><button class="bt" data-k="x">ปิด</button></div>');
+    '<div class="mg">' + (CAN && isP(v[3]) ? '<button class="bt d" data-k="off">OFF เครื่องนี้ (เปลี่ยนเป็น วางเครื่องไม่ ON)</button>' : CAN && v[3] === 'วางเครื่องไม่ ON' ? '<button class="bt p" data-k="on">ON เครื่องนี้</button>' : '') + '<button class="bt p" data-k="edit">แก้ไข</button>' + (CAN ? '<button class="bt p" data-k="move">ย้ายไป Rack อื่น</button>' : '') + '' + (CAN ? '<button class="bt" data-k="phase">ย้ายไป ' + esc(CFG.OTHER_PHASE || 'Phase อื่น') + '</button>' : '') + '<button class="bt d" data-k="out">นำออกจาก Rack</button><button class="bt" data-k="hist">ประวัติเครื่องนี้</button><button class="bt" data-k="x">ปิด</button></div>');
   s.onclick = e => {
     const k = e.target.closest('[data-k]'); if (!k) return;
     if (k.dataset.k === 'edit') devForm(r, v);
+    else if (k.dataset.k === 'move') rackMoveForm(r, v);
+    else if (k.dataset.k === 'phase') phaseMoveForm(r, v);
     else if (k.dataset.k === 'on') devOnForm(r, v);
     else if (k.dataset.k === 'off') devOffForm(r, v);
     else if (k.dataset.k === 'out') bulkForm(r, v[7]);

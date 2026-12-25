@@ -5,22 +5,14 @@
 .bay-editor input,.bay-editor select{font:inherit;color:var(--ink);background:var(--cardsolid);border:1px solid var(--line);border-radius:6px;padding:6px;min-width:0}
 .bay-inputs>div{display:grid;grid-template-columns:48px minmax(76px,.9fr) minmax(64px,1.45fr) minmax(42px,.55fr);align-items:center;gap:4px;margin:5px 0;font-size:12px}
 .ub .dv.bay-device,.r3-dv .r3-fr.bay-device{padding:0;overflow:hidden}
-/* สีหน้า Slot ดึงจากธีมแอป · --bc = สีตามสถานะไฟของเครื่อง */
-.bay-face{--bc:var(--mut,#64748b);--bbg:var(--cardsolid,#fff);--bink:var(--ink,#0f172a);--bmut:var(--mut,#64748b);--bline:color-mix(in srgb,var(--bc) 34%,transparent);position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);background:var(--bbg);color:var(--bink);box-shadow:inset 3px 0 0 var(--bc);font:500 9px/1.1 "IBM Plex Sans Thai",system-ui,sans-serif;text-shadow:none;text-align:center;pointer-events:none}
-.dv.Dual .bay-face{--bc:var(--gr,#17956a)}
-.dv.Single .bay-face{--bc:var(--rd,#d6434f)}
-.dv.off .bay-face{--bc:var(--dual,#0052cc)}
-.bay-face>span{align-content:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-right:1px solid var(--bline);border-bottom:1px solid var(--bline);padding-inline:2px}
-.bay-cell{background:color-mix(in srgb,var(--bc) 13%,var(--bbg))}
-.bay-cell.empty{background:var(--bbg);color:var(--bmut)}
-.bay-cell b{padding-right:2px;color:color-mix(in srgb,var(--bc) 70%,var(--bink))}
-.bay-power{background:color-mix(in srgb,var(--bc) 7%,var(--bbg));color:var(--bmut)}
-.bay-base{grid-column:span 2;background:color-mix(in srgb,var(--bc) 28%,var(--bbg));font-weight:700}
-/* 3D: ฉากเป็นพื้นเข้ม ใช้โทนน้ำเงินเข้มชุดเดียวกับเครื่องอื่นในตู้ */
-.r3-dv .bay-face{--bc:var(--ac,#64748b);--bbg:#172136;--bink:#e5ecf7;--bmut:#8fa0bd;--bline:color-mix(in srgb,var(--bc) 45%,transparent)}
-.r3-dv.off .bay-face{--bc:#4f8cff}
-.r3-dv.sel .bay-face{--bbg:#26365a}
+/* หน้า Slot โปร่งใส: ใช้พื้น/สีสถานะของตัวเครื่องเดิมทั้ง 2D และ 3D */
+.bay-face{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);font:500 9px/1.1 "IBM Plex Sans Thai",system-ui,sans-serif;text-align:center;pointer-events:none;--bl:color-mix(in srgb,currentColor 32%,transparent)}
+.bay-face>span{align-content:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-right:1px solid var(--bl);border-bottom:1px solid var(--bl);padding-inline:2px}
+.bay-cell{background:color-mix(in srgb,currentColor 9%,transparent)}
+.bay-cell.empty{background:none;opacity:.6}
+.bay-cell b{padding-right:2px}
+.bay-base{grid-column:span 2;font-weight:700;padding-inline:20px!important}
+.r3-fr.bay-device .r3-led{top:auto;bottom:4px}
 .bay-detail{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding:6px;font-size:12px;white-space:normal;text-align:left;max-height:35vh;overflow:auto}
 .bay-detail dd{margin:0;overflow-wrap:anywhere}
-.bay-face.compact{display:flex;align-items:stretch}.bay-face.compact>b{flex:1;min-width:0;align-content:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bay-face.compact .bay-marker{flex:0 1 1.5em;min-width:0;padding:0;background:color-mix(in srgb,var(--bc) 18%,var(--bbg))}
-.bay-face.compact .bay-marker.empty{background:var(--bbg);color:var(--bmut)}
+.bay-face.compact{display:flex;align-items:stretch}.bay-face.compact>b{flex:1;min-width:0;align-content:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bay-face.compact .bay-marker{flex:0 1 1.5em;min-width:0;padding:0}.bay-marker.empty{opacity:.6}

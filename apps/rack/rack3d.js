@@ -189,7 +189,7 @@ function deviceHTML(v, i, p) {
   const on = k === 'Single' || k === 'Dual';
   const led = on ? '<b class="r3-led" style="animation-delay:' + ((i * 370) % 1600) + 'ms"></b><b class="r3-led b" style="animation-delay:' + ((i * 210) % 550) + 'ms"></b>' : '<b class="r3-led"></b>';
   return '<div class="r3-dv ' + k + (dk ? ' ' + dk : '') + (p ? ' vt' : '') + '" data-i="' + i + '" style="transform:translate3d(' + xc + 'px,' + yc + 'px,' + zc + 'px)">' +
-    F('r3-fr' + (v.bays?.slots.length ? ' bay-device' : '') + (p ? ' vt' : ''), sw, h, 'translateZ(' + DD / 2 + 'px)', RackBays.face(v) || '<span class="r3-t' + (p ? ' r3v' : '') + '"><span class="r3n">' + E(v[2]) + '</span>' + (v[12] ? '<span class="r3s">S/N: ' + E(v[12]) + '</span>' : '') + '</span>' + led) +
+    F('r3-fr' + (v.bays?.slots.length ? ' bay-device' : '') + (p ? ' vt' : ''), sw, h, 'translateZ(' + DD / 2 + 'px)', (RackBays.face(v) || '<span class="r3-t' + (p ? ' r3v' : '') + '"><span class="r3n">' + E(v[2]) + '</span>' + (v[12] ? '<span class="r3s">S/N: ' + E(v[12]) + '</span>' : '') + '</span>') + led) +
     F('r3-sd', DD, h, 'rotateY(-90deg) translateZ(' + sw / 2 + 'px)') +
     F('r3-sd', DD, h, 'rotateY(90deg) translateZ(' + sw / 2 + 'px)') +
     F('r3-tp', sw, DD, 'rotateX(90deg) translateZ(' + h / 2 + 'px)') +
