@@ -308,6 +308,7 @@ function devForm(r, v, pre) {
     '<p class="er" id="f_err" role="alert"></p><div class="fb"><button type="button" class="bt" id="f_x">ยกเลิก</button><button type="button" class="bt p" id="f_ok">บันทึก</button></div>');
 
   const g = id => s.querySelector('#' + id);
+  const bays = RackBays.editor(g('f_sn'), v?.bays);
   const rid = () => E ? g('f_rack').value.trim() : r.id;
   const num = el => { const t = el.value.trim(); return t === '' ? NaN : Number(t); };
 
@@ -351,13 +352,13 @@ function devForm(r, v, pre) {
     const isP = pw === 'Single' || pw === 'Dual';
     const wtRaw = g('f_wt').value.trim(), wtN = Number(wtRaw);
     if (wtRaw !== '' && (!isFinite(wtN) || wtN < 0 || wtN > 2000)) er('น้ำหนักต้องเป็นตัวเลข 0-2000 kg (หรือเว้นว่าง)');
-    const cur = { name, sn: g('f_sn').value.replace(/\s+/g, ' ').trim(), val: wtRaw === '' ? 0 : Math.round(wtN * 100) / 100, power: pw, ups: isP ? UL.filter(u => ups.has(u)).join(',') : '', rpp: isP ? g('f_rpp').value.trim() : '', u_top: t, u_bottom: b };
+    const cur = { name, sn: bays.read(g('f_sn').value.replace(/\s+/g, ' ').trim()), val: wtRaw === '' ? 0 : Math.round(wtN * 100) / 100, power: pw, ups: isP ? UL.filter(u => ups.has(u)).join(',') : '', rpp: isP ? g('f_rpp').value.trim() : '', u_top: t, u_bottom: b };
     const note = g('f_note').value.trim();
     if (!E) {
       await write(Object.assign({ action: 'device_in', rack_id: id, note }, cur));
       sheetClose(true); toast('นำเครื่องเข้า ' + id + ' แล้ว'); await afterWrite(); await offerUse(id); return;
     }
-    const old = { name: v[2], sn: v[12] || '', val: Math.round((Number(v[6]) || 0) * 100) / 100, power: v[3], ups: v[4], rpp: v[5], u_top: v[0], u_bottom: v[1] };
+    const old = { name: v[2], sn: v.bayRecord || v[12] || '', val: Math.round((Number(v[6]) || 0) * 100) / 100, power: v[3], ups: v[4], rpp: v[5], u_top: v[0], u_bottom: v[1] };
     const fields = {}; Object.keys(cur).forEach(k => { if (String(cur[k]) !== String(old[k])) fields[k] = cur[k]; });
     const moved = id !== r.id;
     if (!moved && !Object.keys(fields).length) { sheetClose(); toast('ไม่มีการเปลี่ยนแปลง'); return; }
@@ -819,6 +820,7 @@ function addForm(r, pre) {
     '<div class="fl"><label for="f_note">หมายเหตุ (บันทึกในประวัติ)</label><input id="f_note" maxlength="200"></div>' +
     '<p class="er" id="f_err" role="alert"></p><div class="fb"><button type="button" class="bt" id="f_x">ยกเลิก</button><button type="button" class="bt p" id="m_ok">นำเข้า</button></div>');
   const g = id => s.querySelector('#' + id);
+  const bays = RackBays.editor(g('a_sn'));
   const int = (el, d) => { const t = String(el.value).trim(); return t === '' ? d : Number(t); };
 
   function plan() {
@@ -875,11 +877,14 @@ function addForm(r, pre) {
     if (sn && qty > 1) { er.textContent = 'S/N ใส่ได้เฉพาะเมื่อจำนวน = 1 (แต่ละเครื่อง S/N ไม่ซ้ำกัน) — นำเข้าก่อนแล้วกดแก้ไขทีละเครื่อง'; return false; }
     const wtRaw = g('a_wt').value.trim(), wt = wtRaw === '' ? '' : Number(wtRaw);
     if (wt !== '' && (!isFinite(wt) || wt < 0 || wt > 2000)) { er.textContent = 'น้ำหนักต้องเป็นตัวเลข 0-2000 kg (หรือเว้นว่าง)'; return false; }
-    const it = { name, sn, wt: wt === '' ? '' : Math.round(wt * 100) / 100, size, qty, num: g('a_num').checked, top, dir, pw, ups: UL.filter(u => ups.has(u)), rpp: g('a_rpp').value.trim() };
+    let record;
+    try { record = bays.read(sn, qty); } catch (e) { er.textContent = e.message; return false; }
+    const it = { name, sn: record, wt: wt === '' ? '' : Math.round(wt * 100) / 100, size, qty, num: g('a_num').checked, top, dir, pw, ups: UL.filter(u => ups.has(u)), rpp: g('a_rpp').value.trim() };
     items.push(it);
     const mine = plan().filter(u => u.i === items.length - 1), badU = mine.find(u => u.t == null);
     if (badU) { items.pop(); er.textContent = (top === '' ? '' : 'วางที่ ' + uTxt(top, top - size + 1) + ' ไม่ได้: ') + badU.why + ' — แก้ตำแหน่ง/ขนาดแล้วกดเพิ่มใหม่'; return false; }
     if (top === '' && qty === 1) { it.top = mine[0].t; it.dir = -1; }   // ล็อกตำแหน่งตอนเพิ่มเข้ารายการ — รายการเดิมจะไม่เลื่อนเมื่อเพิ่มเครื่องถัดไป
+    bays.reset();
     g('a_name').value = ''; g('a_sn').value = ''; g('a_wt').value = ''; g('a_top').value = ''; g('a_qty').value = '1'; g('a_num').checked = false;   // เก็บ ขนาด / ชนิดไฟ / UPS / RPP ไว้ ใช้ต่อกับเครื่องถัดไป
     paint(); g('a_name').focus();
     return true;

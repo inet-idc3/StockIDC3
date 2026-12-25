@@ -189,7 +189,7 @@ function deviceHTML(v, i, p) {
   const on = k === 'Single' || k === 'Dual';
   const led = on ? '<b class="r3-led" style="animation-delay:' + ((i * 370) % 1600) + 'ms"></b><b class="r3-led b" style="animation-delay:' + ((i * 210) % 550) + 'ms"></b>' : '<b class="r3-led"></b>';
   return '<div class="r3-dv ' + k + (dk ? ' ' + dk : '') + (p ? ' vt' : '') + '" data-i="' + i + '" style="transform:translate3d(' + xc + 'px,' + yc + 'px,' + zc + 'px)">' +
-    F('r3-fr' + (p ? ' vt' : ''), sw, h, 'translateZ(' + DD / 2 + 'px)', '<span class="r3-t' + (p ? ' r3v' : '') + '"><span class="r3n">' + E(v[2]) + '</span>' + (v[12] ? '<span class="r3s">S/N: ' + E(v[12]) + '</span>' : '') + '</span>' + led) +
+    F('r3-fr' + (v.bays?.slots.length ? ' bay-device' : '') + (p ? ' vt' : ''), sw, h, 'translateZ(' + DD / 2 + 'px)', RackBays.face(v) || '<span class="r3-t' + (p ? ' r3v' : '') + '"><span class="r3n">' + E(v[2]) + '</span>' + (v[12] ? '<span class="r3s">S/N: ' + E(v[12]) + '</span>' : '') + '</span>' + led) +
     F('r3-sd', DD, h, 'rotateY(-90deg) translateZ(' + sw / 2 + 'px)') +
     F('r3-sd', DD, h, 'rotateY(90deg) translateZ(' + sw / 2 + 'px)') +
     F('r3-tp', sw, DD, 'rotateX(90deg) translateZ(' + h / 2 + 'px)') +
@@ -367,7 +367,7 @@ function pick(st, r, i) {
   const t = Math.min(NU, v[0] || NU), b = Math.max(1, v[1] || t);
   const card = document.createElement('div'); card.className = 'r3-ui r3-card';
   card.innerHTML = '<button class="r3-x" aria-label="ปิด">✕</button><b>' + E(v[2]) + '</b><p>' + uTxt(t, b) + (el.classList.contains('vt') && window.RackSlots ? ' · Slot ' + RackSlots.slotOf(v[2]) : '') + ' · <span class="pl ' + kOf(v) + '">' + E(v[3] || '—') + '</span></p>' +
-    (sub ? '<p>' + E(sub) + '</p>' : '') + (v[12] ? '<p>S/N: ' + E(v[12]) + '</p>' : '') + (Number(v[6]) > 0 ? '<p>น้ำหนัก: ' + E(Number(v[6]).toLocaleString('th-TH', { maximumFractionDigits: 2 })) + ' kg</p>' : '') + (mb ? '<div class="r3-row"><button class="p" data-go="1">จัดการเครื่องนี้</button></div>' : '');
+    (sub ? '<p>' + E(sub) + '</p>' : '') + (v[12] ? '<p>S/N: ' + E(v[12]) + '</p>' : '') + (Number(v[6]) > 0 ? '<p>น้ำหนัก: ' + E(Number(v[6]).toLocaleString('th-TH', { maximumFractionDigits: 2 })) + ' kg</p>' : '') + RackBays.details(v) + (mb ? '<div class="r3-row"><button class="p" data-go="1">จัดการเครื่องนี้</button></div>' : '');
   card.onclick = e => { if (e.target.closest('.r3-x')) closeCard(st); else if (e.target.closest('[data-go]') && mb) mb.click(); };
   st.appendChild(card);
   st.querySelectorAll('.r3-hd,.r3-gs,.r3-ch').forEach(x => { x.style.display = 'none'; });
